@@ -1,5 +1,13 @@
-# Logs
-logs
+# ——— Dependencies / build ———
+node_modules/
+dist/
+dist-ssr/
+src-tauri/target/
+src-tauri/gen/schemas/
+*.tsbuildinfo
+
+# ——— Logs ———
+logs/
 *.log
 npm-debug.log*
 yarn-debug.log*
@@ -8,16 +16,48 @@ pnpm-debug.log*
 lerna-debug.log*
 bun-debug.log*
 
-node_modules
-dist
-dist-ssr
-*.local
+# ——— Environment & secrets (never commit) ———
+.env
+.env.*
+!.env.example
+!.env.*.example
+*.pem
+*.key
+*.p12
+*.pfx
+*.jks
+*.keystore
+*.mobileprovision
+*.provisionprofile
+*.cer
+*.crt
+*.csr
+AuthKey_*.p8
+*_secret*
+*credentials*
+*secrets*
+!.env.example
+.cargo/credentials
+.cargo/credentials.toml
+*.snk
 
-# Editor / agents
+# Code-signing / updater private material (Tauri / Apple / Windows)
+**/tauri.key
+**/tauri.key.pub
+*.p8
+*.p12
+*.pfx
+apple-*.json
+google-services.json
+
+# ——— Local / OS / editors ———
+*.local
+.DS_Store
+Thumbs.db
+Desktop.ini
+.idea/
 .vscode/*
 !.vscode/extensions.json
-.idea
-.DS_Store
 .agents/
 skills-lock.json
 *.suo
@@ -25,8 +65,12 @@ skills-lock.json
 *.njsproj
 *.sln
 *.sw?
+*~
+*.bak
+*.tmp
+*.temp
 
-# Local comic samples — never commit copyrighted files
+# ——— Local comic samples (copyrighted; never commit) ———
 /*.cbr
 /*.cbz
 /*.cbt
@@ -35,12 +79,8 @@ skills-lock.json
 /*.zip
 /*.tar
 
-# Icon source intermediates (committed PNG is enough)
+# ——— Icon intermediates ———
 app-icon-source.svg
 
-# Rust / Tauri
-src-tauri/target
-src-tauri/gen/schemas
-
-# Legacy web snapshot
+# ——— Legacy web snapshot ———
 _legacy/
