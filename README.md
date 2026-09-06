@@ -1,146 +1,78 @@
-# Web Comic Reader
+# Pelta Comic Reader
 
-Modern web-based comic book reader for CBR, CBZ, and CBT files with library management and reading progress tracking.
+Desktop comic reader for **CBR / CBZ / CBT**. Ephemeral by design: open a comic, read it, close it — no library or collections. Progress lasts only for the current session.
+
+Built with [Tauri 2](https://tauri.app/) (Rust + Vite web UI). Archives are extracted natively in Rust.
+
+**Versioning:** [Semantic Versioning 2.0.0](https://semver.org/) (`MAJOR.MINOR.PATCH`). App version is kept in sync across `package.json`, `src-tauri/tauri.conf.json`, and `src-tauri/Cargo.toml`.
 
 ## Features
 
-- **Modern UI** 
-- **Library Mode** - Select your comics folder once, access anytime with persistent folder access
-- **Reading Progress** - Automatically saves your last read page and scrolls to it when you reopen
-- **Thumbnail Previews** - Auto-generated cover thumbnails for quick comic recognition
-- **Recently Read** - Quick access to your last 5 comics with progress indicators
-- **Quick Read Mode** - Upload and read individual files without library setup
-- **Client-Side Only** - All processing happens in your browser, no server uploads required
-- **Offline Support** - Works completely offline after initial load
+- Open comics via file dialog or drag-and-drop
+- Formats: `.cbr` / `.rar`, `.cbz` / `.zip`, `.cbt` / `.tar`
+- Lazy page loading (`get_page` from Rust)
+- Pinch-zoom, swipe / hotspot page turns, fullscreen
+- Natural sort for page filenames (`page_2` before `page_10`)
+- Offline desktop app (Linux, macOS, Windows)
 
-## Usage
+## Develop
 
-### Library Mode (Recommended)
-1. Click "Select Comics Folder"
-2. Choose your comics folder and grant permission
-3. Browse your library with thumbnails and progress tracking
-4. Click any comic to read
-5. Your progress is automatically saved
+Requirements: [Bun](https://bun.sh/), [Rust](https://rustup.rs/) stable, and Tauri [prerequisites](https://tauri.app/start/prerequisites/).
 
-### Quick Read Mode
-1. Click "Quick Read"
-2. Upload a single CBR/CBZ/CBT file
-3. Read immediately (progress won't be saved)
-
-## Getting Started (Development)
-
-### Prerequisites
-- A local web server (Python's `http.server`, Node's `http-server`, etc.)
-- For Library Mode: HTTPS server setup
-
-### Basic Setup (HTTP - Quick Read Only)
 ```bash
-# Clone or download the repository
-git clone <repository-url>
-cd Web-Comic-Reader
-
-# Start a local server (choose one):
-# Python 3
-python -m http.server 8000
-
-# Python 2
-python -m SimpleHTTPServer 8000
-
-# Node.js http-server
-npx http-server -p 8000
-
-# PHP
-php -S localhost:8000
+bun install
+bun run tauri:dev
 ```
 
-Visit `http://localhost:8000` in your browser. Only Quick Read mode will work.
+## Build locally
 
-### HTTPS Setup (Required for Library Mode)
-
-To enable Library Mode with folder access, you need HTTPS:
-
-**Option 1: Using nginx-proxy (Recommended for local development)**
-1. Set up nginx-proxy with SSL certificates
-2. Configure proxy to your local server
-3. Access via `https://yourdomain.test`
-
-**Option 2: Using mkcert for local HTTPS**
 ```bash
-# Install mkcert
-# macOS
-brew install mkcert
-
-# Create local CA
-mkcert -install
-
-# Generate certificate
-mkcert localhost 127.0.0.1
-
-# Use with your server (example with http-server)
-npx http-server -p 8000 -S -C localhost+1.pem -K localhost+1-key.pem
+bun run tauri:build
 ```
 
-### File Structure
+Artifacts land under `src-tauri/target/release/bundle/` (platform-specific: `.dmg` / `.app`, `.msi` / `.exe`, `.deb` / `.AppImage`, etc.).
+
+## Releases (CI)
+
+GitHub Actions builds installers for:
+
+| OS | Runner | Notes |
+|----|--------|--------|
+| macOS Apple Silicon | `macos-latest` | `aarch64-apple-darwin` |
+| macOS Intel | `macos-latest` | `x86_64-apple-darwin` |
+| Linux x64 | `ubuntu-22.04` | deb + AppImage (via Tauri) |
+| Windows x64 | `windows-latest` | msi / nsis |
+
+**Publish a SemVer release:**
+
+```bash
+# bump version in package.json, tauri.conf.json, Cargo.toml, then:
+git tag v0.1.0
+git push origin v0.1.0
 ```
-├── index.html              # Main HTML file
-├── assets/
-│   ├── css/
-│   │   └── styles.css     # All styles and theming
-│   └── js/
-│       ├── script.js      # Main application logic
-│       └── uncompress/
-│           └── uncompress.js  # Archive extraction
-├── README.md
-└── LICENSE
+
+Or run the **Release** workflow manually (`workflow_dispatch`). Draft GitHub Releases are created with the built assets.
+
+Code signing (Apple / Windows) is optional and needs extra secrets when you are ready for distribution outside your machine.
+
+## Flatpak (later)
+
+Not packaged yet. When you want Flathub / Flatpak:
+
+1. Keep shipping a Linux build from CI (AppImage/deb is enough to start).
+2. Add a Flatpak manifest that wraps the same Tauri binary (or rebuild with the Flatpak SDK).
+3. Publish via Flathub’s review process.
+
+The current Linux CI artifacts are a good base for that work — no blocker in the app architecture.
+
+## Project layout
+
 ```
-
-### Development Notes
-- Reading progress is stored in `localStorage` (key: `comic_reader_userpref`)
-- Folder handles are stored in `IndexedDB` (database: `ComicReaderDB`)
-- Thumbnails are base64-encoded JPEG stored in localStorage
-- Uses vanilla JavaScript (no jQuery required)
-
-## Requirements
-
-- Modern browser with File System Access API support (Chrome, Edge, Opera)
-- **HTTPS required** for Library Mode (folder access)
-- For Quick Read Mode, HTTP is sufficient
-
-## Browser Compatibility
-
-### Library Mode (File System Access API)
-**✅ Fully Supported:**
-- Chrome/Chromium (desktop)
-- Microsoft Edge (desktop)
-- Opera (desktop)
-
-**❌ Not Supported:**
-- Safari (macOS & iOS) - Apple has not implemented this API due to privacy/security concerns
-- Firefox - Partially supported behind flags, not production-ready
-- All iOS browsers (Chrome, Firefox, Edge on iOS) - Use Safari's engine, inherit same limitations
-
-**📝 Note:** Safari and unsupported browsers will automatically fall back to Quick Read mode only. Users can still read comics by uploading individual files, but library features and progress tracking won't be available.
-
-## Supported Formats
-
-- `.cbr` - Comic Book RAR
-- `.cbz` - Comic Book ZIP
-- `.cbt` - Comic Book TAR
-
-## Technical Details
-
-- Pure client-side processing (no server required)
-- Reading progress stored in localStorage
-- Folder handles stored in IndexedDB
-- Thumbnails generated using Canvas API
-- lightGallery for image viewing with zoom and fullscreen
-
-## Credits
-
-- [Uncompress.js](https://github.com/workhorsy/uncompress.js) - Archive extraction
-- [lightGallery](https://github.com/sachinchoolur/lightGallery) - Image gallery and viewer
-- [Dropzone.js](https://www.dropzone.dev/) - File upload handling
+src/                 # Vite frontend
+src-tauri/           # Tauri + Rust extraction
+.github/workflows/   # CI + release
+```
 
 ## License
 
-This project is licensed under the MIT License - see the LICENSE file for details.
+MIT — based on [Web Comic Reader](https://github.com/afzafri/Web-Comic-Reader) by Afif Zafri, with desktop/Tauri changes for Pelta.

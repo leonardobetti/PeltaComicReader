@@ -1,0 +1,143 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1, viewport-fit=cover"
+    />
+    <title>Pelta Comic Reader</title>
+    <link rel="stylesheet" href="./styles.css" />
+  </head>
+  <body>
+    <div class="se-pre-con" id="loading" hidden>
+      <div class="spinner"></div>
+      <div class="progress-text" id="loadingText">Opening comic…</div>
+    </div>
+
+    <div class="wrap" id="homePanel">
+      <h1 class="brand">Pelta</h1>
+      <p class="tagline">Ephemeral CBR / CBZ / CBT reader</p>
+
+      <button type="button" class="folder-btn folder-btn-primary" id="openBtn">
+        <svg width="22" height="22" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true">
+          <path d="M8.5 1.5A1.5 1.5 0 0 0 7 0h-1a1.5 1.5 0 0 0-1.5 1.5v13A1.5 1.5 0 0 0 6 16h1a1.5 1.5 0 0 0 1.5-1.5v-13zM11.5 3.5A1.5 1.5 0 0 0 10 2H9a1.5 1.5 0 0 0-1.5 1.5v11A1.5 1.5 0 0 0 9 16h1a1.5 1.5 0 0 0 1.5-1.5v-11zm3-2A1.5 1.5 0 0 0 13 0h-1a1.5 1.5 0 0 0-1.5 1.5v13A1.5 1.5 0 0 0 12 16h1a1.5 1.5 0 0 0 1.5-1.5v-13z"/>
+        </svg>
+        <div>
+          <div class="btn-title">Open comic</div>
+          <div class="btn-subtitle">Progress only lasts for this session</div>
+        </div>
+      </button>
+
+      <div class="dropzone" id="dropzone" tabindex="0">
+        <div class="dz-message">
+          Drop a file here
+          <span class="hint">.cbr · .cbz · .cbt</span>
+        </div>
+      </div>
+
+      <footer>Pelta Comic Reader</footer>
+    </div>
+
+    <div class="reader" id="reader" hidden>
+      <header class="reader-bar glass-panel" id="readerBar">
+        <div class="reader-bar-cluster">
+          <button type="button" class="tool-btn" id="closeBtn" aria-label="Home">
+            <span class="tool-label">Home</span>
+          </button>
+        </div>
+
+        <div class="reader-title-block">
+          <div class="reader-title" id="comicTitle">Comic</div>
+          <div class="reader-meta" id="pageMeta">1 / 1</div>
+        </div>
+
+        <div class="reader-bar-cluster reader-bar-cluster-end">
+          <button
+            type="button"
+            class="tool-btn"
+            id="fullscreenBtn"
+            aria-label="Enter fullscreen"
+            title="Fullscreen"
+          >
+            <span class="tool-label" id="fullscreenLabel">Full</span>
+          </button>
+        </div>
+      </header>
+
+      <button
+        type="button"
+        class="fs-exit-btn glass-chip"
+        id="fsExitBtn"
+        aria-label="Exit fullscreen"
+        title="Exit fullscreen"
+        hidden
+      >
+        <span class="fs-exit-label">Exit</span>
+      </button>
+
+      <div class="stage" id="stage">
+        <button
+          type="button"
+          class="nav-arrow nav-prev glass-chip"
+          id="prevBtn"
+          aria-label="Previous page"
+        >
+          <svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <polyline points="15 18 9 12 15 6" />
+          </svg>
+        </button>
+
+        <div class="page-frame" id="pageFrame">
+          <div class="page-surface" id="pageSurface">
+            <img id="pageImage" alt="Comic page" hidden />
+            <div class="page-placeholder" id="pagePlaceholder">Loading…</div>
+
+            <!-- Hotspots sit on the page itself (turn-page zones) -->
+            <button type="button" class="hotspot hotspot-prev" id="tapPrev" aria-label="Previous page">
+              <span class="hotspot-hint" aria-hidden="true">‹</span>
+            </button>
+            <button type="button" class="hotspot hotspot-next" id="tapNext" aria-label="Next page">
+              <span class="hotspot-hint" aria-hidden="true">›</span>
+            </button>
+          </div>
+        </div>
+
+        <button
+          type="button"
+          class="nav-arrow nav-next glass-chip"
+          id="nextBtn"
+          aria-label="Next page"
+        >
+          <svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <polyline points="9 18 15 12 9 6" />
+          </svg>
+        </button>
+      </div>
+
+      <footer class="reader-dock glass-panel" id="readerDock">
+        <button type="button" class="dock-btn glass-chip" id="dockPrev" aria-label="Previous page">
+          <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <polyline points="15 18 9 12 15 6" />
+          </svg>
+        </button>
+        <input
+          type="range"
+          class="page-scrubber"
+          id="pageScrubber"
+          min="1"
+          max="1"
+          value="1"
+          aria-label="Page"
+        />
+        <button type="button" class="dock-btn glass-chip" id="dockNext" aria-label="Next page">
+          <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <polyline points="9 18 15 12 9 6" />
+          </svg>
+        </button>
+      </footer>
+    </div>
+
+    <script type="module" src="./main.js"></script>
+  </body>
+</html>
