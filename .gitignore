@@ -29,6 +29,9 @@ skills-lock.json
 # Legacy web snapshot (not part of Pelta)
 _legacy/
 
+# Icon source intermediates (committed PNG is enough)
+app-icon-source.svg
+
 # Rust / Tauri
 src-tauri/target
 src-tauri/gen/schemas

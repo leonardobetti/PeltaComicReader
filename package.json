@@ -9,13 +9,16 @@
     "preview": "vite preview",
     "tauri": "tauri",
     "tauri:dev": "tauri dev",
-    "tauri:build": "tauri build"
+    "tauri:build": "tauri build",
+    "icons:app": "bun scripts/generate-app-icon.mjs && bunx tauri icon app-icon-source.png"
   },
   "devDependencies": {
     "@tauri-apps/cli": "^2",
+    "sharp": "^0.35.4",
     "vite": "^8.2.2"
   },
   "dependencies": {
+    "@tabler/icons": "^3.46.0",
     "@tauri-apps/api": "^2.11.1",
     "@tauri-apps/plugin-dialog": "^2.7.3",
     "@tauri-apps/plugin-haptics": "^2.3.3"

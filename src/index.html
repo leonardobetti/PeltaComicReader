@@ -20,9 +20,7 @@
       <p class="tagline">Ephemeral CBR / CBZ / CBT reader</p>
 
       <button type="button" class="folder-btn folder-btn-primary" id="openBtn">
-        <svg width="22" height="22" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true">
-          <path d="M8.5 1.5A1.5 1.5 0 0 0 7 0h-1a1.5 1.5 0 0 0-1.5 1.5v13A1.5 1.5 0 0 0 6 16h1a1.5 1.5 0 0 0 1.5-1.5v-13zM11.5 3.5A1.5 1.5 0 0 0 10 2H9a1.5 1.5 0 0 0-1.5 1.5v11A1.5 1.5 0 0 0 9 16h1a1.5 1.5 0 0 0 1.5-1.5v-11zm3-2A1.5 1.5 0 0 0 13 0h-1a1.5 1.5 0 0 0-1.5 1.5v13A1.5 1.5 0 0 0 12 16h1a1.5 1.5 0 0 0 1.5-1.5v-13z"/>
-        </svg>
+        <span class="icon-slot" data-icon="book" data-icon-size="22"></span>
         <div>
           <div class="btn-title">Open comic</div>
           <div class="btn-subtitle">Progress only lasts for this session</div>
@@ -42,8 +40,8 @@
     <div class="reader" id="reader" hidden>
       <header class="reader-bar glass-panel" id="readerBar">
         <div class="reader-bar-cluster">
-          <button type="button" class="tool-btn" id="closeBtn" aria-label="Home">
-            <span class="tool-label">Home</span>
+          <button type="button" class="tool-btn" id="closeBtn" aria-label="Home" title="Home">
+            <span class="icon-slot" data-icon="home" data-icon-size="22"></span>
           </button>
         </div>
 
@@ -60,7 +58,7 @@
             aria-label="Enter fullscreen"
             title="Fullscreen"
           >
-            <span class="tool-label" id="fullscreenLabel">Full</span>
+            <span class="icon-slot" id="fullscreenIcon" data-icon="maximize" data-icon-size="20"></span>
           </button>
         </div>
       </header>
@@ -73,7 +71,7 @@
         title="Exit fullscreen"
         hidden
       >
-        <span class="fs-exit-label">Exit</span>
+        <span class="icon-slot" data-icon="x" data-icon-size="20"></span>
       </button>
 
       <div class="stage" id="stage">
@@ -83,9 +81,7 @@
           id="prevBtn"
           aria-label="Previous page"
         >
-          <svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <polyline points="15 18 9 12 15 6" />
-          </svg>
+          <span class="icon-slot" data-icon="chevronLeft" data-icon-size="28"></span>
         </button>
 
         <div class="page-frame" id="pageFrame">
@@ -109,17 +105,13 @@
           id="nextBtn"
           aria-label="Next page"
         >
-          <svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <polyline points="9 18 15 12 9 6" />
-          </svg>
+          <span class="icon-slot" data-icon="chevronRight" data-icon-size="28"></span>
         </button>
       </div>
 
       <footer class="reader-dock glass-panel" id="readerDock">
         <button type="button" class="dock-btn glass-chip" id="dockPrev" aria-label="Previous page">
-          <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <polyline points="15 18 9 12 15 6" />
-          </svg>
+          <span class="icon-slot" data-icon="chevronLeft" data-icon-size="22"></span>
         </button>
         <input
           type="range"
@@ -131,9 +123,7 @@
           aria-label="Page"
         />
         <button type="button" class="dock-btn glass-chip" id="dockNext" aria-label="Next page">
-          <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <polyline points="9 18 15 12 9 6" />
-          </svg>
+          <span class="icon-slot" data-icon="chevronRight" data-icon-size="22"></span>
         </button>
       </footer>
     </div>

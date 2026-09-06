@@ -2,7 +2,7 @@
 
 Desktop comic reader for **CBR / CBZ / CBT**. Ephemeral by design: open a comic, read it, close it — no library or collections. Progress lasts only for the current session.
 
-Built with [Tauri 2](https://tauri.app/) (Rust + Vite web UI). Archives are extracted natively in Rust.
+Built with [Tauri 2](https://tauri.app/) (Rust + Vite web UI). Archives are extracted natively in Rust. UI icons from [Tabler Icons](https://tabler.io/icons).
 
 **Versioning:** [Semantic Versioning 2.0.0](https://semver.org/) (`MAJOR.MINOR.PATCH`). App version is kept in sync across `package.json`, `src-tauri/tauri.conf.json`, and `src-tauri/Cargo.toml`.
 
@@ -12,7 +12,7 @@ Built with [Tauri 2](https://tauri.app/) (Rust + Vite web UI). Archives are extr
 - Formats: `.cbr` / `.rar`, `.cbz` / `.zip`, `.cbt` / `.tar`
 - Lazy page loading (`get_page` from Rust)
 - Pinch-zoom, swipe / hotspot page turns, fullscreen
-- Natural sort for page filenames (`page_2` before `page_10`)
+- Natural sort for archive page order
 - Offline desktop app (Linux, macOS, Windows)
 
 ## Develop
@@ -30,18 +30,24 @@ bun run tauri:dev
 bun run tauri:build
 ```
 
-Artifacts land under `src-tauri/target/release/bundle/` (platform-specific: `.dmg` / `.app`, `.msi` / `.exe`, `.deb` / `.AppImage`, etc.).
+Artifacts land under `src-tauri/target/release/bundle/` (platform-specific: `.dmg` / `.app`, `.msi` / `.exe`, `.deb` / `.rpm` / `.AppImage`, etc.).
+
+Regenerate the app icon from the Tabler book glyph:
+
+```bash
+bun run icons:app
+```
 
 ## Releases (CI)
 
 GitHub Actions builds installers for:
 
-| OS | Runner | Notes |
-|----|--------|--------|
-| macOS Apple Silicon | `macos-latest` | `aarch64-apple-darwin` |
-| macOS Intel | `macos-latest` | `x86_64-apple-darwin` |
-| Linux x64 | `ubuntu-22.04` | deb + AppImage (via Tauri) |
-| Windows x64 | `windows-latest` | msi / nsis |
+| OS | Runner | Packages |
+|----|--------|----------|
+| macOS Apple Silicon | `macos-latest` | `.app` / `.dmg` (`aarch64`) |
+| macOS Intel | `macos-latest` | `.app` / `.dmg` (`x86_64`) |
+| Linux x64 | `ubuntu-22.04` | `.deb`, **`.rpm` (Fedora/RHEL)**, `.AppImage` |
+| Windows x64 | `windows-latest` | `.msi` / NSIS |
 
 **Publish a SemVer release:**
 
@@ -59,7 +65,7 @@ Code signing (Apple / Windows) is optional and needs extra secrets when you are 
 
 Not packaged yet. When you want Flathub / Flatpak:
 
-1. Keep shipping a Linux build from CI (AppImage/deb is enough to start).
+1. Keep shipping a Linux build from CI (AppImage/deb/rpm is enough to start).
 2. Add a Flatpak manifest that wraps the same Tauri binary (or rebuild with the Flatpak SDK).
 3. Publish via Flathub’s review process.
 
@@ -71,6 +77,7 @@ The current Linux CI artifacts are a good base for that work — no blocker in t
 src/                 # Vite frontend
 src-tauri/           # Tauri + Rust extraction
 .github/workflows/   # CI + release
+scripts/             # Icon generation helpers
 ```
 
 ## License

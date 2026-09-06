@@ -30,7 +30,8 @@ jobs:
             libappindicator3-dev \
             librsvg2-dev \
             patchelf \
-            xdg-utils
+            xdg-utils \
+            rpm
 
       - name: Setup Bun
         uses: oven-sh/setup-bun@v2

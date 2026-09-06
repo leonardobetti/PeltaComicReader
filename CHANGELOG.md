@@ -15,6 +15,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Tablet-oriented navigation: hotspots, swipe, dock scrubber, fullscreen
 - Pinch-zoom / pan on pages
 - Natural sort for archive page order
-- GitHub Actions release workflow for macOS, Linux, and Windows
+- Tabler Icons for UI chrome and the app icon
+- GitHub Actions release workflow for macOS, Linux (deb / rpm / AppImage), and Windows
 
-[0.1.0]: https://github.com/leonardobetti/Web-Comic-Reader/releases/tag/v0.1.0
+[0.1.0]: https://github.com/leonardobetti/pelta-comic-reader/releases/tag/v0.1.0

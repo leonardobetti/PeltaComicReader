@@ -2,6 +2,7 @@ import { invoke } from "@tauri-apps/api/core";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { open } from "@tauri-apps/plugin-dialog";
 import { pageTurnFeedback } from "./feedback.js";
+import { icons } from "./icons.js";
 import { createPageZoom } from "./zoom.js";
 
 const homePanel = document.getElementById("homePanel");
@@ -25,9 +26,21 @@ const dockPrev = document.getElementById("dockPrev");
 const dockNext = document.getElementById("dockNext");
 const pageScrubber = document.getElementById("pageScrubber");
 const fullscreenBtn = document.getElementById("fullscreenBtn");
-const fullscreenLabel = document.getElementById("fullscreenLabel");
+const fullscreenIcon = document.getElementById("fullscreenIcon");
 const fsExitBtn = document.getElementById("fsExitBtn");
 const appWindow = getCurrentWindow();
+
+function mountTablerIcons(root = document) {
+  for (const slot of root.querySelectorAll("[data-icon]")) {
+    const name = slot.getAttribute("data-icon");
+    const size = Number(slot.getAttribute("data-icon-size") || 22);
+    const render = icons[name];
+    if (!render) continue;
+    slot.innerHTML = render(size);
+  }
+}
+
+mountTablerIcons();
 
 const pageZoom = createPageZoom(stage, pageSurface, {
   onZoomChange(scale) {
@@ -170,8 +183,11 @@ function syncFullscreenUi(active) {
     active ? "Exit fullscreen" : "Enter fullscreen"
   );
   fullscreenBtn.title = active ? "Exit fullscreen" : "Fullscreen";
-  if (fullscreenLabel) {
-    fullscreenLabel.textContent = active ? "Exit" : "Full";
+  if (fullscreenIcon) {
+    fullscreenIcon.setAttribute("data-icon", active ? "minimize" : "maximize");
+    fullscreenIcon.innerHTML = active
+      ? icons.minimize(20)
+      : icons.maximize(20);
   }
 }
 
