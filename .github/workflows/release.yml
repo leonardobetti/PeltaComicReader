@@ -71,6 +71,6 @@ jobs:
             Desktop builds for this SemVer release.
 
             See [CHANGELOG.md](./CHANGELOG.md) for details.
-          releaseDraft: true
+          releaseDraft: false
           prerelease: true
           args: ${{ matrix.args }}

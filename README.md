@@ -1,19 +1,19 @@
 # Pelta Comic Reader
 
-**Blazing fast. Minimalist.** Open a comic. Read it. Close it. That's the whole app.
+No library, no login and no loading screen. It reads graphic novels saved as CBR, CBZ, and PDF - that's the whole job.
 
-Pelta has no library screen, no accounts, and no settings to dig through before you get to a page. Drag a file in, and you're reading. Nothing is saved except how far you got, and only until you close the file.
+Pelta is blazing fast and minimalist. Drag a file in, and you're reading. Nothing is saved except how far you got, and only until you close the file.
+
+This is a beta release: the reading experience is usable day to day, but features and behavior may still change before a stable 1.0.
 
 Runs on Linux, macOS, and Windows from the same codebase. Built with [Tauri 2](https://tauri.app/) (Rust + Vite), which is why the app itself stays small — it uses the web view already built into your OS instead of shipping a browser inside it. Archives are extracted natively in Rust. UI icons from [Tabler Icons](https://tabler.io/icons).
 
 This is a fork of [Web Comic Reader](https://github.com/afzafri/Web-Comic-Reader) by Afif Zafri, originally a JavaScript app built to run inside a browser tab. Pelta keeps the reading experience and rebuilds it as a real desktop app.
 
-**Versioning:** [Semantic Versioning 2.0.0](https://semver.org/) (`MAJOR.MINOR.PATCH`). Current releases are **0.x beta** — features and behavior may still change before a stable `1.0.0`. App version is kept in sync across `package.json`, `src-tauri/tauri.conf.json`, and `src-tauri/Cargo.toml`.
-
 ## Features
 
 - Open comics via file dialog or drag-and-drop
-- Formats: `.cbr` / `.rar`, `.cbz` / `.zip`, `.cbt` / `.tar`, **`.pdf`**
+- Formats: `.cbr` / `.rar`, `.cbz` / `.zip`, `.cbt` / `.tar`, `.pdf`
 - Smart upscaling so low-res scans look sharper on modern screens
 - Auto contrast / tint correction for yellowed paper and faded ink
 - Page matte that matches each page’s border color
@@ -54,10 +54,10 @@ GitHub Actions builds installers for:
 |----|--------|----------|
 | macOS Apple Silicon | `macos-latest` | `.app` / `.dmg` (`aarch64`) |
 | macOS Intel | `macos-latest` | `.app` / `.dmg` (`x86_64`) |
-| Linux x64 | `ubuntu-22.04` | `.deb`, **`.rpm` (Fedora/RHEL)**, `.AppImage` |
+| Linux x64 | `ubuntu-22.04` | `.deb`, `.rpm` (Fedora/RHEL), `.AppImage` |
 | Windows x64 | `windows-latest` | `.msi` / NSIS |
 
-Draft GitHub Releases are created from version tags (`v*`) or a manual **Release** workflow run. Code signing (Apple / Windows) is optional and needs extra secrets for wider distribution.
+Releases are created from version tags (`v*`) or a manual **Release** workflow run. Code signing (Apple / Windows) is optional and needs extra secrets for wider distribution.
 
 ## Contributors welcome
 
