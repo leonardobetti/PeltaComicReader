@@ -21,6 +21,8 @@ bun-debug.log*
 .env.*
 !.env.example
 !.env.*.example
+.npmrc
+.yarnrc.yml
 *.pem
 *.key
 *.p12
@@ -32,21 +34,17 @@ bun-debug.log*
 *.cer
 *.crt
 *.csr
+*.p8
+*.snk
 AuthKey_*.p8
-*_secret*
 *credentials*
-*secrets*
+*secret*
 !.env.example
 .cargo/credentials
 .cargo/credentials.toml
-*.snk
 
-# Code-signing / updater private material (Tauri / Apple / Windows)
+# Code-signing / updater private material
 **/tauri.key
-**/tauri.key.pub
-*.p8
-*.p12
-*.pfx
 apple-*.json
 google-services.json
 
