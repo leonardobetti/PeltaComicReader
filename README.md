@@ -2,9 +2,7 @@
 
 No library, no login and no loading screen. It reads graphic novels saved as CBR, CBZ, and PDF. Pelta Comic Reader is blazing fast and minimalist. Drag a file in, and you're reading. Nothing is saved except how far you got, and only until you close the file.
 
-<video src="docs/demo.mp4" width="880" autoplay muted loop playsinline controls>
-  <a href="docs/demo.mp4">Watch demo (MP4)</a>
-</video>
+![Pelta Comic Reader demo](docs/demo.gif)
 
 This is a beta release: the reading experience is usable day to day, but features and behavior may still change before a stable version.
 
