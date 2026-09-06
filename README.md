@@ -46,6 +46,11 @@ Artifacts under `src-tauri/target/release/bundle/` (platform-specific: `.dmg` / 
 bun run icons:app
 ```
 
+## WIP
+- Icon
+- Android
+- iOS
+
 ## Contributors welcome
 Issues, ideas, and pull requests are welcome — especially around copy, packaging, and platform polish.
 
