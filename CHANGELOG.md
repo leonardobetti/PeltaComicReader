@@ -7,7 +7,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 Releases under **0.x** are **beta**.
 
-## [0.1.0-beta.1] - 2026-09-06
+## [0.1.0] - 2026-09-06
 
 ### Added
 
@@ -22,6 +22,10 @@ Releases under **0.x** are **beta**.
 - Pinch-zoom / pan on pages
 - Natural sort for archive page order
 - Tabler Icons for UI chrome and the app icon
-- GitHub Actions release workflow for macOS, Linux (deb / rpm / AppImage), and Windows
+- GitHub Actions release workflow for macOS, Linux (deb / rpm / AppImage), and Windows (msi / nsis)
 
-[0.1.0-beta.1]: https://github.com/leonardobetti/pelta-comic-reader/releases/tag/v0.1.0-beta.1
+### Fixed
+
+- Windows MSI packaging rejects non-numeric SemVer prerelease labels (e.g. `beta.1`); app version is `0.1.0` while the GitHub Release stays marked as prerelease/beta
+
+[0.1.0]: https://github.com/leonardobetti/pelta-comic-reader/releases/tag/v0.1.0
