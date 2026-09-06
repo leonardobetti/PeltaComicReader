@@ -46,4 +46,4 @@ bun run icons:app
 Issues, ideas, and pull requests are welcome — especially around copy, packaging, and platform polish.
 
 ## License
-MIT — based on [Web Comic Reader](https://github.com/afzafri/Web-Comic-Reader) by [Afif Zafri](https://github.com/afzafri), with desktop/Tauri changes for Pelta.
+MIT
