@@ -77,6 +77,11 @@ skills-lock.json
 /*.zip
 /*.tar
 
+# ——— Local screen recordings (use docs/demo.mp4 instead) ———
+video.mov
+*.mov
+!docs/**
+
 # ——— Icon intermediates ———
 app-icon-source.svg
 
