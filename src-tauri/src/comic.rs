@@ -116,7 +116,7 @@ fn detect_kind(path: &Path) -> Result<ArchiveKind, String> {
         Some("cbt") | Some("tar") => Ok(ArchiveKind::Tar),
         Some("cbr") | Some("rar") => Ok(ArchiveKind::Rar),
         other => Err(format!(
-            "Unsupported format: {}. Use .cbr, .cbz, or .cbt",
+            "Unsupported format: {}. Use .cbr, .cbz, .cbt, or .pdf",
             other.unwrap_or("(none)")
         )),
     }

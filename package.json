@@ -1,7 +1,7 @@
 {
   "name": "pelta-comic-reader",
   "private": true,
-  "version": "0.1.0",
+  "version": "0.1.0-beta.1",
   "type": "module",
   "scripts": {
     "dev": "vite",
@@ -21,6 +21,8 @@
     "@tabler/icons": "^3.46.0",
     "@tauri-apps/api": "^2.11.1",
     "@tauri-apps/plugin-dialog": "^2.7.3",
-    "@tauri-apps/plugin-haptics": "^2.3.3"
+    "@tauri-apps/plugin-haptics": "^2.3.3",
+    "@tauri-apps/plugin-opener": "^2.5.5",
+    "pdfjs-dist": "^6.3.289"
   }
 }

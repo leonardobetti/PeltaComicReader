@@ -40,7 +40,7 @@ body {
   margin: 0;
   height: 100%;
   overflow: hidden;
-  font-family: system-ui, -apple-system, "SF Pro Text", "Segoe UI", sans-serif;
+  font-family: system-ui;
   background: var(--bg);
   color: var(--text);
   touch-action: manipulation;
@@ -78,53 +78,6 @@ body.home {
   font-size: 15px;
 }
 
-.folder-btn {
-  width: 100%;
-  min-height: var(--touch);
-  padding: 18px 20px;
-  background: var(--bg);
-  color: var(--text);
-  border: 2px solid var(--border);
-  border-radius: 12px;
-  font-size: 16px;
-  cursor: pointer;
-  transition: transform 0.15s var(--ease-out), background 0.15s var(--ease-out);
-  display: flex;
-  align-items: center;
-  gap: 14px;
-  margin-bottom: 16px;
-  font-family: inherit;
-  text-align: left;
-}
-
-.folder-btn-primary {
-  background: var(--brand);
-  color: #fff;
-  border-color: var(--brand);
-}
-
-.folder-btn-primary:hover,
-.folder-btn-primary:active {
-  background: #1d4ed8;
-  border-color: #1d4ed8;
-}
-
-.folder-btn:active {
-  transform: scale(0.98);
-}
-
-.btn-title {
-  font-weight: 600;
-  font-size: 16px;
-  margin-bottom: 2px;
-}
-
-.btn-subtitle {
-  font-size: 13px;
-  opacity: 0.85;
-  font-weight: normal;
-}
-
 .dropzone {
   border: 2px dashed var(--border);
   border-radius: 14px;
@@ -134,6 +87,13 @@ body.home {
   display: flex;
   align-items: center;
   justify-content: center;
+  cursor: pointer;
+}
+
+.dropzone:hover,
+.dropzone:focus-visible {
+  border-color: var(--brand);
+  outline: none;
 }
 
 .dropzone.dragover {
@@ -146,17 +106,32 @@ body.home {
   color: var(--text);
 }
 
-.hint {
-  display: block;
-  font-size: 14px;
-  color: var(--muted);
-  margin-top: 6px;
-}
-
-footer {
+.home-footer {
   margin-top: 20px;
   color: var(--muted);
   font-size: 13px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+}
+
+.github-link {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--muted);
+  transition: color 0.15s var(--ease-out), transform 0.15s var(--ease-out);
+}
+
+.github-link:hover,
+.github-link:focus-visible {
+  color: var(--text);
+  outline: none;
+}
+
+.github-icon {
+  display: block;
 }
 
 .se-pre-con {
@@ -259,6 +234,74 @@ footer {
   color: #e5e7eb;
   user-select: none;
   overflow: hidden;
+  transition: background-color 0.35s var(--ease-out);
+}
+
+.reader.matte-light {
+  color: #1a1d24;
+  --glass-bg: rgba(255, 255, 255, 0.62);
+  --glass-border: rgba(15, 18, 24, 0.12);
+  --glass-highlight: rgba(255, 255, 255, 0.85);
+  --glass-shadow: 0 8px 28px rgba(15, 18, 24, 0.12);
+}
+
+.reader.matte-light .glass-panel {
+  background:
+    linear-gradient(
+      180deg,
+      rgba(255, 255, 255, 0.72) 0%,
+      rgba(255, 255, 255, 0.48) 42%,
+      rgba(248, 250, 252, 0.42) 100%
+    ),
+    var(--glass-bg);
+  border-top-color: rgba(15, 18, 24, 0.08);
+  border-bottom-color: rgba(15, 18, 24, 0.1);
+  color: #1a1d24;
+}
+
+.reader.matte-light .glass-chip {
+  background:
+    linear-gradient(
+      160deg,
+      rgba(255, 255, 255, 0.88) 0%,
+      rgba(255, 255, 255, 0.55) 55%,
+      rgba(241, 245, 249, 0.5) 100%
+    ),
+    rgba(255, 255, 255, 0.45);
+  border-color: rgba(15, 18, 24, 0.14);
+  box-shadow:
+    0 6px 20px rgba(15, 18, 24, 0.1),
+    inset 0 1px 0 rgba(255, 255, 255, 0.9);
+  color: #1a1d24;
+}
+
+.reader.matte-light .tool-btn {
+  background: rgba(15, 18, 24, 0.06);
+  color: #1a1d24;
+}
+
+.reader.matte-light .tool-btn:active {
+  background: rgba(15, 18, 24, 0.12);
+}
+
+.reader.matte-light .reader-meta {
+  color: rgba(26, 29, 36, 0.62);
+}
+
+.reader.matte-light .page-placeholder {
+  color: rgba(26, 29, 36, 0.45);
+}
+
+.reader.matte-light .page-surface img {
+  box-shadow: 0 8px 28px rgba(15, 18, 24, 0.18);
+}
+
+.reader.matte-light .hotspot-hint {
+  color: rgba(26, 29, 36, 0.55);
+}
+
+.reader.matte-light .page-scrubber {
+  accent-color: #1a1d24;
 }
 
 .reader[hidden] {

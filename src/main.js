@@ -1,15 +1,28 @@
 import { invoke } from "@tauri-apps/api/core";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { open } from "@tauri-apps/plugin-dialog";
+import { openUrl } from "@tauri-apps/plugin-opener";
 import { pageTurnFeedback } from "./feedback.js";
 import { icons } from "./icons.js";
+import { enhancePage } from "./page-enhance.js";
+import { DEFAULT_READER_MATTE, samplePageMatte } from "./page-matte.js";
 import { createPageZoom } from "./zoom.js";
+
+function isPdfPath(path) {
+  return typeof path === "string" && /\.pdf$/i.test(path);
+}
+
+/** Lazy PDF.js helpers — only pulled in when opening a PDF */
+function loadPdfModule() {
+  return import("./pdf-comic.js");
+}
 
 const homePanel = document.getElementById("homePanel");
 const reader = document.getElementById("reader");
-const openBtn = document.getElementById("openBtn");
 const closeBtn = document.getElementById("closeBtn");
 const dropzone = document.getElementById("dropzone");
+const copyrightYear = document.getElementById("copyrightYear");
+const githubLink = document.querySelector(".github-link");
 const loading = document.getElementById("loading");
 const loadingText = document.getElementById("loadingText");
 const comicTitle = document.getElementById("comicTitle");
@@ -42,6 +55,26 @@ function mountTablerIcons(root = document) {
 
 mountTablerIcons();
 
+function applyReaderMatte(matte) {
+  const hex = matte?.hex ?? DEFAULT_READER_MATTE;
+  const light = (matte?.luminance ?? 0) >= 0.62;
+  reader.style.setProperty("--reader-bg", hex);
+  reader.classList.toggle("matte-light", light);
+}
+
+function resetReaderMatte() {
+  applyReaderMatte(null);
+}
+
+function syncMatteFromPage() {
+  try {
+    applyReaderMatte(samplePageMatte(pageImage));
+  } catch (err) {
+    console.warn("Page matte sample failed:", err);
+    resetReaderMatte();
+  }
+}
+
 const pageZoom = createPageZoom(stage, pageSurface, {
   onZoomChange(scale) {
     const zoomed = scale > 1.01;
@@ -53,7 +86,7 @@ const pageZoom = createPageZoom(stage, pageSurface, {
   },
 });
 
-/** @type {{ title: string, pageCount: number } | null} */
+/** @type {{ title: string, pageCount: number, format: 'archive' | 'pdf' } | null} */
 let comic = null;
 /** Session-only current page index */
 let currentPage = 0;
@@ -119,14 +152,43 @@ function mimeFromBytes(bytes) {
   return "image/jpeg";
 }
 
+/**
+ * Load raw page into an Image / canvas, then run smart upscale + auto contrast.
+ * @param {Blob | HTMLCanvasElement} source
+ */
+async function enhanceBlobOrCanvas(source) {
+  if (source instanceof HTMLCanvasElement) {
+    return enhancePage(source);
+  }
+  const rawUrl = URL.createObjectURL(source);
+  try {
+    const img = new Image();
+    img.decoding = "async";
+    img.src = rawUrl;
+    await img.decode();
+    return await enhancePage(img);
+  } finally {
+    URL.revokeObjectURL(rawUrl);
+  }
+}
+
 async function loadPage(index) {
   if (blobUrls.has(index)) return blobUrls.get(index);
-  const bytes = await invoke("get_page", { index });
-  const arr = bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes);
-  const blob = new Blob([arr], { type: mimeFromBytes(arr) });
-  const url = URL.createObjectURL(blob);
-  blobUrls.set(index, url);
-  return url;
+
+  let enhancedUrl;
+  if (comic?.format === "pdf") {
+    const { renderPdfPage } = await loadPdfModule();
+    const canvas = await renderPdfPage(index);
+    enhancedUrl = await enhanceBlobOrCanvas(canvas);
+  } else {
+    const bytes = await invoke("get_page", { index });
+    const arr = bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes);
+    const blob = new Blob([arr], { type: mimeFromBytes(arr) });
+    enhancedUrl = await enhanceBlobOrCanvas(blob);
+  }
+
+  blobUrls.set(index, enhancedUrl);
+  return enhancedUrl;
 }
 
 function prefetchAround(index) {
@@ -220,9 +282,12 @@ async function showPage(index) {
     if (currentPage !== clamped) return;
     pageImage.src = url;
     pageImage.alt = `Page ${clamped + 1}`;
+    await pageImage.decode();
+    if (currentPage !== clamped) return;
     pageImage.hidden = false;
     pagePlaceholder.hidden = true;
     pageImage.classList.remove("loading", "page-fade");
+    syncMatteFromPage();
     prefetchAround(clamped);
   } catch (err) {
     console.error(err);
@@ -259,13 +324,32 @@ function prevPage() {
 
 async function openComicPath(path) {
   if (!path) return;
-  setLoading(true, "Reading archive…");
+  const pdf = isPdfPath(path);
+  setLoading(true, pdf ? "Opening PDF…" : "Reading archive…");
   try {
-    await invoke("close_comic");
+    await invoke("close_comic").catch(() => {});
+    if (comic?.format === "pdf") {
+      const { closePdfDocument } = await loadPdfModule();
+      await closePdfDocument();
+    }
     revokeAllBlobs();
-    comic = await invoke("open_comic", { path });
-    currentPage = 0;
 
+    const title =
+      path.split(/[/\\]/).pop()?.replace(/\.[^.]+$/, "") || "Comic";
+
+    if (pdf) {
+      const { openPdfDocument } = await loadPdfModule();
+      const bytes = await invoke("read_file_bytes", { path });
+      const arr = bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes);
+      const { pageCount } = await openPdfDocument(arr);
+      if (!pageCount) throw new Error("PDF has no pages");
+      comic = { title, pageCount, format: "pdf" };
+    } else {
+      const info = await invoke("open_comic", { path });
+      comic = { ...info, format: "archive" };
+    }
+
+    currentPage = 0;
     comicTitle.textContent = comic.title;
     homePanel.hidden = true;
     reader.hidden = false;
@@ -275,7 +359,16 @@ async function openComicPath(path) {
     showChrome(true);
   } catch (err) {
     console.error(err);
-    alert(typeof err === "string" ? err : "Failed to open comic");
+    if (pdf) {
+      try {
+        const { closePdfDocument } = await loadPdfModule();
+        await closePdfDocument();
+      } catch {
+        /* ignore */
+      }
+    }
+    comic = null;
+    alert(typeof err === "string" ? err : err?.message || "Failed to open comic");
   } finally {
     setLoading(false);
   }
@@ -288,6 +381,10 @@ async function closeComic() {
   }
   pageZoom.reset();
   await invoke("close_comic").catch(() => {});
+  if (comic?.format === "pdf") {
+    const { closePdfDocument } = await loadPdfModule();
+    await closePdfDocument();
+  }
   revokeAllBlobs();
   comic = null;
   currentPage = 0;
@@ -295,6 +392,7 @@ async function closeComic() {
   pageImage.hidden = true;
   pagePlaceholder.hidden = false;
   pagePlaceholder.textContent = "Loading…";
+  resetReaderMatte();
   reader.hidden = true;
   reader.classList.remove("chrome-hidden");
   homePanel.hidden = false;
@@ -308,7 +406,7 @@ async function pickComic() {
     filters: [
       {
         name: "Comics",
-        extensions: ["cbr", "cbz", "cbt", "rar", "zip", "tar"],
+        extensions: ["cbr", "cbz", "cbt", "pdf", "rar", "zip", "tar"],
       },
     ],
   });
@@ -318,7 +416,22 @@ async function pickComic() {
 }
 
 // Controls
-openBtn.addEventListener("click", pickComic);
+if (copyrightYear) {
+  copyrightYear.textContent = String(new Date().getFullYear());
+}
+githubLink?.addEventListener("click", (e) => {
+  e.preventDefault();
+  openUrl("https://github.com/leonardobetti").catch((err) => {
+    console.error("Failed to open GitHub:", err);
+  });
+});
+dropzone.addEventListener("click", pickComic);
+dropzone.addEventListener("keydown", (e) => {
+  if (e.key === "Enter" || e.key === " ") {
+    e.preventDefault();
+    pickComic();
+  }
+});
 closeBtn.addEventListener("click", closeComic);
 fullscreenBtn.addEventListener("click", (e) => {
   e.stopPropagation();
@@ -455,7 +568,7 @@ appWindow
     if (event.payload.type !== "drop") return;
     const paths = event.payload.paths || [];
     const comicPath = paths.find((p) =>
-      /\.(cbr|cbz|cbt|rar|zip|tar)$/i.test(p)
+      /\.(cbr|cbz|cbt|pdf|rar|zip|tar)$/i.test(p)
     );
     if (comicPath) await openComicPath(comicPath);
   })

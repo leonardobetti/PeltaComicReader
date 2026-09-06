@@ -72,5 +72,5 @@ jobs:
 
             See [CHANGELOG.md](./CHANGELOG.md) for details.
           releaseDraft: true
-          prerelease: false
+          prerelease: true
           args: ${{ matrix.args }}

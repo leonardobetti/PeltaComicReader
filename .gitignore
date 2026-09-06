@@ -26,8 +26,14 @@ skills-lock.json
 *.sln
 *.sw?
 
-# Legacy web snapshot (not part of Pelta)
-_legacy/
+# Local comic samples — never commit copyrighted files
+/*.cbr
+/*.cbz
+/*.cbt
+/*.pdf
+/*.rar
+/*.zip
+/*.tar
 
 # Icon source intermediates (committed PNG is enough)
 app-icon-source.svg
@@ -35,3 +41,6 @@ app-icon-source.svg
 # Rust / Tauri
 src-tauri/target
 src-tauri/gen/schemas
+
+# Legacy web snapshot
+_legacy/

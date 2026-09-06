@@ -25,6 +25,15 @@ fn close_comic(state: State<'_, ComicState>) -> Result<(), String> {
     Ok(())
 }
 
+#[tauri::command]
+fn read_file_bytes(path: String) -> Result<Vec<u8>, String> {
+    let path = PathBuf::from(&path);
+    if !path.is_file() {
+        return Err("File not found".into());
+    }
+    std::fs::read(&path).map_err(|e| e.to_string())
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
@@ -32,7 +41,12 @@ pub fn run() {
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_haptics::init())
         .manage(ComicState::new(None))
-        .invoke_handler(tauri::generate_handler![open_comic, get_page, close_comic])
+        .invoke_handler(tauri::generate_handler![
+            open_comic,
+            get_page,
+            close_comic,
+            read_file_bytes
+        ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");
 }
