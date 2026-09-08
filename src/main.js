@@ -6,6 +6,7 @@ import { pageTurnFeedback } from "./feedback.js";
 import { icons } from "./icons.js";
 import { enhancePage } from "./page-enhance.js";
 import { DEFAULT_READER_MATTE, samplePageMatte } from "./page-matte.js";
+import { isLinux } from "./platform.js";
 import { createPageZoom } from "./zoom.js";
 
 function isPdfPath(path) {
@@ -70,7 +71,16 @@ function resetReaderMatte() {
   applyReaderMatte(null);
 }
 
-function syncMatteFromPage() {
+async function syncMatteFromPage() {
+  const linuxPlatform = await isLinux();
+  
+  if (linuxPlatform) {
+    // Linux: fixed white background for WebKitGTK reliability
+    applyReaderMatte({ r: 255, g: 255, b: 255, hex: "#ffffff", luminance: 1.0 });
+    return;
+  }
+  
+  // macOS/Windows: sample page matte
   try {
     applyReaderMatte(samplePageMatte(pageImage));
   } catch (err) {
@@ -170,9 +180,28 @@ function mimeFromBytes(bytes) {
 
 /**
  * Load raw page into an Image / canvas, then run smart upscale + auto contrast.
+ * On Linux, skip enhancement to avoid WebKitGTK canvas issues.
  * @param {Blob | HTMLCanvasElement} source
  */
 async function enhanceBlobOrCanvas(source) {
+  const linuxPlatform = await isLinux();
+  
+  if (linuxPlatform) {
+    // Linux: return raw blob URL or canvas as JPEG without enhancement
+    if (source instanceof HTMLCanvasElement) {
+      const blob = await new Promise((resolve, reject) => {
+        source.toBlob(
+          (blob) => (blob ? resolve(blob) : reject(new Error("toBlob failed"))),
+          "image/jpeg",
+          0.92
+        );
+      });
+      return URL.createObjectURL(blob);
+    }
+    return URL.createObjectURL(source);
+  }
+  
+  // macOS/Windows: full enhancement pipeline
   if (source instanceof HTMLCanvasElement) {
     return enhancePage(source);
   }
@@ -400,7 +429,7 @@ async function showPage(index) {
     pageImage.hidden = false;
     pagePlaceholder.hidden = true;
     pageImage.classList.remove("loading", "page-fade");
-    syncMatteFromPage();
+    void syncMatteFromPage();
     prunePageCache(clamped);
     prefetchAhead(clamped);
   } catch (err) {
