@@ -1,4 +1,7 @@
 import { defineConfig } from 'vite'
+import { copyFileSync, mkdirSync, existsSync } from 'fs'
+import { resolve, dirname } from 'path'
+import { fileURLToPath } from 'url'
 
 export default defineConfig({
   server: {
@@ -8,5 +11,35 @@ export default defineConfig({
   build: {
     outDir: 'dist',
     emptyOutDir: true
-  }
+  },
+  optimizeDeps: {
+    exclude: ['libarchive.js']
+  },
+  plugins: [
+    {
+      name: 'copy-libarchive-files',
+      writeBundle() {
+        try {
+          const __dirname = dirname(fileURLToPath(import.meta.url))
+          const libarchivePath = resolve(__dirname, 'node_modules/libarchive.js/dist')
+          const distPath = resolve(__dirname, 'dist/libarchive.js')
+          
+          if (!existsSync(libarchivePath)) {
+            console.warn('libarchive.js dist folder not found')
+            return
+          }
+          
+          mkdirSync(distPath, { recursive: true })
+          copyFileSync(`${libarchivePath}/worker-bundle.js`, `${distPath}/worker-bundle.js`)
+          
+          const wasmPath = `${libarchivePath}/wasm-gen/libarchive.wasm`
+          if (existsSync(wasmPath)) {
+            copyFileSync(wasmPath, `${distPath}/libarchive.wasm`)
+          }
+        } catch (err) {
+          console.warn('Could not copy libarchive.js files:', err)
+        }
+      }
+    }
+  ]
 })

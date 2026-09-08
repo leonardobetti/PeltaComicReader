@@ -13,9 +13,8 @@ app.innerHTML = `
         </svg>
         <h1>Pelta Comic Reader</h1>
         <p>Drop a comic file here or click to browse</p>
-        <p class="formats">Supports: CBZ/ZIP, PDF</p>
-        <p class="note">CBR support coming soon</p>
-        <input type="file" id="fileInput" accept=".cbz,.zip,.pdf" hidden />
+        <p class="formats">Supports: CBR/RAR, CBZ/ZIP, PDF</p>
+        <input type="file" id="fileInput" accept=".cbr,.rar,.cbz,.zip,.pdf" hidden />
       </div>
     </div>
     <div id="reader" class="reader hidden">
@@ -86,65 +85,120 @@ document.addEventListener('keydown', (e) => {
 async function loadFile(file: File) {
   const ext = file.name.toLowerCase().split('.').pop()
   
-  if (ext === 'pdf') {
-    await loadPDF(file)
-  } else if (ext === 'zip' || ext === 'cbz') {
-    await loadZIP(file)
-  } else {
-    alert('Unsupported format. Please use CBZ/ZIP or PDF.')
-    return
-  }
-  
-  if (currentPages.length > 0) {
-    dropZone.classList.add('hidden')
-    reader.classList.remove('hidden')
-    goToPage(0)
+  try {
+    if (ext === 'pdf') {
+      await loadPDF(file)
+    } else if (ext === 'zip' || ext === 'cbz') {
+      await loadZIP(file)
+    } else if (ext === 'rar' || ext === 'cbr') {
+      await loadRAR(file)
+    } else {
+      alert('Unsupported format. Please use CBR/RAR, CBZ/ZIP, or PDF.')
+      return
+    }
+    
+    if (currentPages.length > 0) {
+      dropZone.classList.add('hidden')
+      reader.classList.remove('hidden')
+      goToPage(0)
+    } else {
+      alert('No readable pages found in this file.')
+    }
+  } catch (err: any) {
+    console.error('Failed to load file:', err)
+    const message = err?.message || 'Unknown error'
+    if (message.includes('password') || message.includes('encrypted')) {
+      alert('This archive is password-protected and cannot be opened.')
+    } else if (message.includes('corrupt') || message.includes('invalid')) {
+      alert('This file appears to be corrupt or invalid.')
+    } else {
+      alert(`Failed to load file: ${message}`)
+    }
   }
 }
 
+function isImageFile(filename: string): boolean {
+  return /\.(jpg|jpeg|png|gif|webp|bmp)$/i.test(filename)
+}
+
+function isJunkFile(filename: string): boolean {
+  const name = filename.toLowerCase()
+  return (
+    name.includes('__macosx') ||
+    name.startsWith('.') ||
+    name.includes('/.') ||
+    name.includes('thumbs.db') ||
+    name.includes('.ds_store')
+  )
+}
+
+function naturalSort(files: string[]): string[] {
+  return files.sort((a, b) => 
+    a.localeCompare(b, undefined, { numeric: true, sensitivity: 'base' })
+  )
+}
+
 async function loadZIP(file: File) {
-  try {
-    const JSZip = (await import('jszip')).default
-    const zip = await JSZip.loadAsync(file)
-    
-    const imageFiles = Object.keys(zip.files)
-      .filter(name => /\.(jpg|jpeg|png|gif|webp)$/i.test(name))
-      .sort((a, b) => a.localeCompare(b, undefined, { numeric: true, sensitivity: 'base' }))
-    
-    currentPages = []
-    for (const name of imageFiles) {
-      const blob = await zip.file(name)!.async('blob')
-      currentPages.push(URL.createObjectURL(blob))
-    }
-  } catch (err) {
-    console.error('Failed to load ZIP:', err)
-    alert('Failed to load ZIP file')
+  const JSZip = (await import('jszip')).default
+  const zip = await JSZip.loadAsync(file)
+  
+  const imageFiles = naturalSort(
+    Object.keys(zip.files)
+      .filter(name => !isJunkFile(name) && isImageFile(name))
+  )
+  
+  currentPages = []
+  for (const name of imageFiles) {
+    const blob = await zip.file(name)!.async('blob')
+    currentPages.push(URL.createObjectURL(blob))
+  }
+}
+
+async function loadRAR(file: File) {
+  const { Archive } = await import('libarchive.js')
+  
+  // libarchive.js needs to load its WASM worker
+  Archive.init({
+    workerUrl: '/libarchive.js/worker-bundle.js'
+  })
+  
+  const arrayBuffer = await file.arrayBuffer()
+  const archive = await Archive.open(new Uint8Array(arrayBuffer))
+  const entries = await archive.getFilesArray()
+  
+  const imageEntries = naturalSort(
+    entries
+      .filter(entry => !entry.file.name.endsWith('/') && !isJunkFile(entry.file.name) && isImageFile(entry.file.name))
+      .map(entry => entry.file.name)
+  )
+  
+  currentPages = []
+  for (const name of imageEntries) {
+    const entry = entries.find(e => e.file.name === name)!
+    const extracted = await entry.extract()
+    const blob = new Blob([extracted], { type: 'image/jpeg' })
+    currentPages.push(URL.createObjectURL(blob))
   }
 }
 
 async function loadPDF(file: File) {
-  try {
-    const pdfjsLib = await import('pdfjs-dist')
-    pdfjsLib.GlobalWorkerOptions.workerSrc = `https://cdn.jsdelivr.net/npm/pdfjs-dist@${pdfjsLib.version}/build/pdf.worker.min.mjs`
+  const pdfjsLib = await import('pdfjs-dist')
+  pdfjsLib.GlobalWorkerOptions.workerSrc = `https://cdn.jsdelivr.net/npm/pdfjs-dist@${pdfjsLib.version}/build/pdf.worker.min.mjs`
+  
+  const arrayBuffer = await file.arrayBuffer()
+  const pdf = await pdfjsLib.getDocument({ data: arrayBuffer }).promise
+  
+  currentPages = []
+  for (let i = 1; i <= pdf.numPages; i++) {
+    const page = await pdf.getPage(i)
+    const viewport = page.getViewport({ scale: 2.0 })
+    const canvas = document.createElement('canvas')
+    const context = canvas.getContext('2d')!
+    canvas.width = viewport.width
+    canvas.height = viewport.height
     
-    const arrayBuffer = await file.arrayBuffer()
-    const pdf = await pdfjsLib.getDocument({ data: arrayBuffer }).promise
-    
-    currentPages = []
-    for (let i = 1; i <= pdf.numPages; i++) {
-      const page = await pdf.getPage(i)
-      const viewport = page.getViewport({ scale: 2.0 })
-      const canvas = document.createElement('canvas')
-      const context = canvas.getContext('2d')!
-      canvas.width = viewport.width
-      canvas.height = viewport.height
-      
-      await page.render({ canvasContext: context, viewport }).promise
-      currentPages.push(canvas.toDataURL())
-    }
-  } catch (err) {
-    console.error('Failed to load PDF:', err)
-    alert('Failed to load PDF file')
+    await page.render({ canvasContext: context, viewport }).promise
+    currentPages.push(canvas.toDataURL())
   }
 }
 
