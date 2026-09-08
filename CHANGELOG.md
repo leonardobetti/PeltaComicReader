@@ -9,6 +9,8 @@ Releases under **0.x** are **beta**.
 
 ## [Unreleased]
 
+## [0.1.1] - 2026-09-08
+
 ### Changed
 
 - Linux packaging is AppImage-only; `.deb` and `.rpm` are no longer built
@@ -47,4 +49,6 @@ Releases under **0.x** are **beta**.
 
 - Windows MSI packaging rejects non-numeric SemVer prerelease labels (e.g. `beta.1`); app version is `0.1.0` while the GitHub Release stays marked as prerelease/beta
 
+[Unreleased]: https://github.com/leonardobetti/PeltaComicReader/compare/v0.1.1...HEAD
+[0.1.1]: https://github.com/leonardobetti/PeltaComicReader/compare/v0.1.0...v0.1.1
 [0.1.0]: https://github.com/leonardobetti/PeltaComicReader/releases/tag/v0.1.0
