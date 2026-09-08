@@ -1,4 +1,5 @@
 use std::cmp::Ordering;
+use std::collections::HashMap;
 use std::fs::File;
 use std::io::Read;
 use std::path::{Path, PathBuf};
@@ -17,6 +18,7 @@ enum ArchiveKind {
     Rar,
 }
 
+#[derive(Clone)]
 pub struct ComicSession {
     path: PathBuf,
     kind: ArchiveKind,
@@ -29,6 +31,12 @@ pub struct ComicSession {
 pub struct ComicInfo {
     pub title: String,
     pub page_count: usize,
+}
+
+#[derive(Debug, Serialize)]
+pub struct PageBytes {
+    pub index: usize,
+    pub bytes: Vec<u8>,
 }
 
 fn extension_of(path: &Path) -> Option<String> {
@@ -173,54 +181,89 @@ fn list_rar_pages(path: &Path) -> Result<Vec<String>, String> {
     Ok(pages)
 }
 
-fn read_zip_page(path: &Path, entry_name: &str) -> Result<Vec<u8>, String> {
+fn read_zip_pages(path: &Path, wanted: &[(usize, String)]) -> Result<Vec<PageBytes>, String> {
     let file = File::open(path).map_err(|e| e.to_string())?;
     let mut archive = ZipArchive::new(file).map_err(|e| e.to_string())?;
-    let mut entry = archive.by_name(entry_name).map_err(|e| e.to_string())?;
-    let mut buf = Vec::with_capacity(entry.size() as usize);
-    entry.read_to_end(&mut buf).map_err(|e| e.to_string())?;
-    Ok(buf)
+    let mut out = Vec::with_capacity(wanted.len());
+    for (index, entry_name) in wanted {
+        let mut entry = archive.by_name(entry_name).map_err(|e| e.to_string())?;
+        let mut buf = Vec::with_capacity(entry.size() as usize);
+        entry.read_to_end(&mut buf).map_err(|e| e.to_string())?;
+        out.push(PageBytes {
+            index: *index,
+            bytes: buf,
+        });
+    }
+    Ok(out)
 }
 
-fn read_tar_page(path: &Path, entry_name: &str) -> Result<Vec<u8>, String> {
+fn read_tar_pages(path: &Path, wanted: &[(usize, String)]) -> Result<Vec<PageBytes>, String> {
+    let mut remaining: HashMap<&str, usize> = wanted
+        .iter()
+        .map(|(index, name)| (name.as_str(), *index))
+        .collect();
     let file = File::open(path).map_err(|e| e.to_string())?;
     let mut archive = TarArchive::new(file);
+    let mut out = Vec::with_capacity(wanted.len());
     for entry in archive.entries().map_err(|e| e.to_string())? {
+        if remaining.is_empty() {
+            break;
+        }
         let mut entry = entry.map_err(|e| e.to_string())?;
         let name = entry
             .path()
             .map_err(|e| e.to_string())?
             .to_string_lossy()
             .to_string();
-        if name == entry_name {
+        if let Some(&index) = remaining.get(name.as_str()) {
             let mut buf = Vec::new();
             entry.read_to_end(&mut buf).map_err(|e| e.to_string())?;
-            return Ok(buf);
+            out.push(PageBytes { index, bytes: buf });
+            remaining.remove(name.as_str());
         }
     }
-    Err(format!("Page not found in archive: {entry_name}"))
+    if !remaining.is_empty() {
+        let missing = remaining.keys().next().copied().unwrap_or("?");
+        return Err(format!("Page not found in archive: {missing}"));
+    }
+    Ok(out)
 }
 
-fn read_rar_page(path: &Path, entry_name: &str) -> Result<Vec<u8>, String> {
+fn read_rar_pages(path: &Path, wanted: &[(usize, String)]) -> Result<Vec<PageBytes>, String> {
+    let mut remaining: HashMap<String, usize> = wanted
+        .iter()
+        .map(|(index, name)| (name.clone(), *index))
+        .collect();
     let mut archive = unrar_ng::Archive::new(path)
         .open_for_processing()
         .map_err(|e| e.to_string())?;
+    let mut out = Vec::with_capacity(wanted.len());
 
     loop {
+        if remaining.is_empty() {
+            break;
+        }
         let header = match archive.read_header() {
             Ok(Some(h)) => h,
             Ok(None) => break,
             Err(e) => return Err(e.to_string()),
         };
         let name = header.entry().filename.to_string_lossy().to_string();
-        if name == entry_name {
-            let (data, _rest) = header.read().map_err(|e| e.to_string())?;
-            return Ok(data);
+        if let Some(&index) = remaining.get(&name) {
+            let (data, rest) = header.read().map_err(|e| e.to_string())?;
+            out.push(PageBytes { index, bytes: data });
+            remaining.remove(&name);
+            archive = rest;
+        } else {
+            archive = header.skip().map_err(|e| e.to_string())?;
         }
-        archive = header.skip().map_err(|e| e.to_string())?;
     }
 
-    Err(format!("Page not found in archive: {entry_name}"))
+    if !remaining.is_empty() {
+        let missing = remaining.keys().next().cloned().unwrap_or_default();
+        return Err(format!("Page not found in archive: {missing}"));
+    }
+    Ok(out)
 }
 
 pub fn open_path(path: PathBuf) -> Result<ComicSession, String> {
@@ -240,14 +283,34 @@ pub fn open_path(path: PathBuf) -> Result<ComicSession, String> {
 }
 
 pub fn page_bytes(session: &ComicSession, index: usize) -> Result<Vec<u8>, String> {
-    let entry = session
-        .pages
-        .get(index)
-        .ok_or_else(|| format!("Page index out of range: {index}"))?;
+    let mut pages = pages_bytes(session, &[index])?;
+    pages
+        .pop()
+        .map(|page| page.bytes)
+        .ok_or_else(|| format!("Page index out of range: {index}"))
+}
+
+pub fn pages_bytes(session: &ComicSession, indices: &[usize]) -> Result<Vec<PageBytes>, String> {
+    if indices.is_empty() {
+        return Ok(Vec::new());
+    }
+    let mut wanted = Vec::with_capacity(indices.len());
+    let mut seen = HashMap::new();
+    for &index in indices {
+        if seen.contains_key(&index) {
+            continue;
+        }
+        let entry = session
+            .pages
+            .get(index)
+            .ok_or_else(|| format!("Page index out of range: {index}"))?;
+        seen.insert(index, ());
+        wanted.push((index, entry.clone()));
+    }
     match session.kind {
-        ArchiveKind::Zip => read_zip_page(&session.path, entry),
-        ArchiveKind::Tar => read_tar_page(&session.path, entry),
-        ArchiveKind::Rar => read_rar_page(&session.path, entry),
+        ArchiveKind::Zip => read_zip_pages(&session.path, &wanted),
+        ArchiveKind::Tar => read_tar_pages(&session.path, &wanted),
+        ArchiveKind::Rar => read_rar_pages(&session.path, &wanted),
     }
 }
 
@@ -265,3 +328,62 @@ pub fn info(session: &ComicSession) -> ComicInfo {
 }
 
 pub type ComicState = Mutex<Option<ComicSession>>;
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::io::Write;
+    use zip::write::SimpleFileOptions;
+    use zip::ZipWriter;
+
+    /// 1×1 PNG (valid, tiny).
+    const PNG: &[u8] = &[
+        0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 0x00, 0x00, 0x00, 0x0D, 0x49, 0x48, 0x44,
+        0x52, 0x00, 0x00, 0x00, 0x01, 0x00, 0x00, 0x00, 0x01, 0x08, 0x02, 0x00, 0x00, 0x00, 0x90,
+        0x77, 0x53, 0xDE, 0x00, 0x00, 0x00, 0x0C, 0x49, 0x44, 0x41, 0x54, 0x08, 0xD7, 0x63, 0xF8,
+        0xCF, 0xC0, 0x00, 0x00, 0x03, 0x01, 0x01, 0x00, 0x18, 0xDD, 0x8D, 0xB0, 0x00, 0x00, 0x00,
+        0x00, 0x49, 0x45, 0x4E, 0x44, 0xAE, 0x42, 0x60, 0x82,
+    ];
+
+    fn write_test_cbz(names: &[&str]) -> PathBuf {
+        let path = std::env::temp_dir().join(format!(
+            "pelta-prefetch-{}-{}.cbz",
+            std::process::id(),
+            std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .unwrap()
+                .as_nanos()
+        ));
+        let file = File::create(&path).unwrap();
+        let mut zip = ZipWriter::new(file);
+        let opts = SimpleFileOptions::default().compression_method(zip::CompressionMethod::Stored);
+        for name in names {
+            zip.start_file(*name, opts).unwrap();
+            zip.write_all(PNG).unwrap();
+        }
+        zip.finish().unwrap();
+        path
+    }
+
+    #[test]
+    fn batch_zip_extracts_requested_pages_in_one_open() {
+        let path = write_test_cbz(&["page-01.png", "page-02.png", "page-03.png", "page-04.png"]);
+        let session = open_path(path.clone()).unwrap();
+        let pages = pages_bytes(&session, &[0, 2, 3]).unwrap();
+        let _ = std::fs::remove_file(&path);
+        assert_eq!(pages.len(), 3);
+        assert_eq!(pages[0].index, 0);
+        assert_eq!(pages[1].index, 2);
+        assert_eq!(pages[2].index, 3);
+        assert_eq!(pages[0].bytes, PNG);
+    }
+
+    #[test]
+    fn batch_zip_rejects_out_of_range() {
+        let path = write_test_cbz(&["only.png"]);
+        let session = open_path(path.clone()).unwrap();
+        let err = pages_bytes(&session, &[0, 5]).unwrap_err();
+        let _ = std::fs::remove_file(&path);
+        assert!(err.contains("out of range"), "{err}");
+    }
+}

@@ -38,6 +38,10 @@ const tapNext = document.getElementById("tapNext");
 const dockPrev = document.getElementById("dockPrev");
 const dockNext = document.getElementById("dockNext");
 const pageScrubber = document.getElementById("pageScrubber");
+const readerBar = document.getElementById("readerBar");
+const readerDock = document.getElementById("readerDock");
+const chromeHitTop = document.getElementById("chromeHitTop");
+const chromeHitBottom = document.getElementById("chromeHitBottom");
 const fullscreenBtn = document.getElementById("fullscreenBtn");
 const fullscreenIcon = document.getElementById("fullscreenIcon");
 const fsExitBtn = document.getElementById("fsExitBtn");
@@ -92,10 +96,19 @@ let comic = null;
 let currentPage = 0;
 /** @type {Map<number, string>} */
 const blobUrls = new Map();
+/** @type {Map<number, Promise<string>>} */
+const pageLoads = new Map();
+/** Raw archive bytes waiting to be enhanced. */
+/** @type {Map<number, Uint8Array>} */
+const rawPages = new Map();
 let chromeVisible = true;
-let chromeTimer = null;
-let navigating = false;
 let isFullscreen = false;
+let showGeneration = 0;
+let prefetchToken = 0;
+let rawFetchChain = Promise.resolve();
+
+const PREFETCH_AHEAD = 5;
+const KEEP_BEHIND = 2;
 
 const SWIPE_THRESHOLD = 56;
 const SWIPE_MAX_VERTICAL = 80;
@@ -113,6 +126,9 @@ function revokeAllBlobs() {
     URL.revokeObjectURL(url);
   }
   blobUrls.clear();
+  pageLoads.clear();
+  rawPages.clear();
+  prefetchToken += 1;
 }
 
 function mimeFromBytes(bytes) {
@@ -172,32 +188,117 @@ async function enhanceBlobOrCanvas(source) {
   }
 }
 
-async function loadPage(index) {
-  if (blobUrls.has(index)) return blobUrls.get(index);
-
-  let enhancedUrl;
-  if (comic?.format === "pdf") {
-    const { renderPdfPage } = await loadPdfModule();
-    const canvas = await renderPdfPage(index);
-    enhancedUrl = await enhanceBlobOrCanvas(canvas);
-  } else {
-    const bytes = await invoke("get_page", { index });
-    const arr = bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes);
-    const blob = new Blob([arr], { type: mimeFromBytes(arr) });
-    enhancedUrl = await enhanceBlobOrCanvas(blob);
-  }
-
-  blobUrls.set(index, enhancedUrl);
-  return enhancedUrl;
+function toUint8(bytes) {
+  return bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes);
 }
 
-function prefetchAround(index) {
-  if (!comic) return;
-  for (const i of [index - 1, index + 1, index + 2]) {
-    if (i >= 0 && i < comic.pageCount && !blobUrls.has(i)) {
-      loadPage(i).catch(() => {});
+function prefetchWindow(index) {
+  if (!comic) return [];
+  const targets = [];
+  for (let i = index + 1; i <= index + PREFETCH_AHEAD && i < comic.pageCount; i++) {
+    targets.push(i);
+  }
+  if (index > 0) targets.push(index - 1);
+  return targets;
+}
+
+function prunePageCache(center) {
+  const lo = center - KEEP_BEHIND;
+  const hi = center + PREFETCH_AHEAD;
+  for (const i of [...blobUrls.keys()]) {
+    if (i < lo || i > hi) {
+      URL.revokeObjectURL(blobUrls.get(i));
+      blobUrls.delete(i);
+      pageLoads.delete(i);
     }
   }
+  for (const i of [...rawPages.keys()]) {
+    if (i < lo || i > hi) rawPages.delete(i);
+  }
+}
+
+async function fetchRawPagesNow(indices) {
+  if (comic?.format !== "archive") return;
+  const missing = [...new Set(indices)].filter(
+    (i) => Number.isInteger(i) && i >= 0 && !rawPages.has(i) && !blobUrls.has(i)
+  );
+  if (!missing.length) return;
+  const pages = await invoke("get_pages", { indices: missing });
+  for (const page of pages) {
+    if (blobUrls.has(page.index) || rawPages.has(page.index)) continue;
+    rawPages.set(page.index, toUint8(page.bytes));
+  }
+}
+
+function fetchRawPages(indices) {
+  rawFetchChain = rawFetchChain
+    .then(() => fetchRawPagesNow(indices))
+    .catch((err) => {
+      console.warn("Prefetch extract failed:", err);
+    });
+  return rawFetchChain;
+}
+
+async function loadPage(index) {
+  if (blobUrls.has(index)) return blobUrls.get(index);
+  if (pageLoads.has(index)) return pageLoads.get(index);
+
+  const session = comic;
+  const promise = (async () => {
+    if (!session) throw new Error("No comic open");
+    let enhancedUrl;
+    if (session.format === "pdf") {
+      const { renderPdfPage } = await loadPdfModule();
+      const canvas = await renderPdfPage(index);
+      enhancedUrl = await enhanceBlobOrCanvas(canvas);
+    } else {
+      if (!rawPages.has(index)) {
+        await fetchRawPages([index]);
+      }
+      const arr = rawPages.get(index);
+      rawPages.delete(index);
+      if (!arr) {
+        const bytes = await invoke("get_page", { index });
+        const blob = new Blob([toUint8(bytes)], { type: mimeFromBytes(toUint8(bytes)) });
+        enhancedUrl = await enhanceBlobOrCanvas(blob);
+      } else {
+        const blob = new Blob([arr], { type: mimeFromBytes(arr) });
+        enhancedUrl = await enhanceBlobOrCanvas(blob);
+      }
+    }
+    if (comic !== session) {
+      URL.revokeObjectURL(enhancedUrl);
+      throw new Error("Comic closed");
+    }
+    blobUrls.set(index, enhancedUrl);
+    return enhancedUrl;
+  })();
+
+  pageLoads.set(index, promise);
+  try {
+    return await promise;
+  } catch (err) {
+    pageLoads.delete(index);
+    throw err;
+  }
+}
+
+function prefetchAhead(index) {
+  if (!comic) return;
+  const token = ++prefetchToken;
+  const targets = prefetchWindow(index).filter((i) => !blobUrls.has(i));
+  if (!targets.length) return;
+
+  void (async () => {
+    if (comic.format === "archive") {
+      await fetchRawPages(targets);
+    }
+    for (const i of targets) {
+      if (token !== prefetchToken || !comic) return;
+      await loadPage(i).catch(() => {});
+      await new Promise((resolve) => setTimeout(resolve, 0));
+    }
+  })();
 }
 
 function updateChrome() {
@@ -216,24 +317,27 @@ function updateChrome() {
   }
 }
 
-function showChrome(temporary = true) {
+function showChrome() {
   chromeVisible = true;
   reader.classList.remove("chrome-hidden");
-  clearTimeout(chromeTimer);
-  if (temporary) {
-    chromeTimer = setTimeout(() => hideChrome(), 2800);
-  }
+  readerBar.inert = false;
+  readerDock.inert = false;
+  prevBtn.tabIndex = 0;
+  nextBtn.tabIndex = 0;
 }
 
 function hideChrome() {
   chromeVisible = false;
   reader.classList.add("chrome-hidden");
-  clearTimeout(chromeTimer);
+  readerBar.inert = true;
+  readerDock.inert = true;
+  prevBtn.tabIndex = -1;
+  nextBtn.tabIndex = -1;
 }
 
 function toggleChrome() {
   if (chromeVisible) hideChrome();
-  else showChrome(true);
+  else showChrome();
 }
 
 function syncFullscreenUi(active) {
@@ -257,7 +361,7 @@ async function setFullscreen(active) {
   try {
     await appWindow.setFullscreen(active);
     syncFullscreenUi(active);
-    if (active) showChrome(true);
+    if (active) showChrome();
   } catch (err) {
     console.error("Fullscreen failed:", err);
   }
@@ -270,26 +374,37 @@ async function toggleFullscreen() {
 async function showPage(index) {
   if (!comic) return;
   const clamped = Math.max(0, Math.min(comic.pageCount - 1, index));
+  const gen = ++showGeneration;
   currentPage = clamped;
   updateChrome();
   pageZoom.reset();
 
-  pagePlaceholder.hidden = false;
-  pagePlaceholder.textContent = "Loading…";
+  const ready = blobUrls.has(clamped);
+  const hasVisiblePage = Boolean(pageImage.src) && !pageImage.hidden;
+  if (!ready && !hasVisiblePage) {
+    pagePlaceholder.hidden = false;
+    pagePlaceholder.textContent = "Loading…";
+  }
 
   try {
     const url = await loadPage(clamped);
-    if (currentPage !== clamped) return;
-    pageImage.src = url;
-    pageImage.alt = `Page ${clamped + 1}`;
-    await pageImage.decode();
-    if (currentPage !== clamped) return;
+    if (gen !== showGeneration) return;
+    if (pageImage.getAttribute("src") !== url) {
+      const probe = new Image();
+      probe.src = url;
+      await probe.decode();
+      if (gen !== showGeneration) return;
+      pageImage.src = url;
+      pageImage.alt = `Page ${clamped + 1}`;
+    }
     pageImage.hidden = false;
     pagePlaceholder.hidden = true;
     pageImage.classList.remove("loading", "page-fade");
     syncMatteFromPage();
-    prefetchAround(clamped);
+    prunePageCache(clamped);
+    prefetchAhead(clamped);
   } catch (err) {
+    if (gen !== showGeneration) return;
     console.error(err);
     pageImage.hidden = true;
     pagePlaceholder.hidden = false;
@@ -298,26 +413,22 @@ async function showPage(index) {
 }
 
 async function goTo(index) {
-  if (!comic || navigating) return;
-  if (index === currentPage) return;
-
-  navigating = true;
-  try {
-    await showPage(index);
-    showChrome(true);
-  } finally {
-    navigating = false;
-  }
+  if (!comic) return;
+  const clamped = Math.max(0, Math.min(comic.pageCount - 1, index));
+  if (clamped === currentPage && blobUrls.has(clamped) && !pageImage.hidden) return;
+  await showPage(clamped);
 }
 
 function nextPage() {
   if (!comic || currentPage >= comic.pageCount - 1) return;
+  hideChrome();
   pageTurnFeedback("next");
   goTo(currentPage + 1);
 }
 
 function prevPage() {
   if (!comic || currentPage <= 0) return;
+  hideChrome();
   pageTurnFeedback("prev");
   goTo(currentPage - 1);
 }
@@ -356,7 +467,7 @@ async function openComicPath(path) {
     document.body.classList.remove("home");
 
     await showPage(0);
-    showChrome(true);
+    showChrome();
   } catch (err) {
     console.error(err);
     if (pdf) {
@@ -375,7 +486,6 @@ async function openComicPath(path) {
 }
 
 async function closeComic() {
-  clearTimeout(chromeTimer);
   if (isFullscreen) {
     await setFullscreen(false).catch(() => {});
   }
@@ -394,7 +504,7 @@ async function closeComic() {
   pagePlaceholder.textContent = "Loading…";
   resetReaderMatte();
   reader.hidden = true;
-  reader.classList.remove("chrome-hidden");
+  showChrome();
   homePanel.hidden = false;
   document.body.classList.add("home");
 }
@@ -461,6 +571,7 @@ pageScrubber.addEventListener("input", () => {
 // Keyboard
 window.addEventListener("keydown", (e) => {
   if (!comic || reader.hidden) return;
+  if (e.target.closest("input, textarea")) return;
   if (e.key === "ArrowRight" || e.key === " " || e.key === "PageDown") {
     e.preventDefault();
     nextPage();
@@ -468,8 +579,10 @@ window.addEventListener("keydown", (e) => {
     e.preventDefault();
     prevPage();
   } else if (e.key === "Escape") {
-    if (isFullscreen) {
-      e.preventDefault();
+    e.preventDefault();
+    if (!chromeVisible) {
+      showChrome();
+    } else if (isFullscreen) {
       setFullscreen(false);
     } else {
       closeComic();
@@ -543,13 +656,14 @@ tapNext.onclick = ignoreAfterSwipe((e) => {
   e.stopPropagation();
   nextPage();
 });
-stage.addEventListener(
-  "click",
-  ignoreAfterSwipe((e) => {
-    if (e.target.closest(".nav-arrow, .hotspot, .tool-btn, .fs-exit-btn")) return;
-    toggleChrome();
-  })
-);
+chromeHitTop.addEventListener("click", (e) => {
+  e.stopPropagation();
+  showChrome();
+});
+chromeHitBottom.addEventListener("click", (e) => {
+  e.stopPropagation();
+  showChrome();
+});
 
 dropzone.addEventListener("dragover", (e) => {
   e.preventDefault();

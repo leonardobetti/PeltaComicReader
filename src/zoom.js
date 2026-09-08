@@ -91,7 +91,7 @@ export function createPageZoom(stage, target, options = {}) {
   }
 
   function onPointerDown(e) {
-    if (e.target.closest(".nav-arrow, .hotspot, .fs-exit-btn, .tool-btn, .dock-btn")) {
+    if (e.target.closest(".nav-arrow, .hotspot, .fs-exit-btn, .tool-btn, .dock-btn, .chrome-reveal")) {
       return;
     }
     stage.setPointerCapture(e.pointerId);

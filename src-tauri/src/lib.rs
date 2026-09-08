@@ -1,8 +1,16 @@
 mod comic;
 
-use comic::{info, open_path, page_bytes, ComicState};
+use comic::{info, open_path, page_bytes, pages_bytes, ComicSession, ComicState, PageBytes};
 use std::path::PathBuf;
 use tauri::State;
+
+fn session_snapshot(state: &State<'_, ComicState>) -> Result<ComicSession, String> {
+    let guard = state.lock().map_err(|_| "State lock poisoned")?;
+    guard
+        .as_ref()
+        .cloned()
+        .ok_or_else(|| "No comic open".into())
+}
 
 #[tauri::command]
 fn open_comic(path: String, state: State<'_, ComicState>) -> Result<comic::ComicInfo, String> {
@@ -14,9 +22,14 @@ fn open_comic(path: String, state: State<'_, ComicState>) -> Result<comic::Comic
 
 #[tauri::command]
 fn get_page(index: usize, state: State<'_, ComicState>) -> Result<Vec<u8>, String> {
-    let guard = state.lock().map_err(|_| "State lock poisoned")?;
-    let session = guard.as_ref().ok_or("No comic open")?;
-    page_bytes(session, index)
+    let session = session_snapshot(&state)?;
+    page_bytes(&session, index)
+}
+
+#[tauri::command]
+fn get_pages(indices: Vec<usize>, state: State<'_, ComicState>) -> Result<Vec<PageBytes>, String> {
+    let session = session_snapshot(&state)?;
+    pages_bytes(&session, &indices)
 }
 
 #[tauri::command]
@@ -44,6 +57,7 @@ pub fn run() {
         .invoke_handler(tauri::generate_handler![
             open_comic,
             get_page,
+            get_pages,
             close_comic,
             read_file_bytes
         ])

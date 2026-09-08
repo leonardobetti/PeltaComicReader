@@ -210,10 +210,13 @@ body.home {
     0 6px 24px rgba(0, 0, 0, 0.28),
     inset 0 1px 0 rgba(255, 255, 255, 0.4);
   color: #fff;
+  transition:
+    transform 0.08s var(--ease-out),
+    background 0.1s var(--ease-out);
 }
 
 .glass-chip:active {
-  transform: scale(0.96);
+  transform: scale(0.98);
   background:
     linear-gradient(
       160deg,
@@ -310,14 +313,24 @@ body.home {
 
 .reader-bar,
 .reader-dock {
-  flex-shrink: 0;
+  position: absolute;
+  left: 0;
+  right: 0;
   width: 100%;
   margin: 0;
   border-radius: 0;
   transition:
-    transform 0.28s var(--ease-out),
-    opacity 0.28s var(--ease-out);
+    transform 0.2s var(--ease-out),
+    opacity 0.2s var(--ease-out);
   z-index: 30;
+}
+
+.reader-bar {
+  top: 0;
+}
+
+.reader-dock {
+  bottom: 0;
 }
 
 .reader.chrome-hidden .reader-bar {
@@ -332,9 +345,37 @@ body.home {
   pointer-events: none;
 }
 
-.reader.chrome-hidden .nav-arrow {
+.reader.chrome-hidden .stage .nav-arrow,
+.reader.chrome-hidden .fs-exit-btn {
   opacity: 0;
   pointer-events: none;
+}
+
+.chrome-reveal {
+  position: absolute;
+  left: 0;
+  right: 0;
+  z-index: 28;
+  display: none;
+  border: none;
+  padding: 0;
+  margin: 0;
+  background: transparent;
+  cursor: pointer;
+}
+
+.reader.chrome-hidden .chrome-reveal {
+  display: block;
+}
+
+.chrome-reveal-top {
+  top: 0;
+  height: calc(64px + var(--safe-top));
+}
+
+.chrome-reveal-bottom {
+  bottom: 0;
+  height: calc(72px + var(--safe-bottom));
 }
 
 .reader-bar {
@@ -436,6 +477,8 @@ body.home {
   position: relative;
   flex: 1;
   min-height: 0;
+  height: 100%;
+  width: 100%;
   display: flex;
   flex-direction: column;
   align-items: stretch;
@@ -570,13 +613,17 @@ body.home {
   cursor: pointer;
   transition:
     opacity 0.25s var(--ease-out),
-    transform 0.15s var(--ease-out),
-    background 0.15s var(--ease-out);
+    transform 0.08s var(--ease-out),
+    background 0.1s var(--ease-out);
 }
 
 .nav-arrow:disabled {
   opacity: 0.25;
   pointer-events: none;
+}
+
+.nav-arrow:active {
+  transform: translateY(-50%) scale(0.98);
 }
 
 .nav-prev {
@@ -662,7 +709,7 @@ body.home {
   align-items: center;
   justify-content: center;
   cursor: pointer;
-  transition: transform 0.15s var(--ease-out);
+  transition: transform 0.08s var(--ease-out);
 }
 
 .dock-btn:disabled {
