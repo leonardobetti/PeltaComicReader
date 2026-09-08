@@ -61,9 +61,9 @@ jobs:
       - name: Rust cache
         uses: swatinem/rust-cache@v2
         with:
-          workspaces: "./src-tauri -> target"
+          workspaces: "./apps/tauri/src-tauri -> target"
 
-      - name: Install frontend dependencies
+      - name: Install dependencies
         run: bun install --frozen-lockfile
 
       - name: Build and upload release assets
@@ -82,7 +82,8 @@ jobs:
           releaseDraft: false
           prerelease: true
           args: ${{ matrix.args }}
+          projectPath: apps/tauri
 
       - name: Verify Linux AppImage does not bundle libwayland
         if: matrix.platform == 'ubuntu-22.04'
-        run: bash scripts/verify-linux-appimage.sh
+        run: bash apps/tauri/scripts/verify-linux-appimage.sh

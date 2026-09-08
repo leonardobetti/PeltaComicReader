@@ -1,0 +1,50 @@
+---
+const features = [
+  {
+    title: 'No Setup',
+    description: 'Drag and drop any CBR, CBZ, or PDF comic. No library to manage, no accounts to create.',
+  },
+  {
+    title: 'Blazing Fast',
+    description: 'Built with Rust and native OS web views. Launches instantly, zero loading screens.',
+  },
+  {
+    title: 'Smart Display',
+    description: 'Automatic upscaling, contrast correction for yellowed pages, and adaptive page matte.',
+  },
+  {
+    title: 'Private by Default',
+    description: 'Nothing leaves your device. Read progress saved locally, cleared when you close the file.',
+  },
+  {
+    title: 'Cross-Platform',
+    description: 'Available for macOS, Windows, Linux, and directly in your browser.',
+  },
+  {
+    title: 'Open Source',
+    description: 'MIT licensed. Built in the open, contributions welcome.',
+  },
+];
+---
+
+<section class="py-32 px-6 bg-gray-50" id="features">
+  <div class="max-w-6xl mx-auto">
+    <div class="text-center mb-20">
+      <h2 class="text-4xl md:text-5xl font-semibold tracking-tight mb-4">
+        Read without friction
+      </h2>
+      <p class="text-xl text-gray-600 max-w-2xl mx-auto">
+        Everything you need, nothing you don't
+      </p>
+    </div>
+    
+    <div class="grid md:grid-cols-2 lg:grid-cols-3 gap-12">
+      {features.map((feature) => (
+        <div class="space-y-3">
+          <h3 class="text-xl font-semibold">{feature.title}</h3>
+          <p class="text-gray-600 leading-relaxed">{feature.description}</p>
+        </div>
+      ))}
+    </div>
+  </div>
+</section>

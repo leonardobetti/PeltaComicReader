@@ -1,0 +1,133 @@
+body {
+  margin: 0;
+  padding: 0;
+  width: 100vw;
+  height: 100vh;
+}
+
+.container {
+  width: 100%;
+  height: 100%;
+  position: relative;
+}
+
+.drop-zone {
+  width: 100%;
+  height: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: #000;
+  transition: all 0.3s ease;
+  cursor: pointer;
+}
+
+.drop-zone.dragover {
+  background: #111;
+  border: 3px dashed #666;
+}
+
+.drop-zone.hidden {
+  display: none;
+}
+
+.drop-content {
+  text-align: center;
+  padding: 3rem;
+  max-width: 500px;
+}
+
+.drop-content svg {
+  margin: 0 auto 2rem;
+  opacity: 0.7;
+}
+
+.drop-content h1 {
+  font-size: 2rem;
+  margin-bottom: 1rem;
+  font-weight: 600;
+}
+
+.drop-content p {
+  color: #aaa;
+  margin-bottom: 0.5rem;
+  font-size: 1.1rem;
+}
+
+.formats {
+  font-size: 0.9rem !important;
+  margin-top: 1.5rem !important;
+}
+
+.note {
+  font-size: 0.85rem !important;
+  color: #666 !important;
+  font-style: italic;
+}
+
+.reader {
+  width: 100%;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  background: #000;
+}
+
+.reader.hidden {
+  display: none;
+}
+
+.toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 1rem;
+  background: #111;
+  border-bottom: 1px solid #333;
+}
+
+.toolbar button {
+  background: #222;
+  color: #fff;
+  border: 1px solid #444;
+  padding: 0.5rem 1rem;
+  border-radius: 4px;
+  cursor: pointer;
+  font-size: 0.9rem;
+  transition: all 0.2s;
+}
+
+.toolbar button:hover:not(:disabled) {
+  background: #333;
+  border-color: #555;
+}
+
+.toolbar button:disabled {
+  opacity: 0.3;
+  cursor: not-allowed;
+}
+
+.controls {
+  display: flex;
+  gap: 0.5rem;
+}
+
+#pageInfo {
+  color: #aaa;
+  font-size: 0.9rem;
+}
+
+.page-container {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  padding: 1rem;
+}
+
+.page-container img {
+  max-width: 100%;
+  max-height: 100%;
+  object-fit: contain;
+}
