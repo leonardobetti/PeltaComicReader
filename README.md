@@ -117,7 +117,7 @@ chmod a+x Pelta*.AppImage
 
 If an older AppImage dies with `Could not create default EGL display: EGL_BAD_PARAMETER`, grab a build from after the packaging fix. Those images no longer bundle `libwayland`; the host Mesa stack is used instead.
 
-NVIDIA users who still see a blank window can try `WEBKIT_DISABLE_DMABUF_RENDERER=1` — see [Tauri Linux graphics notes](https://tauri.app/develop/debug/linux-graphics).
+**Linux-specific reader behavior:** For WebKitGTK reliability, the Linux build uses a simplified rendering path that skips canvas enhancement (upscaling, auto-levels, unsharp mask) and uses a fixed white background instead of sampling page matte. macOS and Windows retain the full smart enhancement pipeline. The AppImage automatically sets `WEBKIT_DISABLE_DMABUF_RENDERER=1` for improved stability.
 
 Linux uses GTK 3 + WebKitGTK 4.1, which is what Tauri 2 supports today. GTK 4 / WebKitGTK 6 is still unreleased upstream.
 

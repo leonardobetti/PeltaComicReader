@@ -7,6 +7,9 @@
  * Host libEGL then binds to that stale copy. Strip libwayland so the
  * AppImage uses the system library instead.
  *
+ * Also patches the AppRun script to set WEBKIT_DISABLE_DMABUF_RENDERER=1
+ * for better WebKitGTK stability on Linux.
+ *
  * Tauri 2 still ships GTK 3 + WebKitGTK 4.1; GTK 4 / WebKitGTK 6 is not
  * stable in this stack yet (upstream tauri#14684).
  *
@@ -20,6 +23,7 @@ const PLUGIN_URL =
   "https://raw.githubusercontent.com/tauri-apps/linuxdeploy-plugin-gtk/master/linuxdeploy-plugin-gtk.sh";
 
 const MARKER = "# pelta: do not bundle libwayland (EGL_BAD_PARAMETER)";
+const APPRUN_MARKER = "# pelta: set WEBKIT_DISABLE_DMABUF_RENDERER";
 
 const PATCH = `
 ${MARKER}
@@ -27,6 +31,16 @@ ${MARKER}
 # https://github.com/AppImageCommunity/pkg2appimage/pull/559
 if [ -n "\${APPDIR:-}" ] && [ -d "\$APPDIR" ]; then
   find "\$APPDIR" -name 'libwayland-*.so*' -delete
+fi
+
+${APPRUN_MARKER}
+# Patch AppRun to set WEBKIT_DISABLE_DMABUF_RENDERER=1 for WebKitGTK reliability
+if [ -n "\${APPDIR:-}" ] && [ -f "\$APPDIR/AppRun" ]; then
+  apprun_content=\$(cat "\$APPDIR/AppRun")
+  if ! echo "\$apprun_content" | grep -q "WEBKIT_DISABLE_DMABUF_RENDERER"; then
+    # Insert env var export after shebang / before exec
+    sed -i '2i\\nexport WEBKIT_DISABLE_DMABUF_RENDERER=1' "\$APPDIR/AppRun"
+  fi
 fi
 `;
 
