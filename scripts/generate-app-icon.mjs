@@ -10,7 +10,7 @@ import { readFileSync } from "node:fs";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const bookSvg = readFileSync(
-  join(root, "node_modules/@tabler/icons/icons/outline/book.svg"),
+  join(root, "src/assets/icons/book.svg"),
   "utf8",
 );
 

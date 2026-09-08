@@ -1,25 +1,67 @@
 /**
  * Smart page enhancement: upscale low-res pages and fix yellowed / faded ink.
- * Runs on a Canvas — input/output are blob object URLs.
+ * Works on the main thread or in a worker (OffscreenCanvas).
  */
 
-const TARGET_LONG_EDGE = 2200;
+export const TARGET_LONG_EDGE = 2200;
 const MAX_UPSCALE = 2.5;
 const SHARPEN_AMOUNT = 0.42;
 
 /**
- * @param {HTMLImageElement | ImageBitmap | HTMLCanvasElement} source
- * @returns {Promise<string>} object URL (image/jpeg)
+ * @param {number} width
+ * @param {number} height
+ * @returns {OffscreenCanvas | HTMLCanvasElement}
  */
-export async function enhancePage(source) {
-  const srcW =
+function createCanvas(width, height) {
+  if (typeof OffscreenCanvas === "function") {
+    return new OffscreenCanvas(width, height);
+  }
+  const canvas = document.createElement("canvas");
+  canvas.width = width;
+  canvas.height = height;
+  return canvas;
+}
+
+/**
+ * @param {OffscreenCanvas | HTMLCanvasElement} canvas
+ * @param {number} quality
+ * @returns {Promise<Blob>}
+ */
+export async function canvasToJpegBlob(canvas, quality = 0.92) {
+  if (typeof canvas.convertToBlob === "function") {
+    return canvas.convertToBlob({ type: "image/jpeg", quality });
+  }
+  return new Promise((resolve, reject) => {
+    canvas.toBlob(
+      (blob) => (blob ? resolve(blob) : reject(new Error("toBlob failed"))),
+      "image/jpeg",
+      quality,
+    );
+  });
+}
+
+/**
+ * @param {CanvasImageSource} source
+ * @returns {{ width: number, height: number }}
+ */
+function sourceSize(source) {
+  const width =
     "naturalWidth" in source && source.naturalWidth
       ? source.naturalWidth
       : source.width;
-  const srcH =
+  const height =
     "naturalHeight" in source && source.naturalHeight
       ? source.naturalHeight
       : source.height;
+  return { width, height };
+}
+
+/**
+ * @param {CanvasImageSource} source
+ * @returns {Promise<Blob>}
+ */
+export async function enhanceToJpegBlob(source) {
+  const { width: srcW, height: srcH } = sourceSize(source);
   if (!srcW || !srcH) {
     throw new Error("Image has no dimensions");
   }
@@ -33,9 +75,7 @@ export async function enhancePage(source) {
   const outW = Math.max(1, Math.round(srcW * upscale));
   const outH = Math.max(1, Math.round(srcH * upscale));
 
-  const canvas = document.createElement("canvas");
-  canvas.width = outW;
-  canvas.height = outH;
+  const canvas = createCanvas(outW, outH);
   const ctx = canvas.getContext("2d", { willReadFrequently: true });
   if (!ctx) throw new Error("Canvas unavailable");
 
@@ -50,8 +90,93 @@ export async function enhancePage(source) {
   }
   ctx.putImageData(imageData, 0, 0);
 
-  const blob = await canvasToJpegBlob(canvas, 0.92);
+  return canvasToJpegBlob(canvas, 0.92);
+}
+
+/**
+ * @param {CanvasImageSource} source
+ * @returns {Promise<string>} object URL (image/jpeg)
+ */
+export async function enhancePage(source) {
+  const blob = await enhanceToJpegBlob(source);
   return URL.createObjectURL(blob);
+}
+
+let enhanceWorker = null;
+let enhanceSeq = 0;
+/** @type {Map<number, { resolve: (blob: Blob) => void, reject: (err: Error) => void }>} */
+const enhancePending = new Map();
+
+function workerAvailable() {
+  return typeof Worker === "function" && typeof OffscreenCanvas === "function";
+}
+
+/**
+ * @returns {Worker | null}
+ */
+function getEnhanceWorker() {
+  if (enhanceWorker === false) return null;
+  if (enhanceWorker) return enhanceWorker;
+  if (!workerAvailable()) {
+    enhanceWorker = false;
+    return null;
+  }
+  try {
+    const worker = new Worker(
+      new URL("./page-enhance-worker.js", import.meta.url),
+      { type: "module" },
+    );
+    worker.onmessage = (event) => {
+      const { id, blob, error } = event.data;
+      const pending = enhancePending.get(id);
+      if (!pending) return;
+      enhancePending.delete(id);
+      if (error) pending.reject(new Error(error));
+      else pending.resolve(blob);
+    };
+    worker.onerror = () => {
+      for (const pending of enhancePending.values()) {
+        pending.reject(new Error("Enhance worker failed"));
+      }
+      enhancePending.clear();
+      enhanceWorker = false;
+    };
+    enhanceWorker = worker;
+    return worker;
+  } catch {
+    enhanceWorker = false;
+    return null;
+  }
+}
+
+/**
+ * Enhance a source blob off the UI thread when a worker is available.
+ * @param {Blob} blob
+ * @returns {Promise<string>} object URL
+ */
+export async function enhanceBlob(blob) {
+  const worker = getEnhanceWorker();
+  if (worker) {
+    const bitmap = await createImageBitmap(blob);
+    const id = ++enhanceSeq;
+    const jpeg = await new Promise((resolve, reject) => {
+      enhancePending.set(id, { resolve, reject });
+      try {
+        worker.postMessage({ id, bitmap }, [bitmap]);
+      } catch (err) {
+        enhancePending.delete(id);
+        reject(err);
+      }
+    });
+    return URL.createObjectURL(jpeg);
+  }
+
+  const bitmap = await createImageBitmap(blob);
+  try {
+    return await enhancePage(bitmap);
+  } finally {
+    bitmap.close?.();
+  }
 }
 
 /**
@@ -173,19 +298,4 @@ function percentileSorted(sorted, p) {
 /** @param {number} v */
 function clampByte(v) {
   return v < 0 ? 0 : v > 255 ? 255 : v | 0;
-}
-
-/**
- * @param {HTMLCanvasElement} canvas
- * @param {number} quality
- * @returns {Promise<Blob>}
- */
-function canvasToJpegBlob(canvas, quality) {
-  return new Promise((resolve, reject) => {
-    canvas.toBlob(
-      (blob) => (blob ? resolve(blob) : reject(new Error("toBlob failed"))),
-      "image/jpeg",
-      quality,
-    );
-  });
 }

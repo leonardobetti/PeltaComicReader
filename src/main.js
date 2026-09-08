@@ -4,7 +4,13 @@ import { open } from "@tauri-apps/plugin-dialog";
 import { openUrl } from "@tauri-apps/plugin-opener";
 import { pageTurnFeedback } from "./feedback.js";
 import { icons } from "./icons.js";
-import { enhancePage } from "./page-enhance.js";
+import {
+  canWarmIndex,
+  createPageCache,
+  lazyLoadOrder,
+  MAX_CACHED_PAGES,
+} from "./page-cache.js";
+import { enhanceBlob } from "./page-enhance.js";
 import { DEFAULT_READER_MATTE, samplePageMatte } from "./page-matte.js";
 import { createPageZoom } from "./zoom.js";
 
@@ -22,12 +28,13 @@ const reader = document.getElementById("reader");
 const closeBtn = document.getElementById("closeBtn");
 const dropzone = document.getElementById("dropzone");
 const copyrightYear = document.getElementById("copyrightYear");
-const githubLink = document.querySelector(".github-link");
+const footerLinks = document.querySelectorAll(".home-footer a[href]");
 const loading = document.getElementById("loading");
 const loadingText = document.getElementById("loadingText");
 const comicTitle = document.getElementById("comicTitle");
 const pageMeta = document.getElementById("pageMeta");
-const pageImage = document.getElementById("pageImage");
+const pageImageA = document.getElementById("pageImage");
+const pageImageB = document.getElementById("pageImageBuf");
 const pagePlaceholder = document.getElementById("pagePlaceholder");
 const pageSurface = document.getElementById("pageSurface");
 const stage = document.getElementById("stage");
@@ -43,7 +50,11 @@ const fullscreenIcon = document.getElementById("fullscreenIcon");
 const fsExitBtn = document.getElementById("fsExitBtn");
 const appWindow = getCurrentWindow();
 
-function mountTablerIcons(root = document) {
+/** Visible page. Incoming page is decoded on the other <img>, then we swap. */
+let frontImg = pageImageA;
+let backImg = pageImageB;
+
+function mountIcons(root = document) {
   for (const slot of root.querySelectorAll("[data-icon]")) {
     const name = slot.getAttribute("data-icon");
     const size = Number(slot.getAttribute("data-icon-size") || 22);
@@ -53,7 +64,7 @@ function mountTablerIcons(root = document) {
   }
 }
 
-mountTablerIcons();
+mountIcons();
 
 function applyReaderMatte(matte) {
   const hex = matte?.hex ?? DEFAULT_READER_MATTE;
@@ -68,7 +79,7 @@ function resetReaderMatte() {
 
 function syncMatteFromPage() {
   try {
-    applyReaderMatte(samplePageMatte(pageImage));
+    applyReaderMatte(samplePageMatte(frontImg));
   } catch (err) {
     console.warn("Page matte sample failed:", err);
     resetReaderMatte();
@@ -90,12 +101,26 @@ const pageZoom = createPageZoom(stage, pageSurface, {
 let comic = null;
 /** Session-only current page index */
 let currentPage = 0;
-/** @type {Map<number, string>} */
-const blobUrls = new Map();
+const pageCache = createPageCache();
+/** In-flight raw fetches, keyed by page index. */
+const pageLoads = new Map();
+/** Invalidates in-flight page loads when the comic changes. */
+let comicEpoch = 0;
+/** Bumps when a newer page should be shown; stale loads must not paint. */
+let showGen = 0;
 let chromeVisible = true;
 let chromeTimer = null;
-let navigating = false;
 let isFullscreen = false;
+let enhancePumping = false;
+let warmRunning = false;
+let warmGen = 0;
+/** Pages that failed to fetch this session; skip them in the warm loop. */
+const warmFailed = new Set();
+/** Serializes decode/swap on the incoming <img>. */
+let incomingChain = Promise.resolve();
+
+const WARM_AHEAD = 6;
+const WARM_BEHIND = 2;
 
 const SWIPE_THRESHOLD = 56;
 const SWIPE_MAX_VERTICAL = 80;
@@ -109,10 +134,10 @@ function setLoading(show, text = "Opening comic…") {
 }
 
 function revokeAllBlobs() {
-  for (const url of blobUrls.values()) {
-    URL.revokeObjectURL(url);
-  }
-  blobUrls.clear();
+  comicEpoch += 1;
+  pageLoads.clear();
+  pageCache.clear();
+  warmFailed.clear();
 }
 
 function mimeFromBytes(bytes) {
@@ -152,51 +177,316 @@ function mimeFromBytes(bytes) {
   return "image/jpeg";
 }
 
+function displayUrl(entry) {
+  return entry?.enhancedUrl || entry?.rawUrl || null;
+}
+
+function imgReady(img) {
+  return Boolean(img?.src) && img.complete && img.naturalWidth > 0;
+}
+
+function imgShows(img, url) {
+  return Boolean(url) && img.getAttribute("src") === url && imgReady(img);
+}
+
+function markFront(img) {
+  img.classList.add("page-front");
+  img.classList.remove("page-incoming");
+  img.hidden = false;
+  img.removeAttribute("aria-hidden");
+}
+
+function markIncoming(img) {
+  img.classList.add("page-incoming");
+  img.classList.remove("page-front");
+  img.hidden = false;
+  img.setAttribute("aria-hidden", "true");
+  img.alt = "";
+}
+
+function clearPageImg(img) {
+  img.removeAttribute("src");
+  img.removeAttribute("alt");
+  img.hidden = true;
+  img.classList.remove("page-front");
+  img.classList.add("page-incoming");
+  img.setAttribute("aria-hidden", "true");
+}
+
+function swapBuffers() {
+  markIncoming(frontImg);
+  markFront(backImg);
+  const prev = frontImg;
+  frontImg = backImg;
+  backImg = prev;
+  frontImg.alt = `Page ${currentPage + 1}`;
+}
+
+function enqueueIncoming(task) {
+  const run = incomingChain.then(task, task);
+  incomingChain = run.then(
+    () => {},
+    () => {}
+  );
+  return run;
+}
+
 /**
- * Load raw page into an Image / canvas, then run smart upscale + auto contrast.
- * @param {Blob | HTMLCanvasElement} source
+ * Decode `url` into the hidden buffer, then swap. Never touches the visible
+ * img's src, so turns do not flash blank.
+ * @param {string} url
+ * @param {{ resetZoom?: boolean, token?: number }} [opts]
  */
-async function enhanceBlobOrCanvas(source) {
-  if (source instanceof HTMLCanvasElement) {
-    return enhancePage(source);
-  }
-  const rawUrl = URL.createObjectURL(source);
+async function revealUrl(url, opts = {}) {
+  const { resetZoom = true, token } = opts;
+  if (!url) return false;
+
+  return enqueueIncoming(async () => {
+    if (token != null && token !== showGen) return false;
+
+    if (imgShows(frontImg, url) && !frontImg.hidden) {
+      frontImg.alt = `Page ${currentPage + 1}`;
+      pagePlaceholder.hidden = true;
+      if (resetZoom) pageZoom.reset();
+      syncMatteFromPage();
+      return true;
+    }
+
+    if (!imgShows(backImg, url)) {
+      markIncoming(backImg);
+      backImg.src = url;
+      try {
+        await backImg.decode();
+      } catch {
+        /* decode rejects if src changes mid-flight */
+      }
+    }
+    if (token != null && token !== showGen) return false;
+    if (!comic || !imgReady(backImg) || backImg.getAttribute("src") !== url) {
+      return false;
+    }
+
+    if (resetZoom) pageZoom.reset();
+    swapBuffers();
+    pagePlaceholder.hidden = true;
+    syncMatteFromPage();
+    return true;
+  });
+}
+
+function resetPageBuffers() {
+  frontImg = pageImageA;
+  backImg = pageImageB;
+  clearPageImg(pageImageA);
+  clearPageImg(pageImageB);
+  pageImageA.classList.add("page-front");
+  pageImageA.classList.remove("page-incoming");
+  pagePlaceholder.hidden = false;
+  pagePlaceholder.textContent = "Loading…";
+}
+
+/**
+ * Fetch the raw page (archive bytes or a single PDF raster) and cache it.
+ * @param {number} index
+ */
+async function ensurePage(index) {
+  const existing = pageCache.get(index);
+  if (existing && displayUrl(existing)) return existing;
+  const pending = pageLoads.get(index);
+  if (pending) return pending;
+
+  const epoch = comicEpoch;
+  const load = (async () => {
+    if (comic?.format === "pdf") {
+      const { renderPdfPage } = await loadPdfModule();
+      const blob = await renderPdfPage(index);
+      const url = URL.createObjectURL(blob);
+      if (epoch !== comicEpoch) {
+        URL.revokeObjectURL(url);
+        throw new Error("Comic closed");
+      }
+      const entry = {
+        blob: null,
+        rawUrl: null,
+        enhancedUrl: url,
+        enhanceJob: null,
+      };
+      pageCache.set(index, entry);
+      pageCache.trim(currentPage);
+      return entry;
+    }
+
+    const bytes = await invoke("get_page", { index });
+    const arr = bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes);
+    const blob = new Blob([arr], { type: mimeFromBytes(arr) });
+    const rawUrl = URL.createObjectURL(blob);
+    if (epoch !== comicEpoch) {
+      URL.revokeObjectURL(rawUrl);
+      throw new Error("Comic closed");
+    }
+    const entry = { blob, rawUrl, enhancedUrl: null, enhanceJob: null };
+    pageCache.set(index, entry);
+    pageCache.trim(currentPage);
+    return entry;
+  })();
+
+  pageLoads.set(index, load);
   try {
-    const img = new Image();
-    img.decoding = "async";
-    img.src = rawUrl;
-    await img.decode();
-    return await enhancePage(img);
+    return await load;
   } finally {
-    URL.revokeObjectURL(rawUrl);
+    pageLoads.delete(index);
+  }
+}
+
+function queueEnhance() {
+  void pumpEnhance();
+}
+
+function nextEnhanceIndex() {
+  if (!comic || comic.format !== "archive") return null;
+  for (const index of lazyLoadOrder(
+    currentPage,
+    comic.pageCount,
+    WARM_AHEAD,
+    WARM_BEHIND
+  )) {
+    const entry = pageCache.get(index);
+    if (entry?.blob && !entry.enhancedUrl && !entry.enhanceJob) return index;
+  }
+  return null;
+}
+
+async function pumpEnhance() {
+  if (enhancePumping) return;
+  enhancePumping = true;
+  try {
+    while (comic) {
+      const index = nextEnhanceIndex();
+      if (index == null) break;
+      const entry = pageCache.get(index);
+      if (!entry?.blob || entry.enhancedUrl || entry.enhanceJob) break;
+      const job = runEnhance(index, entry);
+      entry.enhanceJob = job;
+      await job;
+    }
+  } finally {
+    enhancePumping = false;
+    if (nextEnhanceIndex() != null) void pumpEnhance();
+  }
+}
+
+/**
+ * @param {number} index
+ * @param {{ blob?: Blob | null, rawUrl: string | null, enhancedUrl: string | null, enhanceJob: Promise<void> | null }} entry
+ */
+async function runEnhance(index, entry) {
+  try {
+    const enhancedUrl = await enhanceBlob(entry.blob);
+    const latest = pageCache.get(index);
+    if (latest !== entry) {
+      URL.revokeObjectURL(enhancedUrl);
+      return;
+    }
+    entry.enhancedUrl = enhancedUrl;
+    entry.enhanceJob = null;
+    entry.blob = null;
+    const oldRaw = entry.rawUrl;
+    if (comic && currentPage === index && enhancedUrl) {
+      await revealUrl(enhancedUrl, { resetZoom: false, token: showGen });
+      if (comic && currentPage === index) {
+        void armNeighbor(index + 1, showGen);
+      }
+    }
+    if (oldRaw && oldRaw !== enhancedUrl) {
+      URL.revokeObjectURL(oldRaw);
+      entry.rawUrl = null;
+    }
+  } catch (err) {
+    console.warn("Enhance failed:", err);
+    if (pageCache.get(index) === entry) {
+      entry.enhanceJob = null;
+      entry.blob = null;
+    }
   }
 }
 
 async function loadPage(index) {
-  if (blobUrls.has(index)) return blobUrls.get(index);
-
-  let enhancedUrl;
-  if (comic?.format === "pdf") {
-    const { renderPdfPage } = await loadPdfModule();
-    const canvas = await renderPdfPage(index);
-    enhancedUrl = await enhanceBlobOrCanvas(canvas);
-  } else {
-    const bytes = await invoke("get_page", { index });
-    const arr = bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes);
-    const blob = new Blob([arr], { type: mimeFromBytes(arr) });
-    enhancedUrl = await enhanceBlobOrCanvas(blob);
-  }
-
-  blobUrls.set(index, enhancedUrl);
-  return enhancedUrl;
+  const entry = await ensurePage(index);
+  queueEnhance();
+  const url = displayUrl(entry);
+  if (!url) throw new Error(`Failed to load page ${index + 1}`);
+  return url;
 }
 
-function prefetchAround(index) {
-  if (!comic) return;
-  for (const i of [index - 1, index + 1, index + 2]) {
-    if (i >= 0 && i < comic.pageCount && !blobUrls.has(i)) {
-      loadPage(i).catch(() => {});
+function requestWarm() {
+  warmGen += 1;
+  if (!warmRunning) void warmLoop();
+}
+
+function shouldFetchForWarm(index) {
+  if (warmFailed.has(index)) return false;
+  if (displayUrl(pageCache.get(index)) || pageLoads.has(index)) return false;
+  const farthest = pageCache.farthestFrom(currentPage);
+  return canWarmIndex(
+    index,
+    currentPage,
+    pageCache.size,
+    MAX_CACHED_PAGES,
+    farthest?.dist
+  );
+}
+
+async function warmLoop() {
+  const started = warmGen;
+  warmRunning = true;
+  try {
+    while (comic) {
+      const gen = warmGen;
+      const order = lazyLoadOrder(
+        currentPage,
+        comic.pageCount,
+        WARM_AHEAD,
+        WARM_BEHIND
+      );
+      const workIndex = order.find((index) => shouldFetchForWarm(index));
+      if (workIndex == null) {
+        queueEnhance();
+        if (pageLoads.size > 0) {
+          await Promise.race([...pageLoads.values()]).catch(() => {});
+          continue;
+        }
+        break;
+      }
+      try {
+        await loadPage(workIndex);
+      } catch {
+        if (comic) warmFailed.add(workIndex);
+      }
+      if (!comic) break;
+      if (gen !== warmGen) continue;
+      await new Promise((resolve) => requestAnimationFrame(() => resolve()));
     }
+  } finally {
+    warmRunning = false;
+    if (comic && warmGen !== started) void warmLoop();
+  }
+}
+
+async function armNeighbor(index, token) {
+  if (!comic || index < 0 || index >= comic.pageCount) return;
+  if (token !== showGen) return;
+  try {
+    const url = await loadPage(index);
+    if (token !== showGen || !comic) return;
+    await enqueueIncoming(async () => {
+      if (token !== showGen || !comic) return;
+      if (imgShows(frontImg, url) || imgShows(backImg, url)) return;
+      markIncoming(backImg);
+      backImg.src = url;
+      await backImg.decode().catch(() => {});
+    });
+  } catch {
+    /* prefetch is best-effort */
   }
 }
 
@@ -270,44 +560,41 @@ async function toggleFullscreen() {
 async function showPage(index) {
   if (!comic) return;
   const clamped = Math.max(0, Math.min(comic.pageCount - 1, index));
+  const token = ++showGen;
   currentPage = clamped;
   updateChrome();
-  pageZoom.reset();
+  requestWarm();
 
-  pagePlaceholder.hidden = false;
-  pagePlaceholder.textContent = "Loading…";
+  const hadVisiblePage = !frontImg.hidden && imgReady(frontImg);
+  const cachedUrl = displayUrl(pageCache.get(clamped));
+  if (!cachedUrl && !hadVisiblePage) {
+    pagePlaceholder.hidden = false;
+    pagePlaceholder.textContent = "Loading…";
+  }
 
   try {
     const url = await loadPage(clamped);
-    if (currentPage !== clamped) return;
-    pageImage.src = url;
-    pageImage.alt = `Page ${clamped + 1}`;
-    await pageImage.decode();
-    if (currentPage !== clamped) return;
-    pageImage.hidden = false;
-    pagePlaceholder.hidden = true;
-    pageImage.classList.remove("loading", "page-fade");
-    syncMatteFromPage();
-    prefetchAround(clamped);
+    if (token !== showGen) return;
+    await revealUrl(url, { resetZoom: true, token });
+    if (token !== showGen) return;
+    void armNeighbor(clamped + 1, token);
   } catch (err) {
+    if (token !== showGen) return;
     console.error(err);
-    pageImage.hidden = true;
-    pagePlaceholder.hidden = false;
-    pagePlaceholder.textContent = `Failed to load page ${clamped + 1}`;
+    if (!hadVisiblePage) {
+      frontImg.hidden = true;
+      pagePlaceholder.hidden = false;
+      pagePlaceholder.textContent = `Failed to load page ${clamped + 1}`;
+    }
   }
 }
 
-async function goTo(index) {
-  if (!comic || navigating) return;
-  if (index === currentPage) return;
-
-  navigating = true;
-  try {
-    await showPage(index);
-    showChrome(true);
-  } finally {
-    navigating = false;
-  }
+function goTo(index) {
+  if (!comic) return;
+  const clamped = Math.max(0, Math.min(comic.pageCount - 1, index));
+  if (clamped === currentPage && !frontImg.hidden && imgReady(frontImg)) return;
+  showChrome(true);
+  showPage(clamped);
 }
 
 function nextPage() {
@@ -333,6 +620,10 @@ async function openComicPath(path) {
       await closePdfDocument();
     }
     revokeAllBlobs();
+    showGen += 1;
+    warmGen += 1;
+    resetPageBuffers();
+    resetReaderMatte();
 
     const title =
       path.split(/[/\\]/).pop()?.replace(/\.[^.]+$/, "") || "Comic";
@@ -388,10 +679,9 @@ async function closeComic() {
   revokeAllBlobs();
   comic = null;
   currentPage = 0;
-  pageImage.removeAttribute("src");
-  pageImage.hidden = true;
-  pagePlaceholder.hidden = false;
-  pagePlaceholder.textContent = "Loading…";
+  showGen += 1;
+  warmGen += 1;
+  resetPageBuffers();
   resetReaderMatte();
   reader.hidden = true;
   reader.classList.remove("chrome-hidden");
@@ -419,10 +709,12 @@ async function pickComic() {
 if (copyrightYear) {
   copyrightYear.textContent = String(new Date().getFullYear());
 }
-githubLink?.addEventListener("click", (e) => {
-  e.preventDefault();
-  openUrl("https://github.com/leonardobetti").catch((err) => {
-    console.error("Failed to open GitHub:", err);
+footerLinks.forEach((link) => {
+  link.addEventListener("click", (e) => {
+    e.preventDefault();
+    openUrl(link.href).catch((err) => {
+      console.error("Failed to open link:", err);
+    });
   });
 });
 dropzone.addEventListener("click", pickComic);

@@ -55,6 +55,11 @@ jobs:
       - name: Install frontend dependencies
         run: bun install --frozen-lockfile
 
+      - name: Test
+        run: |
+          bun test src
+          cargo test --manifest-path src-tauri/Cargo.toml
+
       - name: Build app
         run: bun run tauri build ${{ matrix.platform == 'ubuntu-22.04' && '--bundles appimage' || '' }}
         env:

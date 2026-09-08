@@ -14,8 +14,8 @@ fn open_comic(path: String, state: State<'_, ComicState>) -> Result<comic::Comic
 
 #[tauri::command]
 fn get_page(index: usize, state: State<'_, ComicState>) -> Result<Vec<u8>, String> {
-    let guard = state.lock().map_err(|_| "State lock poisoned")?;
-    let session = guard.as_ref().ok_or("No comic open")?;
+    let mut guard = state.lock().map_err(|_| "State lock poisoned")?;
+    let session = guard.as_mut().ok_or("No comic open")?;
     page_bytes(session, index)
 }
 

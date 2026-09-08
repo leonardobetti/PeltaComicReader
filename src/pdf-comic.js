@@ -3,6 +3,8 @@
  * Loaded on demand so archive-only sessions stay light.
  */
 
+import { TARGET_LONG_EDGE, canvasToJpegBlob } from "./page-enhance.js";
+
 /** @type {import('pdfjs-dist').PDFDocumentProxy | null} */
 let pdfDoc = null;
 
@@ -54,17 +56,18 @@ export async function closePdfDocument() {
 }
 
 /**
+ * Rasterize one PDF page at the reader target size. This is the only render
+ * pass — the bitmap is shown as-is (no second enhance/upscale).
  * @param {number} pageIndex0
- * @returns {Promise<HTMLCanvasElement>}
+ * @returns {Promise<Blob>}
  */
 export async function renderPdfPage(pageIndex0) {
   if (!pdfDoc) throw new Error("No PDF open");
   const page = await pdfDoc.getPage(pageIndex0 + 1);
   const base = page.getViewport({ scale: 1 });
-  const target = 2000;
   const scale = Math.min(
     3,
-    Math.max(1.5, target / Math.max(base.width, base.height)),
+    Math.max(1, TARGET_LONG_EDGE / Math.max(base.width, base.height)),
   );
   const viewport = page.getViewport({ scale });
 
@@ -75,5 +78,5 @@ export async function renderPdfPage(pageIndex0) {
   if (!ctx) throw new Error("Canvas unavailable");
 
   await page.render({ canvasContext: ctx, viewport, canvas }).promise;
-  return canvas;
+  return canvasToJpegBlob(canvas, 0.92);
 }
