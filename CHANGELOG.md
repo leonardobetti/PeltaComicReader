@@ -9,6 +9,19 @@ Releases under **0.x** are **beta**.
 
 ## [Unreleased]
 
+## [0.1.2] - 2026-09-08
+
+### Changed
+
+- Hide the top bar and progress dock while turning pages with keys, edge taps, or swipe; Esc or a tap on the top or bottom strip brings them back
+- Soften the side chevron press so the buttons stay in place
+- Drop “Ephemeral” from the home tagline
+
+### Fixed
+
+- Drop the 0.1.1 off-screen decode path that made page turns feel slow
+- Warm the next five pages on each turn so large CBR/CBZ files do not flash a loading screen
+
 ## [0.1.1] - 2026-09-08
 
 ### Changed
@@ -40,6 +53,7 @@ Releases under **0.x** are **beta**.
 
 - Windows MSI packaging rejects non-numeric SemVer prerelease labels (e.g. `beta.1`); app version is `0.1.0` while the GitHub Release stays marked as prerelease/beta
 
-[Unreleased]: https://github.com/leonardobetti/PeltaComicReader/compare/v0.1.1...HEAD
+[Unreleased]: https://github.com/leonardobetti/PeltaComicReader/compare/v0.1.2...HEAD
+[0.1.2]: https://github.com/leonardobetti/PeltaComicReader/compare/v0.1.1...v0.1.2
 [0.1.1]: https://github.com/leonardobetti/PeltaComicReader/compare/v0.1.0...v0.1.1
 [0.1.0]: https://github.com/leonardobetti/PeltaComicReader/releases/tag/v0.1.0
