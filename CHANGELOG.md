@@ -7,6 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 Releases under **0.x** are **beta**.
 
+## [Unreleased]
+
+### Changed
+
+- Linux packaging is AppImage-only; `.deb` and `.rpm` are no longer built
+
+### Fixed
+
+- Linux AppImage abort `Could not create default EGL display: EGL_BAD_PARAMETER` caused by bundling the build host's `libwayland` instead of using the system copy
+
 ## [0.1.0] - 2026-09-06
 
 ### Added

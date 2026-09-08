@@ -38,11 +38,26 @@ bun run tauri:dev
 bun run tauri:build
 ```
 
-Artifacts under `src-tauri/target/release/bundle/` (platform-specific: `.dmg` / `.app`, `.msi` / `.exe`, `.deb` / `.rpm` / `.AppImage`, etc.). Regenerate the app icon from the Tabler book glyph:
+Artifacts under `src-tauri/target/release/bundle/` (platform-specific: `.dmg` / `.app`, `.msi` / `.exe`, `.AppImage`). Linux ships as AppImage only. Regenerate the app icon from the Tabler book glyph:
 
 ```bash
 bun run icons:app
 ```
+
+## Linux
+
+The Linux release is a single `.AppImage`. Make it executable and run it:
+
+```bash
+chmod a+x Pelta*.AppImage
+./Pelta*.AppImage
+```
+
+If an older AppImage dies with `Could not create default EGL display: EGL_BAD_PARAMETER`, grab a build from after this packaging fix. Those images no longer bundle `libwayland`; the host Mesa stack is used instead.
+
+NVIDIA users who still see a blank window can try `WEBKIT_DISABLE_DMABUF_RENDERER=1` — see [Tauri Linux graphics notes](https://tauri.app/develop/debug/linux-graphics).
+
+Linux uses GTK 3 + WebKitGTK 4.1, which is what Tauri 2 supports today. GTK 4 / WebKitGTK 6 is still unreleased upstream.
 
 ## WIP
 - Icon
