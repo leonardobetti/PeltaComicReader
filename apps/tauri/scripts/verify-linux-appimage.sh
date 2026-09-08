@@ -2,10 +2,14 @@
 # Fail the build if the AppImage still ships libwayland (EGL_BAD_PARAMETER on modern Mesa).
 set -euo pipefail
 
+# Resolve AppImage path relative to this script's location (monorepo-aware)
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+APPIMAGE_DIR="$SCRIPT_DIR/../src-tauri/target/release/bundle/appimage"
+
 shopt -s nullglob
-images=(src-tauri/target/release/bundle/appimage/*.AppImage)
+images=("$APPIMAGE_DIR"/*.AppImage)
 if [ ${#images[@]} -eq 0 ]; then
-  echo "No AppImage found under src-tauri/target/release/bundle/appimage"
+  echo "No AppImage found under $APPIMAGE_DIR"
   exit 1
 fi
 
