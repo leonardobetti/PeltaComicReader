@@ -23,6 +23,7 @@ zip = "8.6.0"
 tar = "0.4.46"
 unrar-ng = "0.7.7"
 tauri-plugin-haptics = "2.3.3"
+image = { version = "0.25", default-features = false, features = ["jpeg", "png", "gif", "webp", "bmp"] }
 
 
 # Read the optimization guideline for more details: https://tauri.app/concept/size/#cargo-configuration

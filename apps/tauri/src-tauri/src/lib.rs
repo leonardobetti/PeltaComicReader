@@ -1,4 +1,5 @@
 mod comic;
+mod downscale;
 
 use comic::{info, open_path, page_bytes, pages_bytes, ComicSession, ComicState, PageBytes};
 use std::path::PathBuf;

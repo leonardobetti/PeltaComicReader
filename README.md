@@ -43,6 +43,7 @@ Marketing site built with Astro, Tailwind CSS, and Motion. Clean Apple-style des
 - Open comics via file dialog or drag-and-drop
 - Formats: `.cbr` / `.rar`, `.cbz` / `.zip`, `.cbt`, `.pdf` (all working in desktop and browser)
 - Smart upscaling so low-res scans look sharper on modern screens (desktop)
+- Lanczos3 downscaling for oversized pages (desktop; macOS / Windows)
 - Auto contrast / tint correction for yellowed paper and faded ink (desktop)
 - Page matte that matches each page's border color (desktop)
 - Lazy page loading

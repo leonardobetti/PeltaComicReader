@@ -1,3 +1,4 @@
+use crate::downscale::maybe_downscale_page;
 use std::cmp::Ordering;
 use std::collections::HashMap;
 use std::fs::File;
@@ -307,11 +308,15 @@ pub fn pages_bytes(session: &ComicSession, indices: &[usize]) -> Result<Vec<Page
         seen.insert(index, ());
         wanted.push((index, entry.clone()));
     }
-    match session.kind {
-        ArchiveKind::Zip => read_zip_pages(&session.path, &wanted),
-        ArchiveKind::Tar => read_tar_pages(&session.path, &wanted),
-        ArchiveKind::Rar => read_rar_pages(&session.path, &wanted),
+    let mut pages = match session.kind {
+        ArchiveKind::Zip => read_zip_pages(&session.path, &wanted)?,
+        ArchiveKind::Tar => read_tar_pages(&session.path, &wanted)?,
+        ArchiveKind::Rar => read_rar_pages(&session.path, &wanted)?,
+    };
+    for page in &mut pages {
+        page.bytes = maybe_downscale_page(std::mem::take(&mut page.bytes));
     }
+    Ok(pages)
 }
 
 pub fn info(session: &ComicSession) -> ComicInfo {

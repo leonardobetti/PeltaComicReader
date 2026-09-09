@@ -7,6 +7,7 @@ Native desktop application built with Tauri 2 (Rust + Vite). Uses the web view a
 - Open comics via file dialog or drag-and-drop
 - Formats: `.cbr` / `.rar`, `.cbz` / `.zip`, `.cbt`, `.pdf`
 - Smart upscaling for low-res scans
+- Lanczos3 downscaling for oversized pages (macOS / Windows)
 - Auto contrast / tint correction for yellowed pages
 - Page matte that matches border color
 - Lazy page loading
