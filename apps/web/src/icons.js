@@ -2,13 +2,13 @@
  * Tabler Icons (outline) — https://tabler.io/icons
  * Vendored under src/assets/icons from @tabler/icons.
  */
-import book from "./assets/icons/book.svg?raw";
-import home from "./assets/icons/home.svg?raw";
-import maximize from "./assets/icons/maximize.svg?raw";
-import minimize from "./assets/icons/minimize.svg?raw";
-import chevronLeft from "./assets/icons/chevron-left.svg?raw";
-import chevronRight from "./assets/icons/chevron-right.svg?raw";
-import x from "./assets/icons/x.svg?raw";
+import book from "./assets/icons/book.svg?raw"
+import chevronLeft from "./assets/icons/chevron-left.svg?raw"
+import chevronRight from "./assets/icons/chevron-right.svg?raw"
+import home from "./assets/icons/home.svg?raw"
+import maximize from "./assets/icons/maximize.svg?raw"
+import minimize from "./assets/icons/minimize.svg?raw"
+import x from "./assets/icons/x.svg?raw"
 
 /**
  * @param {string} svg
@@ -18,7 +18,7 @@ export function tablerIcon(svg, size = 22) {
   return svg
     .replace(/\swidth="[^"]*"/, ` width="${size}"`)
     .replace(/\sheight="[^"]*"/, ` height="${size}"`)
-    .replace(/\sclass="[^"]*"/, ' class="tabler-icon" aria-hidden="true"');
+    .replace(/\sclass="[^"]*"/, ' class="tabler-icon" aria-hidden="true"')
 }
 
 export const icons = {
@@ -29,4 +29,4 @@ export const icons = {
   chevronLeft: (size = 28) => tablerIcon(chevronLeft, size),
   chevronRight: (size = 28) => tablerIcon(chevronRight, size),
   x: (size = 20) => tablerIcon(x, size),
-};
+}

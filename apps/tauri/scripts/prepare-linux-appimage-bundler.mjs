@@ -15,60 +15,60 @@
  *
  * No-op on non-Linux. Safe to re-run.
  */
-import { chmod, mkdir, readFile, writeFile } from "node:fs/promises";
-import { homedir } from "node:os";
-import { join } from "node:path";
+import { chmod, mkdir, readFile, writeFile } from "node:fs/promises"
+import { homedir } from "node:os"
+import { join } from "node:path"
 
 const PLUGIN_URL =
-  "https://raw.githubusercontent.com/tauri-apps/linuxdeploy-plugin-gtk/master/linuxdeploy-plugin-gtk.sh";
+  "https://raw.githubusercontent.com/tauri-apps/linuxdeploy-plugin-gtk/master/linuxdeploy-plugin-gtk.sh"
 
-const MARKER = "# pelta: do not bundle libwayland (EGL_BAD_PARAMETER)";
-const APPRUN_MARKER = "# pelta: set WEBKIT_DISABLE_DMABUF_RENDERER";
+const MARKER = "# pelta: do not bundle libwayland (EGL_BAD_PARAMETER)"
+const APPRUN_MARKER = "# pelta: set WEBKIT_DISABLE_DMABUF_RENDERER"
 
 const PATCH = `
 ${MARKER}
 # Host Mesa/EGL must resolve libwayland from the system, never the AppImage.
 # https://github.com/AppImageCommunity/pkg2appimage/pull/559
-if [ -n "\${APPDIR:-}" ] && [ -d "\$APPDIR" ]; then
-  find "\$APPDIR" -name 'libwayland-*.so*' -delete
+if [ -n "\${APPDIR:-}" ] && [ -d "$APPDIR" ]; then
+  find "$APPDIR" -name 'libwayland-*.so*' -delete
 fi
 
 ${APPRUN_MARKER}
 # Patch AppRun to set WEBKIT_DISABLE_DMABUF_RENDERER=1 for WebKitGTK reliability
-if [ -n "\${APPDIR:-}" ] && [ -f "\$APPDIR/AppRun" ]; then
-  apprun_content=\$(cat "\$APPDIR/AppRun")
-  if ! echo "\$apprun_content" | grep -q "WEBKIT_DISABLE_DMABUF_RENDERER"; then
+if [ -n "\${APPDIR:-}" ] && [ -f "$APPDIR/AppRun" ]; then
+  apprun_content=$(cat "$APPDIR/AppRun")
+  if ! echo "$apprun_content" | grep -q "WEBKIT_DISABLE_DMABUF_RENDERER"; then
     # Insert env var export after shebang / before exec
-    sed -i '2i\\nexport WEBKIT_DISABLE_DMABUF_RENDERER=1' "\$APPDIR/AppRun"
+    sed -i '2i\\nexport WEBKIT_DISABLE_DMABUF_RENDERER=1' "$APPDIR/AppRun"
   fi
 fi
-`;
+`
 
 if (process.platform !== "linux") {
-  process.exit(0);
+  process.exit(0)
 }
 
-const cacheRoot = process.env.XDG_CACHE_HOME || join(homedir(), ".cache");
-const dest = join(cacheRoot, "tauri", "linuxdeploy-plugin-gtk.sh");
+const cacheRoot = process.env.XDG_CACHE_HOME || join(homedir(), ".cache")
+const dest = join(cacheRoot, "tauri", "linuxdeploy-plugin-gtk.sh")
 
-await mkdir(join(cacheRoot, "tauri"), { recursive: true });
+await mkdir(join(cacheRoot, "tauri"), { recursive: true })
 
-let script = "";
+let script = ""
 try {
-  script = await readFile(dest, "utf8");
+  script = await readFile(dest, "utf8")
 } catch {
-  const response = await fetch(PLUGIN_URL);
+  const response = await fetch(PLUGIN_URL)
   if (!response.ok) {
     throw new Error(
       `Failed to download linuxdeploy-plugin-gtk.sh (${response.status} ${response.statusText})`,
-    );
+    )
   }
-  script = await response.text();
+  script = await response.text()
 }
 
 if (!script.includes(MARKER)) {
-  script = `${script.trimEnd()}\n${PATCH}\n`;
+  script = `${script.trimEnd()}\n${PATCH}\n`
 }
 
-await writeFile(dest, script);
-await chmod(dest, 0o755);
+await writeFile(dest, script)
+await chmod(dest, 0o755)

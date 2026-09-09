@@ -2,24 +2,23 @@
  * Generate Pelta app icon from Tabler "book" glyph, then run:
  *   bunx tauri icon app-icon-source.png
  */
-import { writeFileSync } from "node:fs";
-import { dirname, join } from "node:path";
-import { fileURLToPath } from "node:url";
-import sharp from "sharp";
-import { readFileSync } from "node:fs";
+import { readFileSync, writeFileSync } from "node:fs"
+import { dirname, join } from "node:path"
+import { fileURLToPath } from "node:url"
+import sharp from "sharp"
 
-const root = join(dirname(fileURLToPath(import.meta.url)), "..");
+const root = join(dirname(fileURLToPath(import.meta.url)), "..")
 const bookSvg = readFileSync(
   join(root, "node_modules/@tabler/icons/icons/outline/book.svg"),
   "utf8",
-);
+)
 
 const glyph = bookSvg
   .replace(/currentColor/g, "#f4f7fb")
   .replace(/stroke-width="2"/, 'stroke-width="1.75"')
   .replace(/\sclass="[^"]*"/, "")
   .replace(/width="24"/, 'width="640"')
-  .replace(/height="24"/, 'height="640"');
+  .replace(/height="24"/, 'height="640"')
 
 const composed = `<?xml version="1.0" encoding="UTF-8"?>
 <svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
@@ -33,9 +32,9 @@ const composed = `<?xml version="1.0" encoding="UTF-8"?>
   <g transform="translate(192 192)">
     ${glyph.replace(/<\/?svg[^>]*>/g, "")}
   </g>
-</svg>`;
+</svg>`
 
-const out = join(root, "app-icon-source.png");
-await sharp(Buffer.from(composed)).png().toFile(out);
-writeFileSync(join(root, "app-icon-source.svg"), composed);
-console.log("Wrote", out);
+const out = join(root, "app-icon-source.png")
+await sharp(Buffer.from(composed)).png().toFile(out)
+writeFileSync(join(root, "app-icon-source.svg"), composed)
+console.log("Wrote", out)

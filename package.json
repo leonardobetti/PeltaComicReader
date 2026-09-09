@@ -14,9 +14,13 @@
     "build:tauri": "bun run --filter @pelta/tauri tauri:build",
     "build:web": "bun run --filter @pelta/web build",
     "build:site": "bun run --filter @pelta/site build",
-    "build:all": "bun run build:web && bun run build:site && bun run build:tauri"
+    "build:all": "bun run build:web && bun run build:site && bun run build:tauri",
+    "format": "biome format --write .",
+    "lint": "biome lint .",
+    "check": "biome check --write --unsafe ."
   },
   "devDependencies": {
+    "@biomejs/biome": "^2.5.12",
     "@tauri-apps/cli": "^2"
   },
   "packageManager": "yarn@1.22.22+sha512.a6b2f7906b721bba3d67d4aff083df04dad64c399707841b7acf00f6b133b7ac24255f2652fa22ae3534329dc6180534e98d17432037ff6fd140556e2bb3137e"

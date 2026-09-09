@@ -56,9 +56,9 @@ Marketing site built with Astro, Tailwind CSS, and Motion. Clean Apple-style des
 - [Bun](https://bun.sh/) (required for all apps)
 - [Rust](https://rustup.rs/) stable + Tauri [prerequisites](https://tauri.app/start/prerequisites/) (required for desktop app only)
 
-## Getting Started
+## Develop
 
-### Install dependencies from root
+Install dependencies from the root:
 
 ```bash
 bun install
@@ -66,23 +66,26 @@ bun install
 
 This installs dependencies for all three apps using Bun workspaces.
 
-### Run apps individually
-
 **Desktop app:**
+
 ```bash
 bun run dev:tauri
 ```
 
 **Browser reader:**
+
 ```bash
 bun run dev:web
 ```
+
 Opens at [http://localhost:3000](http://localhost:3000)
 
 **Landing site:**
+
 ```bash
 bun run dev:site
 ```
+
 Opens at [http://localhost:4321](http://localhost:4321)
 
 Or `cd` into any app and run `bun run dev` directly:
@@ -92,34 +95,26 @@ cd apps/tauri
 bun run tauri:dev
 ```
 
-### Build
+Build locally:
 
-**Build everything:**
 ```bash
 bun run build:all
 ```
 
-**Build individual apps:**
+Or build individual apps:
+
 ```bash
 bun run build:tauri   # Desktop app → apps/tauri/src-tauri/target/release/bundle/
 bun run build:web     # Browser reader → apps/web/dist/
 bun run build:site    # Landing site → apps/site/dist/
 ```
 
-## Desktop App — Linux Notes
-
-The Linux release is a single `.AppImage`. Make it executable and run it:
+Format with [Biome](https://biomejs.dev/) (no Prettier):
 
 ```bash
-chmod a+x Pelta*.AppImage
-./Pelta*.AppImage
+bun run format
+bun run check
 ```
-
-If an older AppImage dies with `Could not create default EGL display: EGL_BAD_PARAMETER`, grab a build from after the packaging fix. Those images no longer bundle `libwayland`; the host Mesa stack is used instead.
-
-**Linux-specific reader behavior:** For WebKitGTK reliability, the Linux build uses a simplified rendering path that skips canvas enhancement (upscaling, auto-levels, unsharp mask) and uses a fixed white background instead of sampling page matte. macOS and Windows retain the full smart enhancement pipeline. The AppImage automatically sets `WEBKIT_DISABLE_DMABUF_RENDERER=1` for improved stability.
-
-Linux uses GTK 3 + WebKitGTK 4.1, which is what Tauri 2 supports today. GTK 4 / WebKitGTK 6 is still unreleased upstream.
 
 ## Development Notes
 
@@ -130,6 +125,8 @@ Linux uses GTK 3 + WebKitGTK 4.1, which is what Tauri 2 supports today. GTK 4 / 
 ## WIP
 
 - Icon refinement
+- ~~WebApp~~
+- Landing Page
 - Android app
 - iOS app
 

@@ -17,25 +17,27 @@ Native desktop application built with Tauri 2 (Rust + Vite). Uses the web view a
 ## Development
 
 From the root:
+
 ```bash
 bun install
 bun run dev:tauri
 ```
 
 Or from this directory:
+
 ```bash
 bun install
 bun run tauri:dev
 ```
 
-## Build
+Build locally:
 
-From the root:
 ```bash
 bun run build:tauri
 ```
 
 Or from this directory:
+
 ```bash
 bun run tauri:build
 ```
