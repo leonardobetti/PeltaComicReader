@@ -9,6 +9,28 @@ Releases under **0.x** are **beta**.
 
 ## [Unreleased]
 
+## [0.1.3] - 2026-09-09
+
+### Added
+
+- Bun workspaces monorepo: desktop (`apps/tauri`), browser reader (`apps/web`), landing site (`apps/site`)
+- Browser reader with CBR/RAR, CBZ/ZIP, and PDF support (100 MB file size limit)
+- Browser reader UI aligned with the desktop home and glass reader chrome
+- Smart upscaling, contrast correction, page matte, pinch-zoom, swipe / hotspots, and fullscreen in the browser reader
+- Lanczos3 downscaling for oversized pages on desktop (macOS / Windows; skipped on Linux)
+- Biome formatter with Tailwind-style class sorting (no Prettier)
+- Landing page scaffold (Astro + Tailwind; design still WIP)
+
+### Changed
+
+- Move the desktop app under `apps/tauri/` and update CI / release paths
+- Fold build instructions into the Develop section of the README
+
+### Fixed
+
+- Linux WebKitGTK reliability: skip canvas enhancement on Linux, fixed white matte, AppImage `WEBKIT_DISABLE_DMABUF_RENDERER`
+- Browser CBR opens via corrected libarchive.js worker / WASM paths
+
 ## [0.1.2] - 2026-09-08
 
 ### Changed
@@ -53,7 +75,8 @@ Releases under **0.x** are **beta**.
 
 - Windows MSI packaging rejects non-numeric SemVer prerelease labels (e.g. `beta.1`); app version is `0.1.0` while the GitHub Release stays marked as prerelease/beta
 
-[Unreleased]: https://github.com/leonardobetti/PeltaComicReader/compare/v0.1.2...HEAD
+[Unreleased]: https://github.com/leonardobetti/PeltaComicReader/compare/v0.1.3...HEAD
+[0.1.3]: https://github.com/leonardobetti/PeltaComicReader/compare/v0.1.2...v0.1.3
 [0.1.2]: https://github.com/leonardobetti/PeltaComicReader/compare/v0.1.1...v0.1.2
 [0.1.1]: https://github.com/leonardobetti/PeltaComicReader/compare/v0.1.0...v0.1.1
 [0.1.0]: https://github.com/leonardobetti/PeltaComicReader/releases/tag/v0.1.0
