@@ -1,0 +1,48 @@
+---
+---
+
+<section class="min-h-screen flex items-center justify-center px-6 py-20">
+  <div class="max-w-4xl mx-auto text-center space-y-8">
+    <div class="inline-flex items-center justify-center w-20 h-20 mb-6">
+      <svg class="w-full h-full text-gray-900" fill="none" stroke="currentColor" stroke-width="1.5" viewBox="0 0 24 24">
+        <path stroke-linecap="round" stroke-linejoin="round" d="M12 6.042A8.967 8.967 0 0 0 6 3.75c-1.052 0-2.062.18-3 .512v14.25A8.987 8.987 0 0 1 6 18c2.305 0 4.408.867 6 2.292m0-14.25a8.966 8.966 0 0 1 6-2.292c1.052 0 2.062.18 3 .512v14.25A8.987 8.987 0 0 0 18 18a8.967 8.967 0 0 0-6 2.292m0-14.25v14.25" />
+      </svg>
+    </div>
+    
+    <h1 class="text-6xl md:text-7xl font-semibold tracking-tight leading-tight">
+      Pelta Comic Reader
+    </h1>
+    
+    <p class="text-xl md:text-2xl text-gray-600 max-w-2xl mx-auto leading-relaxed">
+      Fast, minimalist comic reader. No library, no login, no loading screen. Just drag a file and read.
+    </p>
+    
+    <p class="text-lg text-gray-500">
+      Reads CBR, CBZ, and PDF
+    </p>
+    
+    <div class="flex flex-col sm:flex-row gap-4 justify-center pt-8" id="hero-cta">
+      <a 
+        href="#download" 
+        class="inline-flex items-center justify-center px-8 py-4 text-lg font-medium text-white bg-gray-900 hover:bg-gray-800 rounded-full transition-colors duration-200"
+      >
+        Download
+      </a>
+      <a 
+        href="/" 
+        class="inline-flex items-center justify-center px-8 py-4 text-lg font-medium text-gray-900 bg-gray-100 hover:bg-gray-200 rounded-full transition-colors duration-200"
+      >
+        Open in Browser
+      </a>
+    </div>
+  </div>
+</section>
+
+<script>
+  import { animate } from 'motion';
+  
+  const hero = document.querySelector('#hero-cta');
+  if (hero) {
+    animate(hero, { opacity: [0, 1], y: [20, 0] }, { duration: 0.6, delay: 0.3 });
+  }
+</script>

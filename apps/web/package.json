@@ -1,0 +1,22 @@
+{
+  "name": "@pelta/web",
+  "private": true,
+  "version": "0.1.3",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview"
+  },
+  "devDependencies": {
+    "@types/node": "^22.13.9",
+    "typescript": "^5.8.2",
+    "vite": "^8.2.2"
+  },
+  "dependencies": {
+    "@tabler/icons": "^3.46.0",
+    "jszip": "^3.10.1",
+    "libarchive.js": "^1.3.0",
+    "pdfjs-dist": "^6.3.289"
+  }
+}

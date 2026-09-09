@@ -1,29 +1,27 @@
 {
   "name": "pelta-comic-reader",
   "private": true,
-  "version": "0.1.2",
+  "version": "0.1.3",
   "type": "module",
+  "workspaces": [
+    "apps/*",
+    "packages/*"
+  ],
   "scripts": {
-    "dev": "vite",
-    "build": "vite build",
-    "preview": "vite preview",
-    "tauri": "tauri",
-    "tauri:dev": "tauri dev",
-    "tauri:build": "tauri build",
-    "prepare:linux-bundler": "bun scripts/prepare-linux-appimage-bundler.mjs",
-    "icons:app": "bun scripts/generate-app-icon.mjs && bunx tauri icon app-icon-source.png"
+    "dev:tauri": "bun run --filter @pelta/tauri tauri:dev",
+    "dev:web": "bun run --filter @pelta/web dev",
+    "dev:site": "bun run --filter @pelta/site dev",
+    "build:tauri": "bun run --filter @pelta/tauri tauri:build",
+    "build:web": "bun run --filter @pelta/web build",
+    "build:site": "bun run --filter @pelta/site build",
+    "build:all": "bun run build:web && bun run build:site && bun run build:tauri",
+    "format": "biome format --write .",
+    "lint": "biome lint .",
+    "check": "biome check --write --unsafe ."
   },
   "devDependencies": {
-    "@tauri-apps/cli": "^2",
-    "sharp": "^0.35.4",
-    "vite": "^8.2.2"
+    "@biomejs/biome": "^2.5.12",
+    "@tauri-apps/cli": "^2"
   },
-  "dependencies": {
-    "@tabler/icons": "^3.46.0",
-    "@tauri-apps/api": "^2.11.1",
-    "@tauri-apps/plugin-dialog": "^2.7.3",
-    "@tauri-apps/plugin-haptics": "^2.3.3",
-    "@tauri-apps/plugin-opener": "^2.5.5",
-    "pdfjs-dist": "^6.3.289"
-  }
+  "packageManager": "yarn@1.22.22+sha512.a6b2f7906b721bba3d67d4aff083df04dad64c399707841b7acf00f6b133b7ac24255f2652fa22ae3534329dc6180534e98d17432037ff6fd140556e2bb3137e"
 }
