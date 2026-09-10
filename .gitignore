@@ -88,3 +88,6 @@ app-icon-source.svg
 
 # ——— Legacy web snapshot ———
 _legacy/
+
+# Local feature planning / scratch (not for GitHub)
+new-features/
