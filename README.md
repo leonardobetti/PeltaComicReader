@@ -102,6 +102,22 @@ bun run build:web     # Browser reader → apps/web/dist/
 bun run build:site    # Landing site → apps/site/dist/
 ```
 
+**Android (sideload APK):**
+
+First-time setup:
+```bash
+cd apps/tauri
+bun run android:init  # Requires Android SDK
+```
+
+Build APK:
+```bash
+bun run android:build:debug   # Debug APK for testing
+bun run android:build         # Release APK (requires signing)
+```
+
+See [apps/tauri/docs/android-build.md](apps/tauri/docs/android-build.md) for complete Android setup and build instructions.
+
 Format with [Biome](https://biomejs.dev/) (no Prettier):
 
 ```bash

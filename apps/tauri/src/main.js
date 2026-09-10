@@ -6,7 +6,7 @@ import { pageTurnFeedback } from "./feedback.js"
 import { icons } from "./icons.js"
 import { enhancePage } from "./page-enhance.js"
 import { DEFAULT_READER_MATTE, samplePageMatte } from "./page-matte.js"
-import { isLinux } from "./platform.js"
+import { isLinux, isAndroid, isMobile } from "./platform.js"
 import { createPageZoom } from "./zoom.js"
 
 function isPdfPath(path) {
@@ -60,6 +60,18 @@ function mountTablerIcons(root = document) {
 
 mountTablerIcons()
 
+// Adapt UI for mobile
+;(async () => {
+  const mobile = await isMobile()
+  if (mobile) {
+    document.body.classList.add("mobile-platform")
+    const dzMessage = dropzone.querySelector(".dz-message")
+    if (dzMessage) {
+      dzMessage.textContent = "Tap to open a comic (.cbr, .cbz or .pdf)"
+    }
+  }
+})()
+
 function applyReaderMatte(matte) {
   const hex = matte?.hex ?? DEFAULT_READER_MATTE
   const light = (matte?.luminance ?? 0) >= 0.62
@@ -73,14 +85,15 @@ function resetReaderMatte() {
 
 async function syncMatteFromPage() {
   const linuxPlatform = await isLinux()
+  const androidPlatform = await isAndroid()
 
-  if (linuxPlatform) {
-    // Linux: fixed white background for WebKitGTK reliability
+  if (linuxPlatform || androidPlatform) {
+    // Linux/Android: fixed white background for WebKitGTK reliability
     applyReaderMatte({ r: 255, g: 255, b: 255, hex: "#ffffff", luminance: 1.0 })
     return
   }
 
-  // macOS/Windows: sample page matte
+  // macOS/Windows/iOS: sample page matte
   try {
     applyReaderMatte(samplePageMatte(pageImage))
   } catch (err) {
@@ -175,14 +188,15 @@ function mimeFromBytes(bytes) {
 
 /**
  * Load raw page into an Image / canvas, then run smart upscale + auto contrast.
- * On Linux, skip enhancement to avoid WebKitGTK canvas issues.
+ * On Linux/Android, skip enhancement to avoid WebKitGTK canvas issues.
  * @param {Blob | HTMLCanvasElement} source
  */
 async function enhanceBlobOrCanvas(source) {
   const linuxPlatform = await isLinux()
+  const androidPlatform = await isAndroid()
 
-  if (linuxPlatform) {
-    // Linux: return raw blob URL or canvas as JPEG without enhancement
+  if (linuxPlatform || androidPlatform) {
+    // Linux/Android: return raw blob URL or canvas as JPEG without enhancement
     if (source instanceof HTMLCanvasElement) {
       const blob = await new Promise((resolve, reject) => {
         source.toBlob(
@@ -196,7 +210,7 @@ async function enhanceBlobOrCanvas(source) {
     return URL.createObjectURL(source)
   }
 
-  // macOS/Windows: full enhancement pipeline
+  // macOS/Windows/iOS: full enhancement pipeline
   if (source instanceof HTMLCanvasElement) {
     return enhancePage(source)
   }
@@ -687,26 +701,32 @@ chromeHitBottom.addEventListener("click", (e) => {
   showChrome()
 })
 
-dropzone.addEventListener("dragover", (e) => {
-  e.preventDefault()
-  dropzone.classList.add("dragover")
-})
-dropzone.addEventListener("dragleave", () => {
-  dropzone.classList.remove("dragover")
-})
-dropzone.addEventListener("drop", (e) => {
-  e.preventDefault()
-  dropzone.classList.remove("dragover")
-})
+// Desktop drag-and-drop (not available on mobile)
+;(async () => {
+  const mobile = await isMobile()
+  if (!mobile) {
+    dropzone.addEventListener("dragover", (e) => {
+      e.preventDefault()
+      dropzone.classList.add("dragover")
+    })
+    dropzone.addEventListener("dragleave", () => {
+      dropzone.classList.remove("dragover")
+    })
+    dropzone.addEventListener("drop", (e) => {
+      e.preventDefault()
+      dropzone.classList.remove("dragover")
+    })
 
-appWindow
-  .onDragDropEvent(async (event) => {
-    if (event.payload.type !== "drop") return
-    const paths = event.payload.paths || []
-    const comicPath = paths.find((p) => /\.(cbr|cbz|cbt|pdf|rar|zip|tar)$/i.test(p))
-    if (comicPath) await openComicPath(comicPath)
-  })
-  .catch((err) => console.warn("Drag-drop unavailable:", err))
+    appWindow
+      .onDragDropEvent(async (event) => {
+        if (event.payload.type !== "drop") return
+        const paths = event.payload.paths || []
+        const comicPath = paths.find((p) => /\.(cbr|cbz|cbt|pdf|rar|zip|tar)$/i.test(p))
+        if (comicPath) await openComicPath(comicPath)
+      })
+      .catch((err) => console.warn("Drag-drop unavailable:", err))
+  }
+})()
 
 async function refreshFullscreenState() {
   try {

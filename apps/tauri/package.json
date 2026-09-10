@@ -10,6 +10,10 @@
     "tauri": "tauri",
     "tauri:dev": "tauri dev",
     "tauri:build": "tauri build",
+    "android:init": "tauri android init",
+    "android:dev": "tauri android dev",
+    "android:build": "tauri android build",
+    "android:build:debug": "tauri android build --debug",
     "prepare:linux-bundler": "bun scripts/prepare-linux-appimage-bundler.mjs",
     "icons:app": "bunx tauri icon docs/app-icon.svg"
   },
