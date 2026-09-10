@@ -9,6 +9,23 @@ Releases under **0.x** are **beta**.
 
 ## [Unreleased]
 
+## [0.1.4] - 2026-09-10
+
+### Added
+
+- New Pelta beta app icon (speech-bubble mark) for desktop builds
+- Ko-fi support link in the README and landing page Download section
+- README motivation story and restored demo GIF
+
+### Changed
+
+- README cleanup: simpler structure headings, single root docs surface
+- App icon pipeline uses tracked Figma SVG (`apps/tauri/docs/app-icon.svg`) via `tauri icon`
+
+### Removed
+
+- Nested per-app READMEs under `apps/tauri`, `apps/web`, and `apps/site`
+
 ## [0.1.3] - 2026-09-09
 
 ### Added
@@ -75,7 +92,8 @@ Releases under **0.x** are **beta**.
 
 - Windows MSI packaging rejects non-numeric SemVer prerelease labels (e.g. `beta.1`); app version is `0.1.0` while the GitHub Release stays marked as prerelease/beta
 
-[Unreleased]: https://github.com/leonardobetti/PeltaComicReader/compare/v0.1.3...HEAD
+[Unreleased]: https://github.com/leonardobetti/PeltaComicReader/compare/v0.1.4...HEAD
+[0.1.4]: https://github.com/leonardobetti/PeltaComicReader/compare/v0.1.3...v0.1.4
 [0.1.3]: https://github.com/leonardobetti/PeltaComicReader/compare/v0.1.2...v0.1.3
 [0.1.2]: https://github.com/leonardobetti/PeltaComicReader/compare/v0.1.1...v0.1.2
 [0.1.1]: https://github.com/leonardobetti/PeltaComicReader/compare/v0.1.0...v0.1.1

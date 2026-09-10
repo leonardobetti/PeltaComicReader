@@ -2,50 +2,44 @@
 
 Fast, minimalist comic reader. No library, no login, no loading screen. Reads CBR, CBZ, and PDF comics. Drag a file in, and you're reading. Nothing is saved except how far you got, and only until you close the file.
 
-Available as a **native desktop app** (macOS, Windows, Linux) or directly **in your browser** — no installation required.
+![Pelta Comic Reader demo](apps/tauri/docs/demo.gif)
+
+Available as a native desktop app (macOS, Windows, Linux) or directly in your browser — no installation required.
 
 This is a beta release: the reading experience is usable day to day, but features and behavior may still change before a stable version.
 
-## Monorepo Structure
+Someone handed me an old Surface they weren't using anymore. Then I put Fedora Linux on it. Once it was running, I went looking for something to read .cbr / .cbz. Turned out there wasn't much out there, so I started building my own.
+
+## Structure
 
 This is a Bun workspaces monorepo containing three apps:
 
 ```
 /
 ├── apps/
-│   ├── tauri/         # Desktop app (Rust + Tauri + Vite)
-│   ├── web/           # Browser reader (Vite + TypeScript)
-│   └── site/          # Marketing landing page (Astro + Tailwind)
-├── packages/          # Shared code (future: reader UI components)
+│   ├── tauri/         # Desktop app
+│   ├── web/           # Browser reader
+│   └── site/          # Landing page
+├── packages/          # Shared code
 └── package.json       # Root workspace config
 ```
 
-### apps/tauri — Desktop App
+#### apps/tauri (desktop app)
+The native desktop application built with Tauri (Rust + Vite). Uses the web view already built into your OS, so the app stays small. Archives are extracted natively in Rust.
 
-The native desktop application built with Tauri 2 (Rust + Vite). Uses the web view already built into your OS, so the app stays small. Archives are extracted natively in Rust.
-
-[Read more →](apps/tauri/README.md)
-
-### apps/web — Browser Reader
-
+#### apps/web (browser reader)
 Web-based comic reader. Drag and drop a comic file to read instantly, no installation required. Runs entirely in your browser.
 
-[Read more →](apps/web/README.md)
-
-### apps/site — Landing Page
-
+#### apps/site (landing page)
 Marketing site built with Astro, Tailwind CSS, and Motion. Clean Apple-style design.
 
-[Read more →](apps/site/README.md)
-
 ## Features
-
 - Open comics via file dialog or drag-and-drop
-- Formats: `.cbr` / `.rar`, `.cbz` / `.zip`, `.cbt`, `.pdf` (all working in desktop and browser)
-- Smart upscaling so low-res scans look sharper on modern screens (desktop)
-- Lanczos3 downscaling for oversized pages (desktop; macOS / Windows)
-- Auto contrast / tint correction for yellowed paper and faded ink (desktop)
-- Page matte that matches each page's border color (desktop)
+- Formats: `.cbr` / `.rar`, `.cbz` / `.zip`, `.cbt`, `.pdf`
+- Smart upscaling so low-res scans look sharper on modern screens
+- Lanczos3 downscaling for oversized pages
+- Auto contrast / tint correction for yellowed paper and faded ink
+- Page matte that matches each page's border color
 - Lazy page loading
 - Pinch-zoom, swipe / hotspot page turns, fullscreen
 - Natural sort for archive page order
@@ -53,12 +47,10 @@ Marketing site built with Astro, Tailwind CSS, and Motion. Clean Apple-style des
 - Fully offline, nothing to sync (zombie-apocalypse proof)
 
 ## Prerequisites
-
 - [Bun](https://bun.sh/) (required for all apps)
 - [Rust](https://rustup.rs/) stable + Tauri [prerequisites](https://tauri.app/start/prerequisites/) (required for desktop app only)
 
 ## Develop
-
 Install dependencies from the root:
 
 ```bash
@@ -117,10 +109,10 @@ bun run format
 bun run check
 ```
 
-## Development Notes
+## Notes
 
 - This is a fork of [Web Comic Reader](https://github.com/afzafri/Web-Comic-Reader) by [Afif Zafri](https://github.com/afzafri), originally a JS webapp built to run inside a browser tab.
-- The desktop app was adapted to Tauri 2, and the monorepo now includes a standalone browser reader and marketing site.
+- The desktop app was adapted to Tauri 2, and the monorepo now includes a standalone browser reader and a landing site.
 - `packages/` is reserved for future shared code (e.g. reader UI components shared between desktop and web).
 
 ## WIP
@@ -134,6 +126,10 @@ bun run check
 ## Contributors Welcome
 
 Issues, ideas, and pull requests are welcome — especially around copy, packaging, and platform polish.
+
+## Support
+
+If you find Pelta useful, you can [buy me a coffee on Ko-fi](https://ko-fi.com/leonardobetti).
 
 ## License
 
