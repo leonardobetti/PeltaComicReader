@@ -188,7 +188,7 @@ function mimeFromBytes(bytes) {
 
 /**
  * Load raw page into an Image / canvas, then run smart upscale + auto contrast.
- * On Linux/Android, skip enhancement to avoid WebKitGTK canvas issues.
+ * Linux/Android skip enhancement due to WebKitGTK/Android WebView canvas rendering quirks.
  * @param {Blob | HTMLCanvasElement} source
  */
 async function enhanceBlobOrCanvas(source) {
@@ -196,7 +196,6 @@ async function enhanceBlobOrCanvas(source) {
   const androidPlatform = await isAndroid()
 
   if (linuxPlatform || androidPlatform) {
-    // Linux/Android: return raw blob URL or canvas as JPEG without enhancement
     if (source instanceof HTMLCanvasElement) {
       const blob = await new Promise((resolve, reject) => {
         source.toBlob(
@@ -210,7 +209,6 @@ async function enhanceBlobOrCanvas(source) {
     return URL.createObjectURL(source)
   }
 
-  // macOS/Windows/iOS: full enhancement pipeline
   if (source instanceof HTMLCanvasElement) {
     return enhancePage(source)
   }
