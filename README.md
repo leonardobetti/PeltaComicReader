@@ -2,7 +2,9 @@
 
 Fast, minimalist comic reader. No library, no login, no loading screen. Reads CBR, CBZ, and PDF comics. Drag a file in, and you're reading. Nothing is saved except how far you got, and only until you close the file.
 
-Available as a **native desktop app** (macOS, Windows, Linux) or directly **in your browser** — no installation required.
+![Pelta Comic Reader demo](apps/tauri/docs/demo.gif)
+
+Available as a native desktop app (macOS, Windows, Linux) or directly in your browser — no installation required.
 
 This is a beta release: the reading experience is usable day to day, but features and behavior may still change before a stable version.
 
@@ -24,19 +26,13 @@ This is a Bun workspaces monorepo containing three apps:
 
 The native desktop application built with Tauri 2 (Rust + Vite). Uses the web view already built into your OS, so the app stays small. Archives are extracted natively in Rust.
 
-[Read more →](apps/tauri/README.md)
-
 ### apps/web — Browser Reader
 
 Web-based comic reader. Drag and drop a comic file to read instantly, no installation required. Runs entirely in your browser.
 
-[Read more →](apps/web/README.md)
-
 ### apps/site — Landing Page
 
 Marketing site built with Astro, Tailwind CSS, and Motion. Clean Apple-style design.
-
-[Read more →](apps/site/README.md)
 
 ## Features
 
@@ -123,6 +119,10 @@ bun run check
 - The desktop app was adapted to Tauri 2, and the monorepo now includes a standalone browser reader and marketing site.
 - `packages/` is reserved for future shared code (e.g. reader UI components shared between desktop and web).
 
+## Why Pelta?
+
+I was given an old Microsoft Surface by someone, installed Linux on it, and realised there weren't good CBR/CBZ comic readers for Linux — so I decided to build one.
+
 ## WIP
 
 - Icon refinement
@@ -134,6 +134,10 @@ bun run check
 ## Contributors Welcome
 
 Issues, ideas, and pull requests are welcome — especially around copy, packaging, and platform polish.
+
+## Support
+
+If you find Pelta useful, you can [buy me a coffee on Ko-fi](https://ko-fi.com/leonardobetti).
 
 ## License
 
