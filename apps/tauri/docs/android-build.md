@@ -221,15 +221,21 @@ Note: Release builds with signing require secure secret management for keystores
 ## Android-Specific Notes
 
 ### File Opening
-Android uses Storage Access Framework (SAF) instead of traditional file dialogs. The `@tauri-apps/plugin-dialog` handles this automatically on Android.
+Android uses Storage Access Framework (SAF) instead of traditional file dialogs. The `@tauri-apps/plugin-dialog` handles this automatically on Android, presenting the system file picker.
+
+Users can:
+1. Tap "Open comic" → system file picker appears
+2. Browse to .cbr, .cbz, .cbt, or .pdf files
+3. Grant access → app reads the file via content URI
+
+No special storage permissions required — SAF access is granted per-file by the user.
 
 ### Permissions
-Android permissions are configured in `src-tauri/gen/android/app/src/main/AndroidManifest.xml`. Required permissions:
-- `READ_EXTERNAL_STORAGE` - for opening comic files
-- `VIBRATE` - for haptic feedback (optional)
+Tauri generates the AndroidManifest during `tauri android init`. The manifest will include:
+- **VIBRATE** (optional) - for haptic feedback on page turns if using haptics plugin
+- **INTERNET** - only if your app loads remote content (not needed for offline comic reader)
 
-### Storage Scoped Access
-Android 11+ uses scoped storage. The app can only access files the user explicitly grants access to via the file picker.
+**No broad storage permissions needed.** SAF provides scoped file access without `READ_EXTERNAL_STORAGE` or `READ_MEDIA_*` permissions.
 
 ### Performance
 On Android, image enhancement is disabled to ensure smooth performance on lower-end devices. The reader displays raw comic pages without upscaling or color correction.
