@@ -1,3 +1,7 @@
+/**
+ * Reader orchestrator: owns comic session state, page navigation, UI wiring.
+ * Opens files (archive or PDF), coordinates page loading/caching, handles reader chrome.
+ */
 import { invoke } from "@tauri-apps/api/core"
 import { getCurrentWindow } from "@tauri-apps/api/window"
 import { open } from "@tauri-apps/plugin-dialog"

@@ -1,8 +1,6 @@
 /**
- * PDF comic support via PDF.js — render pages to bitmaps for the same reader path.
- * Loaded on demand so archive-only sessions stay light.
+ * PDF rendering via PDF.js (lazy-loaded on demand).
  */
-
 /** @type {import('pdfjs-dist').PDFDocumentProxy | null} */
 let pdfDoc = null
 

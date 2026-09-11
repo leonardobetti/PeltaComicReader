@@ -1,8 +1,7 @@
 /**
- * Platform detection for runtime behavior differences.
- * Cached after first check.
+ * OS/platform detection helpers for branching platform-specific behavior.
+ * Results cached after first check.
  */
-
 let _isLinux = null
 let _isAndroid = null
 let _isMobile = null

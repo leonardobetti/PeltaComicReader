@@ -1,8 +1,6 @@
 /**
- * Light tactile / visual feedback for page turns.
- * Uses Tauri haptics on iOS/Android; falls back to vibrate API + UI pulse on desktop.
+ * Page-turn haptic feedback (Android/iOS) with visual pulse fallback.
  */
-
 let hapticsModule = null
 
 async function loadHaptics() {

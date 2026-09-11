@@ -1,8 +1,7 @@
 /**
- * Smart page enhancement: upscale low-res pages and fix yellowed / faded ink.
- * Runs on a Canvas — input/output are blob object URLs.
+ * Smart upscaling (Lanczos) and auto contrast/tint correction for comic pages.
+ * Disabled on Linux/Android due to WebKitGTK/Android WebView canvas quirks.
  */
-
 const TARGET_LONG_EDGE = 2200
 const MAX_UPSCALE = 2.5
 const SHARPEN_AMOUNT = 0.42

@@ -1,3 +1,5 @@
+//! Archive extraction: open CBR/CBZ/CBT, list pages, extract bytes.
+
 use crate::downscale::maybe_downscale_page;
 use std::cmp::Ordering;
 use std::collections::HashMap;

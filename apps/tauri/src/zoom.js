@@ -1,12 +1,15 @@
+/**
+ * Pinch-to-zoom and pan controller for page viewport.
+ * Handles touch gestures, wheel zoom, double-tap.
+ */
 const MIN_SCALE = 1
 const MAX_SCALE = 4
 const DOUBLE_TAP_MS = 300
 const DOUBLE_TAP_SCALE = 2.5
 
 /**
- * Pinch / pan / double-tap zoom for a comic page stage.
  * @param {HTMLElement} stage
- * @param {HTMLElement} target  element that receives the transform (usually the img)
+ * @param {HTMLElement} target  element that receives the transform
  * @param {{ onZoomChange?: (scale: number) => void, onGesture?: () => void }} [options]
  */
 export function createPageZoom(stage, target, options = {}) {

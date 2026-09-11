@@ -1,6 +1,5 @@
 /**
- * Tabler Icons (outline) — https://tabler.io/icons
- * Vendored under src/assets/icons from @tabler/icons.
+ * Tabler icon rendering helpers (vendored SVGs from @tabler/icons).
  */
 import book from "./assets/icons/book.svg?raw"
 import chevronLeft from "./assets/icons/chevron-left.svg?raw"

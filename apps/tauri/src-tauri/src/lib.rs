@@ -1,3 +1,5 @@
+//! Tauri app library: registers commands, plugins, and manages comic session state.
+
 mod comic;
 mod downscale;
 

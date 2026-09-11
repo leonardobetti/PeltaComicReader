@@ -17,28 +17,21 @@ This is a Bun workspaces monorepo containing three apps:
 ```
 /
 ├── apps/
-│   ├── tauri/         # Desktop + Android app (Tauri 2 + Rust + Vite)
-│   ├── web/           # Browser reader (vanilla JS)
-│   └── site/          # Landing page (Astro)
-├── packages/          # Reserved for shared code
-└── docs/              # Architecture, contributing, maintenance
+│   ├── tauri/         # Desktop app
+│   ├── web/           # Browser reader
+│   └── site/          # Landing page
+├── packages/          # Shared code
+└── package.json       # Root workspace config
 ```
 
-#### apps/tauri — Desktop + Android
-Native desktop application and Android APK built with Tauri 2. Uses the system WebView, so the app stays small. Archives are extracted in Rust for speed. See [apps/tauri/README.md](apps/tauri/README.md).
+#### apps/tauri (desktop app)
+The native desktop application built with Tauri (Rust + Vite). Uses the web view already built into your OS, so the app stays small. Archives are extracted natively in Rust.
 
-#### apps/web — Browser Reader
-Web-based comic reader. Drag and drop a comic file to read instantly, no installation required. Runs entirely in your browser. See [apps/web/README.md](apps/web/README.md).
+#### apps/web (browser reader)
+Web-based comic reader. Drag and drop a comic file to read instantly, no installation required. Runs entirely in your browser.
 
-#### apps/site — Landing Page
-Marketing site built with Astro, Tailwind CSS, and Motion. Clean Apple-style design. See [apps/site/README.md](apps/site/README.md).
-
-### Documentation
-
-- **[ARCHITECTURE.md](docs/ARCHITECTURE.md)** — monorepo structure, data flow, platform differences, where to change what
-- **[CONTRIBUTING.md](docs/CONTRIBUTING.md)** — code style, architecture boundaries, testing, how to add features
-- **[apps/tauri/docs/MODULES.md](apps/tauri/docs/MODULES.md)** — module responsibilities and public APIs
-- **[apps/tauri/docs/android-build.md](apps/tauri/docs/android-build.md)** — Android SDK setup, building, and signing
+#### apps/site (landing page)
+Marketing site built with Astro, Tailwind CSS, and Motion. Clean Apple-style design.
 
 ## Features
 - Open comics via file dialog or drag-and-drop
@@ -52,6 +45,9 @@ Marketing site built with Astro, Tailwind CSS, and Motion. Clean Apple-style des
 - Natural sort for archive page order
 - No library, no collections — each file opens and reads on its own
 - Fully offline, nothing to sync (zombie-apocalypse proof)
+- Always free, with no restrictions
+- Local-only (your data is yours)
+- No tracking, no hoarding of data
 
 ## Prerequisites
 - [Bun](https://bun.sh/) (required for all apps)

@@ -1,8 +1,7 @@
 /**
- * Sample the outer edge of a comic page to pick a matte / letterbox color.
- * Blob-backed images are same-origin, so canvas readback is safe.
+ * Page border color sampling for matching reader background.
+ * Fixed white on Linux/Android; sampled on desktop.
  */
-
 /**
  * @param {number[]} values
  */
