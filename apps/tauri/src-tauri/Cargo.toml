@@ -33,3 +33,7 @@ lto = true
 opt-level = 3
 panic = "abort"
 strip = true
+
+# Android: unrar-ng-sys upstream always links -lpthread (missing on bionic).
+[patch.crates-io]
+unrar-ng-sys = { path = "patches/unrar-ng-sys" }

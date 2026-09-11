@@ -50,7 +50,14 @@ const chromeHitBottom = document.getElementById("chromeHitBottom")
 const fullscreenBtn = document.getElementById("fullscreenBtn")
 const fullscreenIcon = document.getElementById("fullscreenIcon")
 const fsExitBtn = document.getElementById("fsExitBtn")
-const appWindow = getCurrentWindow()
+
+/** Lazy window handle — top-level getCurrentWindow() can throw on Android before IPC metadata is ready. */
+let _appWindow = null
+function appWindow() {
+  if (_appWindow) return _appWindow
+  _appWindow = getCurrentWindow()
+  return _appWindow
+}
 
 function mountTablerIcons(root = document) {
   for (const slot of root.querySelectorAll("[data-icon]")) {
@@ -64,15 +71,21 @@ function mountTablerIcons(root = document) {
 
 mountTablerIcons()
 
-// Adapt UI for mobile
+// Adapt UI for mobile (same home screen; tap-to-open copy + hide desktop-only chrome)
 ;(async () => {
-  const mobile = await isMobile()
-  if (mobile) {
+  try {
+    const mobile = await isMobile()
+    if (!mobile) return
     document.body.classList.add("mobile-platform")
-    const dzMessage = dropzone.querySelector(".dz-message")
+    const dzMessage = dropzone?.querySelector(".dz-message")
     if (dzMessage) {
       dzMessage.textContent = "Tap to open a comic (.cbr, .cbz or .pdf)"
     }
+    // Fullscreen is a desktop window API — hide on Android/iOS
+    if (fullscreenBtn) fullscreenBtn.hidden = true
+    if (fsExitBtn) fsExitBtn.hidden = true
+  } catch (err) {
+    console.warn("Mobile UI adapt failed:", err)
   }
 })()
 
@@ -394,7 +407,8 @@ function syncFullscreenUi(active) {
 
 async function setFullscreen(active) {
   try {
-    await appWindow.setFullscreen(active)
+    if (await isMobile()) return
+    await appWindow().setFullscreen(active)
     syncFullscreenUi(active)
     if (active) showChrome()
   } catch (err) {
@@ -705,8 +719,8 @@ chromeHitBottom.addEventListener("click", (e) => {
 
 // Desktop drag-and-drop (not available on mobile)
 ;(async () => {
-  const mobile = await isMobile()
-  if (!mobile) {
+  try {
+    if (await isMobile()) return
     dropzone.addEventListener("dragover", (e) => {
       e.preventDefault()
       dropzone.classList.add("dragover")
@@ -719,7 +733,7 @@ chromeHitBottom.addEventListener("click", (e) => {
       dropzone.classList.remove("dragover")
     })
 
-    appWindow
+    appWindow()
       .onDragDropEvent(async (event) => {
         if (event.payload.type !== "drop") return
         const paths = event.payload.paths || []
@@ -727,15 +741,18 @@ chromeHitBottom.addEventListener("click", (e) => {
         if (comicPath) await openComicPath(comicPath)
       })
       .catch((err) => console.warn("Drag-drop unavailable:", err))
+  } catch (err) {
+    console.warn("Desktop drag-drop setup failed:", err)
   }
 })()
 
 async function refreshFullscreenState() {
   try {
-    const active = await appWindow.isFullscreen()
+    if (await isMobile()) return
+    const active = await appWindow().isFullscreen()
     if (active !== isFullscreen) syncFullscreenUi(active)
   } catch {
-    /* ignore */
+    /* ignore — common on Android where window fullscreen is unsupported */
   }
 }
 

@@ -77,69 +77,60 @@ apps/tauri/src-tauri/gen/android/app/build/outputs/apk/debug/app-debug.apk
 
 ## Release Build
 
-### Unsigned/Development Release:
+Default builds target **aarch64 only** (real phones). That is ~4× faster than
+building every ABI. Use `android:build:all-abi` only when you need emulators /
+older 32-bit devices.
+
 ```bash
 cd apps/tauri
-bun run tauri android build
+bun run android:build          # aarch64 release (unsigned)
+bun run android:build:all-abi  # all ABIs (slow)
 ```
 
-The unsigned release APK will be located at:
+Unsigned release APK (path varies slightly by ABI mode):
 ```
-apps/tauri/src-tauri/gen/android/app/build/outputs/apk/release/app-release-unsigned.apk
-```
-
-## Code Signing (TODO)
-
-> **Note:** Leonardo to complete signing setup
-
-Android APKs must be signed before installation. For sideload distribution:
-
-### Option 1: Debug Keystore (Development Only)
-The debug keystore at `~/.android/debug.keystore` is automatically used for debug builds. This is suitable for testing only.
-
-### Option 2: Release Keystore (Recommended)
-1. Generate a release keystore:
-   ```bash
-   keytool -genkey -v -keystore pelta-release.keystore -alias pelta -keyalg RSA -keysize 2048 -validity 10000
-   ```
-   
-2. Store keystore credentials securely (NOT in git)
-
-3. Sign the APK:
-   ```bash
-   jarsigner -verbose -sigalg SHA256withRSA -digestalg SHA-256 \
-     -keystore pelta-release.keystore \
-     app-release-unsigned.apk pelta
-   ```
-
-4. Zipalign the signed APK:
-   ```bash
-   zipalign -v 4 app-release-unsigned.apk pelta-comic-reader.apk
-   ```
-
-### Signing Configuration (TODO)
-Add keystore path and credentials to `src-tauri/gen/android/key.properties`:
-```properties
-storeFile=/path/to/pelta-release.keystore
-storePassword=****
-keyAlias=pelta
-keyPassword=****
+apps/tauri/src-tauri/gen/android/app/build/outputs/apk/**/release/*-unsigned.apk
 ```
 
-Never commit `key.properties` or the keystore file to git.
+## Code Signing
 
-## Verification (TODO)
+Release material lives **outside the repo** in `~/.pelta-release/`:
 
-### Hash Verification
-Generate SHA-256 hash of the APK:
+| File | Purpose |
+|------|---------|
+| `pelta-release.keystore` | Android APK signing keystore (alias `pelta`) |
+| `keystore.pass` | Keystore password |
+| `gnupg/` | Pelta release PGP keyring |
+| `gpg.pass` | PGP passphrase |
+| `dist/` | Signed APK + checksums + `.asc` signatures |
+
+Never commit the keystore, passwords, or private PGP key.
+
 ```bash
-sha256sum pelta-comic-reader.apk
+cd apps/tauri
+bun run android:sign   # signs default unsigned APK → ~/.pelta-release/dist/
+# or:
+bun run android:sign /path/to/app-*-release-unsigned.apk
 ```
 
-### PGP Signature (Optional)
-Sign the APK hash with GPG:
+Public verification material (safe to commit):
+```
+apps/tauri/docs/keys/pelta-release-public.asc
+apps/tauri/docs/keys/pelta-release-fingerprint.txt
+```
+
+Fingerprint: `5C6E7023A6ABFA8EF3907DCBBDFC217E18C3628E`
+
+## Verification
+
 ```bash
-gpg --armor --detach-sign pelta-comic-reader.apk
+# Hash
+shasum -a 256 -c SHA256SUMS.txt
+
+# Import Pelta public key, then check signatures
+gpg --import apps/tauri/docs/keys/pelta-release-public.asc
+gpg --verify pelta-comic-reader-0.1.4.apk.asc pelta-comic-reader-0.1.4.apk
+gpg --verify SHA256SUMS.txt.asc SHA256SUMS.txt
 ```
 
 ## Distribution
@@ -148,6 +139,8 @@ The signed APK can be distributed via:
 - Direct download from website
 - GitHub Releases
 - Self-hosted distribution
+
+Ship together: `.apk` + `SHA256SUMS.txt` + both `.asc` files + the public key.
 
 Users can install by:
 1. Enabling "Install from Unknown Sources" in Android settings
@@ -168,6 +161,12 @@ Try cleaning the build:
 cd src-tauri/gen/android
 ./gradlew clean
 ```
+
+### `unrar-ng-sys` / `lutimes` compile error
+Android NDK builds of UnRAR can fail with `use of undeclared identifier 'lutimes'`.
+The `android:*` npm scripts run through `scripts/run-android.mjs`, which sets
+`CXXFLAGS_*_android=-Dlutimes=utimes` so the vendored UnRAR sources compile.
+Prefer those scripts over calling `tauri android build` directly.
 
 ### Device not detected
 Ensure USB debugging is enabled on your Android device and drivers are installed.
