@@ -1,5 +1,17 @@
 # Android APK Build Guide
 
+> **Status (2026-09-11): BLOCKED on Fairphone 6 / Android 16**
+>
+> Sideload APK builds and packaging work (aarch64, Pelta icons, `libc++_shared`
+> for UnRAR). On device the app still dies before the home UI with:
+>
+> `SIGSEGV` null deref in `Java_…_Rust_wryCreate` (Tauri/wry WebView bootstrap).
+>
+> Reproduced on Fairphone 6 (`arm64-v8a`, Android 16 / API 36) for both release
+> and debug (so not ProGuard-only). Desktop/web are unchanged and remain the
+> supported products. Android is paused until wry/tao (or an alternate Android
+> shell) works on Android 16 — see PR #4.
+
 This guide covers building the Pelta Comic Reader Android APK for sideloading (not Play Store distribution).
 
 ## Prerequisites

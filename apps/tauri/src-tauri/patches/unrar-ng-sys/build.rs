@@ -16,8 +16,43 @@ fn main() {
         if cfg!(target_env = "gnu") {
             println!("cargo:rustc-link-lib=pthread");
         }
-    } else if target_os != "android" {
+    } else if target_os == "android" {
         // Android bionic ships pthread inside libc; -lpthread fails to link.
+        // UnRAR is C++ and needs libc++ at runtime (_ZTISt12length_error etc.).
+        // Link the shared NDK C++ runtime; libc++_shared.so must also be
+        // packaged into the APK jniLibs (see scripts/run-android.mjs).
+        let target_arch = std::env::var("CARGO_CFG_TARGET_ARCH").unwrap_or_default();
+        let android_abi = match target_arch.as_str() {
+            "aarch64" => "aarch64-linux-android",
+            "arm" => "arm-linux-androideabi",
+            "x86_64" => "x86_64-linux-android",
+            "x86" => "i686-linux-android",
+            other => other,
+        };
+        if let Some(ndk) = std::env::var_os("ANDROID_NDK_HOME")
+            .or_else(|| std::env::var_os("NDK_HOME"))
+            .or_else(|| std::env::var_os("ANDROID_NDK_ROOT"))
+        {
+            let host = if cfg!(target_os = "macos") {
+                if cfg!(target_arch = "aarch64") {
+                    "darwin-arm64"
+                } else {
+                    "darwin-x86_64"
+                }
+            } else if cfg!(target_os = "linux") {
+                "linux-x86_64"
+            } else {
+                "darwin-x86_64"
+            };
+            let lib_dir = std::path::Path::new(&ndk)
+                .join("toolchains/llvm/prebuilt")
+                .join(host)
+                .join("sysroot/usr/lib")
+                .join(android_abi);
+            println!("cargo:rustc-link-search=native={}", lib_dir.display());
+        }
+        println!("cargo:rustc-link-lib=dylib=c++_shared");
+    } else {
         println!("cargo:rustc-link-lib=pthread");
     }
     let files: Vec<String> = [
@@ -77,7 +112,8 @@ fn main() {
         .cpp(true) // Switch to C++ library compilation.
         .opt_level(2)
         .std("c++14")
-        // by default cc crate tries to link against dynamic stdlib, which causes problems on windows-gnu target
+        // Desktop: avoid dynamic stdlib (windows-gnu issues). Android: still
+        // compile as C++ against NDK libc++; final link pulls c++_static above.
         .cpp_link_stdlib(None)
         .warnings(false)
         .extra_warnings(false)
