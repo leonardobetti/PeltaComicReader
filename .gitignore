@@ -62,6 +62,7 @@ upload_certificate*
 *.aab
 *.ap_
 *.dex
+apps/tauri/src-tauri/gen/
 apps/capacitor/android/**/build/
 apps/capacitor/android/.gradle/
 apps/capacitor/android/capacitor-cordova-android-plugins/
