@@ -1,0 +1,34 @@
+{
+  "name": "@pelta/capacitor",
+  "private": true,
+  "version": "0.1.4",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview",
+    "cap:sync": "cap sync android",
+    "cap:open": "cap open android",
+    "generate:icons": "node scripts/generate-icons.mjs",
+    "android:build": "npm run build && cap sync android && cd android && ./gradlew assembleDebug",
+    "android:release": "npm run build && cap sync android && cd android && ./gradlew assembleRelease"
+  },
+  "dependencies": {
+    "@capacitor/android": "^8.5.2",
+    "@capacitor/app": "^7.0.2",
+    "@capacitor/core": "^8.5.2",
+    "@capacitor/filesystem": "^7.0.2",
+    "@capacitor/splash-screen": "^7.0.2",
+    "@tabler/icons": "^3.46.0",
+    "jszip": "^3.10.1",
+    "libarchive.js": "^1.3.0",
+    "pdfjs-dist": "^6.3.289"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "^8.5.2",
+    "@types/node": "^22.13.9",
+    "sharp": "^0.35.4",
+    "typescript": "^5.8.2",
+    "vite": "^8.2.2"
+  }
+}
