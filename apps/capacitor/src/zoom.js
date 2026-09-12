@@ -92,7 +92,7 @@ export function createPageZoom(stage, target, options = {}) {
 
   function onPointerDown(e) {
     if (
-      e.target.closest(".nav-arrow, .hotspot, .fs-exit-btn, .tool-btn, .dock-btn, .chrome-reveal")
+      e.target.closest(".nav-arrow, .hotspot, .tool-btn, .dock-btn, .chrome-reveal")
     ) {
       return
     }

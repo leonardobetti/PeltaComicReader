@@ -78,6 +78,7 @@ jobs:
             Beta release of Pelta Comic Reader.
 
             Desktop builds for macOS, Linux (AppImage), and Windows.
+            Android sideload APK is built locally via Capacitor (not part of this workflow yet; Play Store later).
             See [CHANGELOG.md](./CHANGELOG.md) for details.
           releaseDraft: false
           prerelease: true

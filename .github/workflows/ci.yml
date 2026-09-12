@@ -6,7 +6,45 @@ on:
   pull_request:
 
 jobs:
-  build:
+  # Fast gate: lockfile + web/site/Capacitor assets (no Android SDK / no signing).
+  web-assets:
+    runs-on: ubuntu-22.04
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v5
+
+      - name: Setup Bun
+        uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: latest
+
+      - name: Install dependencies
+        run: bun install --frozen-lockfile
+
+      - name: Build web reader
+        run: bun run build:web
+
+      - name: Build landing site
+        run: bun run build:site
+
+      - name: Build Capacitor web assets + icon generation
+        run: |
+          bun run --filter @pelta/capacitor generate:icons
+          bun run build:capacitor
+
+      - name: Normalize Capacitor Gradle paths (Bun-safe)
+        working-directory: apps/capacitor
+        run: |
+          bunx cap sync android
+          node scripts/normalize-gradle-paths.mjs
+          # Fail if sync left hashed .bun paths (breaks portable Android builds)
+          if grep -q 'node_modules/.bun/@capacitor+' android/capacitor.settings.gradle; then
+            echo "capacitor.settings.gradle still has Bun-hashed paths" >&2
+            exit 1
+          fi
+
+  # Desktop Tauri builds (unchanged matrix).
+  desktop:
     strategy:
       fail-fast: false
       matrix:

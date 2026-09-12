@@ -106,7 +106,7 @@ Generates ic_launcher.png and ic_launcher_round.png for all densities (mdpi, hdp
 
 ## Known Limitations
 
-- 100 MB file size limit (browser memory constraint for archive extraction)
+- **800 MB** file size limit (chunked binary reads, no base64)
 - No Play Store listing (sideload only)
 - Fullscreen button hidden on mobile (unreliable API support)
 

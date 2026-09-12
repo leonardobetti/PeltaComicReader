@@ -53,15 +53,16 @@ body.home {
   justify-content: center;
   padding: calc(24px + var(--safe-top)) 16px calc(24px + var(--safe-bottom));
   min-height: 100%;
+  background: var(--bg);
 }
 
 .wrap {
   width: min(560px, 100%);
-  background: var(--card);
-  border: 1px solid var(--border);
-  border-radius: 16px;
-  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.05);
-  padding: 30px 26px;
+  background: transparent;
+  border: none;
+  border-radius: 0;
+  box-shadow: none;
+  padding: 12px 8px;
   text-align: center;
 }
 
@@ -105,42 +106,6 @@ body.home {
 .dz-message {
   font-size: 16px;
   color: var(--text);
-}
-
-.dz-hint {
-  margin-top: 10px;
-  font-size: 13px;
-  color: var(--muted);
-}
-
-.home-footer {
-  margin-top: 20px;
-  color: var(--muted);
-  font-size: 13px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 10px;
-}
-
-.github-link {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  color: var(--muted);
-  transition:
-    color 0.15s var(--ease-out),
-    transform 0.15s var(--ease-out);
-}
-
-.github-link:hover,
-.github-link:focus-visible {
-  color: var(--text);
-  outline: none;
-}
-
-.github-icon {
-  display: block;
 }
 
 .se-pre-con {
@@ -283,13 +248,14 @@ body.home {
   color: #1a1d24;
 }
 
-.reader.matte-light .tool-btn {
-  background: rgba(15, 18, 24, 0.06);
+.reader.matte-light .tool-btn-icon {
+  background: transparent;
   color: #1a1d24;
 }
 
-.reader.matte-light .tool-btn:active {
-  background: rgba(15, 18, 24, 0.12);
+.reader.matte-light .tool-btn-icon:active {
+  background: transparent;
+  opacity: 0.65;
 }
 
 .reader.matte-light .reader-meta {
@@ -350,8 +316,7 @@ body.home {
   pointer-events: none;
 }
 
-.reader.chrome-hidden .stage .nav-arrow,
-.reader.chrome-hidden .fs-exit-btn {
+.reader.chrome-hidden .stage .nav-arrow {
   opacity: 0;
   pointer-events: none;
 }
@@ -360,13 +325,15 @@ body.home {
   position: absolute;
   left: 0;
   right: 0;
-  z-index: 28;
+  z-index: 40;
   display: none;
   border: none;
   padding: 0;
   margin: 0;
   background: transparent;
   cursor: pointer;
+  /* Keep hit target above page/hotspots when chrome is tucked away */
+  pointer-events: auto;
 }
 
 .reader.chrome-hidden .chrome-reveal {
@@ -375,12 +342,12 @@ body.home {
 
 .chrome-reveal-top {
   top: 0;
-  height: calc(64px + var(--safe-top));
+  height: calc(88px + var(--safe-top));
 }
 
 .chrome-reveal-bottom {
   bottom: 0;
-  height: calc(72px + var(--safe-bottom));
+  height: calc(96px + var(--safe-bottom));
 }
 
 .reader-bar {
@@ -417,12 +384,27 @@ body.home {
   font-family: inherit;
   transition:
     transform 0.15s var(--ease-out),
-    background 0.15s var(--ease-out);
+    background 0.15s var(--ease-out),
+    opacity 0.15s var(--ease-out);
 }
 
 .tool-btn:active {
   transform: scale(0.96);
   background: rgba(255, 255, 255, 0.22);
+}
+
+/* Icon-only — no glass/surface behind Home / Close */
+.tool-btn-icon {
+  background: transparent;
+  box-shadow: none;
+  border-radius: 0;
+  padding: 8px;
+}
+
+.tool-btn-icon:active {
+  background: transparent;
+  opacity: 0.65;
+  transform: scale(0.96);
 }
 
 .icon-slot {
@@ -455,27 +437,6 @@ body.home {
   font-size: 12px;
   color: rgba(229, 231, 235, 0.72);
   margin-top: 2px;
-}
-
-.fs-exit-btn {
-  position: fixed;
-  top: calc(14px + var(--safe-top));
-  right: calc(14px + var(--safe-right));
-  z-index: 50;
-  min-width: 44px;
-  min-height: 44px;
-  padding: 10px;
-  border: none;
-  border-radius: 12px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  cursor: pointer;
-  transition: transform 0.15s var(--ease-out);
-}
-
-.fs-exit-btn[hidden] {
-  display: none;
 }
 
 .stage {

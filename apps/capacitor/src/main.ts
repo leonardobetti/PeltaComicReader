@@ -1,6 +1,6 @@
 // Pelta Comic Reader — Capacitor Android version
-// Adapts the web reader for Android with: Capacitor file picker (SAF), mobile UI (tap zones, no drag-drop),
-// optional skip page-enhance on Android, and WASM CBR support (libarchive.js).
+// Mobile UI (tap zones, no drag-drop), SAF via <input type="file">, Open with… intents,
+// skip page-enhance on Android, WASM CBR (libarchive.js), larger native file budget.
 
 import "./style.css"
 import { isSupportedComic, loadArchivePages } from "./archives"
@@ -10,7 +10,13 @@ import { enhancePage } from "./page-enhance.js"
 import { DEFAULT_READER_MATTE, samplePageMatte } from "./page-matte.js"
 import { createPageZoom } from "./zoom.js"
 import { isMobile, isAndroid, isCapacitor } from "./platform"
-import { pickComicFile } from "./file-picker"
+import { consumePendingOpenComic, listenOpenComic } from "./open-comic"
+import {
+  MAX_COMIC_BYTES,
+  formatMaxComicMb,
+  readFileChunkedAsFile,
+  readFileToUint8Array,
+} from "./read-file-chunked"
 
 function loadPdfModule() {
   return import("./pdf-comic.js")
@@ -21,7 +27,6 @@ const reader = document.getElementById("reader")!
 const closeBtn = document.getElementById("closeBtn")!
 const dropzone = document.getElementById("dropzone")!
 const fileInput = document.getElementById("fileInput") as HTMLInputElement
-const copyrightYear = document.getElementById("copyrightYear")
 const loading = document.getElementById("loading")!
 const loadingText = document.getElementById("loadingText")!
 const comicTitle = document.getElementById("comicTitle")!
@@ -41,9 +46,7 @@ const readerBar = document.getElementById("readerBar")!
 const readerDock = document.getElementById("readerDock")!
 const chromeHitTop = document.getElementById("chromeHitTop")!
 const chromeHitBottom = document.getElementById("chromeHitBottom")!
-const fullscreenBtn = document.getElementById("fullscreenBtn")!
-const fullscreenIcon = document.getElementById("fullscreenIcon")!
-const fsExitBtn = document.getElementById("fsExitBtn") as HTMLButtonElement
+const exitBtn = document.getElementById("exitBtn")!
 
 function mountTablerIcons(root: ParentNode = document) {
   for (const slot of root.querySelectorAll("[data-icon]")) {
@@ -103,7 +106,6 @@ const pageLoads = new Map<number, Promise<string>>()
 /** Raw archive page blobs (all extracted up front — no lazy archive loading) */
 let rawPages: Blob[] = []
 let chromeVisible = true
-let isFullscreen = false
 let showGeneration = 0
 let prefetchToken = 0
 
@@ -275,40 +277,6 @@ function toggleChrome() {
   else showChrome()
 }
 
-function syncFullscreenUi(active: boolean) {
-  isFullscreen = active
-  reader.classList.toggle("is-fullscreen", active)
-  fsExitBtn.hidden = !active
-  fullscreenBtn.setAttribute("aria-label", active ? "Exit fullscreen" : "Enter fullscreen")
-  fullscreenBtn.title = active ? "Exit fullscreen" : "Fullscreen"
-  if (fullscreenIcon) {
-    fullscreenIcon.setAttribute("data-icon", active ? "minimize" : "maximize")
-    fullscreenIcon.innerHTML = active ? icons.minimize(20) : icons.maximize(20)
-  }
-}
-
-async function setFullscreen(active: boolean) {
-  try {
-    if (active) {
-      await document.documentElement.requestFullscreen()
-    } else if (document.fullscreenElement) {
-      await document.exitFullscreen()
-    }
-    syncFullscreenUi(active)
-    if (active) showChrome()
-  } catch (err) {
-    console.error("Fullscreen failed:", err)
-  }
-}
-
-async function toggleFullscreen() {
-  await setFullscreen(!isFullscreen)
-}
-
-document.addEventListener("fullscreenchange", () => {
-  syncFullscreenUi(Boolean(document.fullscreenElement))
-})
-
 async function showPage(index: number) {
   if (!comic) return
   const clamped = Math.max(0, Math.min(comic.pageCount - 1, index))
@@ -371,8 +339,8 @@ function prevPage() {
   void goTo(currentPage - 1)
 }
 
-/** Browser extract keeps the whole archive + pages in memory — ~100 MB is safe. */
-const MAX_FILE_BYTES = 100 * 1024 * 1024
+/** Chunked binary ingest (256 KiB) — allow large HQs up to 800 MB. */
+const MAX_FILE_BYTES = MAX_COMIC_BYTES
 
 async function openComicFile(file: File) {
   if (!file) return
@@ -381,14 +349,12 @@ async function openComicFile(file: File) {
     return
   }
   if (file.size > MAX_FILE_BYTES) {
-    alert(
-      `This file is too large for the browser reader (max 100 MB). Try the desktop app for bigger comics.`,
-    )
+    alert(`This file is too large (max ${formatMaxComicMb()} MB).`)
     return
   }
 
   const isPdf = /\.pdf$/i.test(file.name)
-  setLoading(true, isPdf ? "Opening PDF…" : "Reading archive…")
+  setLoading(true, isPdf ? "Opening PDF…" : "Reading file…")
 
   try {
     if (comic?.format === "pdf") {
@@ -399,14 +365,21 @@ async function openComicFile(file: File) {
 
     const title = file.name.replace(/\.[^.]+$/, "") || "Comic"
 
+    const onReadProgress = (done: number, total: number) => {
+      if (!total) return
+      const pct = Math.min(100, Math.round((done / total) * 100))
+      setLoading(true, isPdf ? `Opening PDF… ${pct}%` : `Reading file… ${pct}%`)
+    }
+
     if (isPdf) {
       const { openPdfDocument } = await loadPdfModule()
-      const buffer = await file.arrayBuffer()
-      const { pageCount } = await openPdfDocument(new Uint8Array(buffer))
+      const buffer = await readFileToUint8Array(file, { onProgress: onReadProgress })
+      const { pageCount } = await openPdfDocument(buffer)
       if (!pageCount) throw new Error("PDF has no pages")
       comic = { title, pageCount, format: "pdf" }
     } else {
-      const pages = await loadArchivePages(file, (done, total) => {
+      const prepared = await readFileChunkedAsFile(file, { onProgress: onReadProgress })
+      const pages = await loadArchivePages(prepared, (done, total) => {
         setLoading(true, `Reading ${done}/${total} pages…`)
       })
       if (!pages.length) throw new Error("No readable pages found in this file.")
@@ -443,9 +416,6 @@ async function openComicFile(file: File) {
 }
 
 async function closeComic() {
-  if (isFullscreen) {
-    await setFullscreen(false).catch(() => {})
-  }
   pageZoom.reset()
   if (comic?.format === "pdf") {
     const { closePdfDocument } = await loadPdfModule()
@@ -467,18 +437,18 @@ async function closeComic() {
 }
 
 async function pickComic() {
-  if (isCapacitor) {
-    // Use Capacitor file picker on mobile
-    const file = await pickComicFile()
-    if (file) void openComicFile(file)
-  } else {
-    // Use browser file input on web
-    fileInput.click()
-  }
+  // Android System WebView opens SAF via <input type="file"> — no custom plugin needed.
+  fileInput.click()
 }
 
-if (copyrightYear) {
-  copyrightYear.textContent = String(new Date().getFullYear())
+// Cold-start + warm "Open with…" / Share intents (streamed into cache, then File).
+if (isCapacitor) {
+  void consumePendingOpenComic()
+    .then((file) => {
+      if (file) void openComicFile(file)
+    })
+    .catch((err) => console.error("Pending open comic failed:", err))
+  listenOpenComic((file) => void openComicFile(file))
 }
 
 dropzone.addEventListener("click", () => void pickComic())
@@ -494,14 +464,13 @@ fileInput.addEventListener("change", () => {
   if (file) void openComicFile(file)
 })
 
-closeBtn.addEventListener("click", () => void closeComic())
-fullscreenBtn.addEventListener("click", (e) => {
+closeBtn.addEventListener("click", (e) => {
   e.stopPropagation()
-  void toggleFullscreen()
+  void closeComic()
 })
-fsExitBtn.addEventListener("click", (e) => {
+exitBtn.addEventListener("click", (e) => {
   e.stopPropagation()
-  void setFullscreen(false)
+  void closeComic()
 })
 prevBtn.addEventListener("click", (e) => {
   e.stopPropagation()
@@ -532,14 +501,9 @@ window.addEventListener("keydown", (e) => {
     e.preventDefault()
     if (!chromeVisible) {
       showChrome()
-    } else if (isFullscreen) {
-      void setFullscreen(false)
     } else {
       void closeComic()
     }
-  } else if (e.key === "f" || e.key === "F") {
-    e.preventDefault()
-    void toggleFullscreen()
   } else if (e.key === "h" || e.key === "H") {
     toggleChrome()
   }
@@ -628,10 +592,4 @@ if (!isMobile) {
     const file = e.dataTransfer?.files?.[0]
     if (file) void openComicFile(file)
   })
-}
-
-// Hide fullscreen button on mobile (fullscreen API unreliable/unavailable)
-if (isMobile) {
-  fullscreenBtn.style.display = 'none'
-  fsExitBtn.style.display = 'none'
 }
