@@ -12,8 +12,7 @@
  *
  * 2. WebKitGTK/GTK environment configuration:
  *    - Set WEBKIT_DISABLE_DMABUF_RENDERER=1 to prevent WebKitGTK dmabuf crashes
- *    - Allow GDK_BACKEND override; default to "wayland,x11" (try Wayland, fallback X11)
- *      instead of hard-coded "x11" which crashes on pure Wayland / fragile XWayland
+ *    - Force GDK_BACKEND=wayland (Wayland always, no X11 fallback)
  *
  * Tauri 2 still ships GTK 3 + WebKitGTK 4.1; GTK 4 / WebKitGTK 6 is not
  * stable in this stack yet (upstream tauri#14684).
@@ -28,7 +27,7 @@ const PLUGIN_URL =
   "https://raw.githubusercontent.com/tauri-apps/linuxdeploy-plugin-gtk/master/linuxdeploy-plugin-gtk.sh"
 
 const MARKER = "# pelta: do not bundle libwayland (EGL_BAD_PARAMETER)"
-const APPRUN_MARKER = "# pelta: set WEBKIT_DISABLE_DMABUF_RENDERER"
+const APPRUN_MARKER = "# pelta: set env vars for Wayland + WebKit"
 
 const PATCH = `
 ${MARKER}
@@ -39,16 +38,16 @@ if [ -n "\${APPDIR:-}" ] && [ -d "$APPDIR" ]; then
 fi
 
 ${APPRUN_MARKER}
-# Patch AppRun to set proper env vars for WebKitGTK/GTK reliability
+# Patch AppRun to force Wayland always and set WEBKIT_DISABLE_DMABUF_RENDERER=1
 if [ -n "\${APPDIR:-}" ] && [ -f "$APPDIR/AppRun" ]; then
   apprun_content=$(cat "$APPDIR/AppRun")
   if ! echo "$apprun_content" | grep -q "WEBKIT_DISABLE_DMABUF_RENDERER"; then
     # Insert env var exports after shebang line
     # 1. WEBKIT_DISABLE_DMABUF_RENDERER=1 prevents WebKitGTK dmabuf crashes
-    # 2. Allow GDK_BACKEND override; prefer wayland,x11 fallback when unset
+    # 2. GDK_BACKEND=wayland forces Wayland always (no X11 fallback)
     sed -i '1a\\
 export WEBKIT_DISABLE_DMABUF_RENDERER=1\\
-export GDK_BACKEND=\${GDK_BACKEND:-wayland,x11}' "$APPDIR/AppRun"
+export GDK_BACKEND=wayland' "$APPDIR/AppRun"
   fi
 fi
 `
