@@ -10,23 +10,19 @@ permissions:
   contents: write
 
 jobs:
-  build-and-publish:
+  publish:
     strategy:
       fail-fast: false
       matrix:
         include:
           - platform: macos-latest
-            args: --target aarch64-apple-darwin --bundles app,dmg
-            artifacts: "apps/tauri/src-tauri/target/aarch64-apple-darwin/release/bundle/dmg/*.dmg"
+            args: --target aarch64-apple-darwin
           - platform: macos-latest
-            args: --target x86_64-apple-darwin --bundles app,dmg
-            artifacts: "apps/tauri/src-tauri/target/x86_64-apple-darwin/release/bundle/dmg/*.dmg"
+            args: --target x86_64-apple-darwin
           - platform: ubuntu-22.04
             args: --bundles appimage
-            artifacts: "apps/tauri/src-tauri/target/release/bundle/appimage/*.AppImage"
           - platform: windows-latest
-            args: --bundles msi,nsis
-            artifacts: "apps/tauri/src-tauri/target/release/bundle/{msi/*.msi,nsis/*.exe}"
+            args: ""
 
     runs-on: ${{ matrix.platform }}
 
@@ -70,29 +66,24 @@ jobs:
       - name: Install dependencies
         run: bun install --frozen-lockfile
 
-      - name: Build desktop app
-        working-directory: apps/tauri
-        run: bun run tauri build ${{ matrix.args }}
+      - name: Build and upload release assets
+        uses: tauri-apps/tauri-action@v1
         env:
-          CI: true
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           APPIMAGE_EXTRACT_AND_RUN: "1"
+        with:
+          tagName: v__VERSION__
+          releaseName: Pelta Comic Reader v__VERSION__
+          releaseBody: |
+            Beta release of Pelta Comic Reader.
+
+            Desktop builds for macOS, Linux (AppImage), and Windows.
+            See [CHANGELOG.md](./CHANGELOG.md) for details.
+          releaseDraft: false
+          prerelease: true
+          args: ${{ matrix.args }}
+          projectPath: apps/tauri
 
       - name: Verify Linux AppImage does not bundle libwayland
         if: matrix.platform == 'ubuntu-22.04'
         run: bash apps/tauri/scripts/verify-linux-appimage.sh
-
-      - name: Upload artifacts to release
-        uses: softprops/action-gh-release@v2
-        if: startsWith(github.ref, 'refs/tags/')
-        with:
-          draft: false
-          prerelease: true
-          files: ${{ matrix.artifacts }}
-          body: |
-            Beta release of Pelta Comic Reader.
-
-            Desktop builds for macOS (app/dmg), Linux (AppImage), and Windows (msi/nsis).
-            Android sideload APK is built locally via Capacitor (not part of this workflow).
-            See [CHANGELOG.md](./CHANGELOG.md) for details.
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
