@@ -3,6 +3,7 @@ node_modules/
 dist/
 dist-ssr/
 src-tauri/target/
+src-tauri/gen/
 src-tauri/gen/schemas/
 *.tsbuildinfo
 
@@ -43,10 +44,31 @@ AuthKey_*.p8
 .cargo/credentials
 .cargo/credentials.toml
 
-# Code-signing / updater private material
+# Code-signing / updater / store private material
 **/tauri.key
 apple-*.json
 google-services.json
+keystore.properties
+**/keystore.properties
+*.pepk
+play-store*.json
+play-service-account*.json
+upload_certificate*
+*.idsig
+
+# Android / Capacitor local & build artifacts (sideload today; Play Store later)
+**/local.properties
+*.apk
+*.aab
+*.ap_
+*.dex
+apps/tauri/src-tauri/gen/
+apps/capacitor/android/**/build/
+apps/capacitor/android/.gradle/
+apps/capacitor/android/capacitor-cordova-android-plugins/
+apps/capacitor/android/app/src/main/assets/public/
+apps/capacitor/android/app/src/main/assets/capacitor.config.json
+apps/capacitor/android/app/src/main/assets/capacitor.plugins.json
 
 # ——— Local / OS / editors ———
 *.local

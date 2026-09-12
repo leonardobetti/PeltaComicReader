@@ -1,8 +1,10 @@
 # Pelta Comic Reader
 
-Pelta is a comic reader for people who want to open a file and read. Its emphasis is on speed, a small surface area, and staying out of the way. There is no library, no account, and no loading screen. Pelta does not keep a catalogue of your comics — on the contrary, each file opens on its own, and the only thing retained is how far you got, and only until you close the file.
+Pelta is a comic reader for people who want to open a file and read. Its emphasis is on speed, a small surface area also staying out of the way. There is no library, no sync, and no account. Pelta does not keep a catalogue of your comics — on the contrary, each file opens on its own, and the only thing retained is how far you got, and only until you close the file.
 
-It reads CBR, CBZ, CBT, and PDF comics on a native desktop app (macOS, Windows, Linux) or in the browser with no installation.
+It reads CBR, CBZ, CBT, and PDF comics on a native desktop app (macOS, Windows, Linux), in the browser with no installation, or as an Android sideload APK.
+
+Desktop uses Tauri. Android uses Capacitor (system WebView) — same reader UI, local files via SAF.
 
 This is a beta release. The reading experience is usable day to day, but features and behaviour may still change before a stable version.
 
@@ -15,7 +17,7 @@ Someone handed me an old Surface they were not using. I put Fedora on it, then l
 ## Features
 
 - Open comics via file dialog or drag-and-drop
-- Formats: `.cbr` / `.rar`, `.cbz` / `.zip`, `.cbt`, `.pdf`
+- Formats: `.cbr` / `.rar`, `.cbz` / `.zip`, `.pdf`
 - Smart upscaling so low-resolution scans read more clearly on modern screens
 - Lanczos3 downscaling for oversized pages
 - Automatic contrast and tint correction for yellowed paper and faded ink
@@ -28,12 +30,13 @@ Someone handed me an old Surface they were not using. I put Fedora on it, then l
 
 ## Structure
 
-This is a Bun workspaces monorepo with three apps:
+This is a Bun workspaces monorepo with four apps:
 
 ```
 /
 ├── apps/
-│   ├── tauri/         # Desktop app
+│   ├── tauri/         # Desktop app (Tauri)
+│   ├── capacitor/     # Android sideload APK (Capacitor)
 │   ├── web/           # Browser reader
 │   └── site/          # Landing page
 ├── packages/          # Shared code (reserved)
@@ -42,6 +45,9 @@ This is a Bun workspaces monorepo with three apps:
 
 **apps/tauri (desktop)**  
 Native desktop app built with Tauri (Rust + Vite). It uses the OS web view so the binary stays small. Archives are extracted in Rust.
+
+**apps/capacitor (Android)**  
+Sideload APK built with Capacitor. Uses the system WebView (not Tauri on Android). Opens comics from device storage; CBR/RAR via WASM.
 
 **apps/web (browser reader)**  
 Web-based reader. Drag and drop a comic to read in the browser with no installation.

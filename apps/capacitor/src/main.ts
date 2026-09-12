@@ -1,0 +1,595 @@
+// Pelta Comic Reader — Capacitor Android version
+// Mobile UI (tap zones, no drag-drop), SAF via <input type="file">, Open with… intents,
+// skip page-enhance on Android, WASM CBR (libarchive.js), larger native file budget.
+
+import "./style.css"
+import { isSupportedComic, loadArchivePages } from "./archives"
+import { pageTurnFeedback } from "./feedback.js"
+import { icons } from "./icons.js"
+import { enhancePage } from "./page-enhance.js"
+import { DEFAULT_READER_MATTE, samplePageMatte } from "./page-matte.js"
+import { createPageZoom } from "./zoom.js"
+import { isMobile, isAndroid, isCapacitor } from "./platform"
+import { consumePendingOpenComic, listenOpenComic } from "./open-comic"
+import {
+  MAX_COMIC_BYTES,
+  formatMaxComicMb,
+  readFileChunkedAsFile,
+  readFileToUint8Array,
+} from "./read-file-chunked"
+
+function loadPdfModule() {
+  return import("./pdf-comic.js")
+}
+
+const homePanel = document.getElementById("homePanel")!
+const reader = document.getElementById("reader")!
+const closeBtn = document.getElementById("closeBtn")!
+const dropzone = document.getElementById("dropzone")!
+const fileInput = document.getElementById("fileInput") as HTMLInputElement
+const loading = document.getElementById("loading")!
+const loadingText = document.getElementById("loadingText")!
+const comicTitle = document.getElementById("comicTitle")!
+const pageMeta = document.getElementById("pageMeta")!
+const pageImage = document.getElementById("pageImage") as HTMLImageElement
+const pagePlaceholder = document.getElementById("pagePlaceholder")!
+const pageSurface = document.getElementById("pageSurface")!
+const stage = document.getElementById("stage")!
+const prevBtn = document.getElementById("prevBtn") as HTMLButtonElement
+const nextBtn = document.getElementById("nextBtn") as HTMLButtonElement
+const tapPrev = document.getElementById("tapPrev") as HTMLButtonElement
+const tapNext = document.getElementById("tapNext") as HTMLButtonElement
+const dockPrev = document.getElementById("dockPrev") as HTMLButtonElement
+const dockNext = document.getElementById("dockNext") as HTMLButtonElement
+const pageScrubber = document.getElementById("pageScrubber") as HTMLInputElement
+const readerBar = document.getElementById("readerBar")!
+const readerDock = document.getElementById("readerDock")!
+const chromeHitTop = document.getElementById("chromeHitTop")!
+const chromeHitBottom = document.getElementById("chromeHitBottom")!
+const exitBtn = document.getElementById("exitBtn")!
+
+function mountTablerIcons(root: ParentNode = document) {
+  for (const slot of root.querySelectorAll("[data-icon]")) {
+    const name = slot.getAttribute("data-icon")!
+    const size = Number(slot.getAttribute("data-icon-size") || 22)
+    const render = (icons as Record<string, (n?: number) => string>)[name]
+    if (!render) continue
+    slot.innerHTML = render(size)
+  }
+}
+
+mountTablerIcons()
+
+function applyReaderMatte(matte: { hex?: string; luminance?: number } | null) {
+  const hex = matte?.hex ?? DEFAULT_READER_MATTE
+  const light = (matte?.luminance ?? 0) >= 0.62
+  reader.style.setProperty("--reader-bg", hex)
+  reader.classList.toggle("matte-light", light)
+}
+
+function resetReaderMatte() {
+  applyReaderMatte(null)
+}
+
+function syncMatteFromPage() {
+  try {
+    applyReaderMatte(samplePageMatte(pageImage))
+  } catch (err) {
+    console.warn("Page matte sample failed:", err)
+    resetReaderMatte()
+  }
+}
+
+const pageZoom = createPageZoom(stage, pageSurface, {
+  onZoomChange(scale: number) {
+    const zoomed = scale > 1.01
+    tapPrev.hidden = zoomed
+    tapNext.hidden = zoomed
+  },
+  onGesture() {
+    suppressClickUntil = Date.now() + 450
+  },
+})
+
+type ComicSession = {
+  title: string
+  pageCount: number
+  format: "archive" | "pdf"
+}
+
+/** @type {ComicSession | null} */
+let comic: ComicSession | null = null
+let currentPage = 0
+/** Enhanced page object URLs */
+const blobUrls = new Map<number, string>()
+const pageLoads = new Map<number, Promise<string>>()
+/** Raw archive page blobs (all extracted up front — no lazy archive loading) */
+let rawPages: Blob[] = []
+let chromeVisible = true
+let showGeneration = 0
+let prefetchToken = 0
+
+const PREFETCH_AHEAD = 3
+const KEEP_BEHIND = 2
+
+const SWIPE_THRESHOLD = 56
+const SWIPE_MAX_VERTICAL = 80
+let suppressClickUntil = 0
+
+document.body.classList.add("home")
+
+function setLoading(show: boolean, text = "Opening comic…") {
+  loadingText.textContent = text
+  loading.hidden = !show
+}
+
+function revokeAllBlobs() {
+  for (const url of blobUrls.values()) {
+    URL.revokeObjectURL(url)
+  }
+  blobUrls.clear()
+  pageLoads.clear()
+  rawPages = []
+  prefetchToken += 1
+}
+
+// Skip page enhancement on Android to save battery and improve performance
+const skipEnhancement = isAndroid
+
+async function enhanceBlobOrCanvas(source: Blob | HTMLCanvasElement) {
+  if (skipEnhancement) {
+    // Return raw blob URL without enhancement
+    if (source instanceof HTMLCanvasElement) {
+      const blob = await new Promise<Blob>((resolve, reject) => {
+        source.toBlob(
+          (blob) => (blob ? resolve(blob) : reject(new Error("toBlob failed"))),
+          "image/jpeg",
+          0.92,
+        )
+      })
+      return URL.createObjectURL(blob)
+    }
+    return URL.createObjectURL(source)
+  }
+  
+  if (source instanceof HTMLCanvasElement) {
+    return enhancePage(source)
+  }
+  const rawUrl = URL.createObjectURL(source)
+  try {
+    const img = new Image()
+    img.decoding = "async"
+    img.src = rawUrl
+    await img.decode()
+    return await enhancePage(img)
+  } finally {
+    URL.revokeObjectURL(rawUrl)
+  }
+}
+
+function prefetchWindow(index: number) {
+  if (!comic) return [] as number[]
+  const targets: number[] = []
+  for (let i = index + 1; i <= index + PREFETCH_AHEAD && i < comic.pageCount; i++) {
+    targets.push(i)
+  }
+  if (index > 0) targets.push(index - 1)
+  return targets
+}
+
+function prunePageCache(center: number) {
+  const lo = center - KEEP_BEHIND
+  const hi = center + PREFETCH_AHEAD
+  for (const i of [...blobUrls.keys()]) {
+    if (i < lo || i > hi) {
+      URL.revokeObjectURL(blobUrls.get(i)!)
+      blobUrls.delete(i)
+      pageLoads.delete(i)
+    }
+  }
+}
+
+async function loadPage(index: number): Promise<string> {
+  if (blobUrls.has(index)) return blobUrls.get(index)!
+  if (pageLoads.has(index)) return pageLoads.get(index)!
+
+  const session = comic
+  const promise = (async () => {
+    if (!session) throw new Error("No comic open")
+    let enhancedUrl: string
+    if (session.format === "pdf") {
+      const { renderPdfPage } = await loadPdfModule()
+      const canvas = await renderPdfPage(index)
+      enhancedUrl = await enhanceBlobOrCanvas(canvas)
+    } else {
+      const blob = rawPages[index]
+      if (!blob) throw new Error(`Missing page ${index + 1}`)
+      enhancedUrl = await enhanceBlobOrCanvas(blob)
+    }
+    if (comic !== session) {
+      URL.revokeObjectURL(enhancedUrl)
+      throw new Error("Comic closed")
+    }
+    blobUrls.set(index, enhancedUrl)
+    return enhancedUrl
+  })()
+
+  pageLoads.set(index, promise)
+  try {
+    return await promise
+  } catch (err) {
+    pageLoads.delete(index)
+    throw err
+  }
+}
+
+function prefetchAhead(index: number) {
+  if (!comic) return
+  const token = ++prefetchToken
+  const targets = prefetchWindow(index).filter((i) => !blobUrls.has(i))
+  if (!targets.length) return
+
+  void (async () => {
+    for (const i of targets) {
+      if (token !== prefetchToken || !comic) return
+      await loadPage(i).catch(() => {})
+      await new Promise((resolve) => setTimeout(resolve, 0))
+    }
+  })()
+}
+
+function updateChrome() {
+  if (!comic) return
+  pageMeta.textContent = `${currentPage + 1} / ${comic.pageCount}`
+  pageScrubber.max = String(comic.pageCount)
+  pageScrubber.value = String(currentPage + 1)
+
+  const atStart = currentPage <= 0
+  const atEnd = currentPage >= comic.pageCount - 1
+  for (const el of [prevBtn, tapPrev, dockPrev]) {
+    el.disabled = atStart
+  }
+  for (const el of [nextBtn, tapNext, dockNext]) {
+    el.disabled = atEnd
+  }
+}
+
+function showChrome() {
+  chromeVisible = true
+  reader.classList.remove("chrome-hidden")
+  readerBar.inert = false
+  readerDock.inert = false
+  prevBtn.tabIndex = 0
+  nextBtn.tabIndex = 0
+}
+
+function hideChrome() {
+  chromeVisible = false
+  reader.classList.add("chrome-hidden")
+  readerBar.inert = true
+  readerDock.inert = true
+  prevBtn.tabIndex = -1
+  nextBtn.tabIndex = -1
+}
+
+function toggleChrome() {
+  if (chromeVisible) hideChrome()
+  else showChrome()
+}
+
+async function showPage(index: number) {
+  if (!comic) return
+  const clamped = Math.max(0, Math.min(comic.pageCount - 1, index))
+  const gen = ++showGeneration
+  currentPage = clamped
+  updateChrome()
+  pageZoom.reset()
+
+  const ready = blobUrls.has(clamped)
+  const hasVisiblePage = Boolean(pageImage.getAttribute("src")) && !pageImage.hidden
+  if (!ready && !hasVisiblePage) {
+    pagePlaceholder.hidden = false
+    pagePlaceholder.textContent = "Loading…"
+  }
+
+  try {
+    const url = await loadPage(clamped)
+    if (gen !== showGeneration) return
+    if (pageImage.getAttribute("src") !== url) {
+      const probe = new Image()
+      probe.src = url
+      await probe.decode()
+      if (gen !== showGeneration) return
+      pageImage.src = url
+      pageImage.alt = `Page ${clamped + 1}`
+    }
+    pageImage.hidden = false
+    pagePlaceholder.hidden = true
+    pageImage.classList.remove("loading", "page-fade")
+    syncMatteFromPage()
+    prunePageCache(clamped)
+    prefetchAhead(clamped)
+  } catch (err) {
+    if (gen !== showGeneration) return
+    console.error(err)
+    pageImage.hidden = true
+    pagePlaceholder.hidden = false
+    pagePlaceholder.textContent = `Failed to load page ${clamped + 1}`
+  }
+}
+
+async function goTo(index: number) {
+  if (!comic) return
+  const clamped = Math.max(0, Math.min(comic.pageCount - 1, index))
+  if (clamped === currentPage && blobUrls.has(clamped) && !pageImage.hidden) return
+  await showPage(clamped)
+}
+
+function nextPage() {
+  if (!comic || currentPage >= comic.pageCount - 1) return
+  hideChrome()
+  void pageTurnFeedback("next")
+  void goTo(currentPage + 1)
+}
+
+function prevPage() {
+  if (!comic || currentPage <= 0) return
+  hideChrome()
+  void pageTurnFeedback("prev")
+  void goTo(currentPage - 1)
+}
+
+/** Chunked binary ingest (256 KiB) — allow large HQs up to 800 MB. */
+const MAX_FILE_BYTES = MAX_COMIC_BYTES
+
+async function openComicFile(file: File) {
+  if (!file) return
+  if (!isSupportedComic(file)) {
+    alert("Unsupported format. Please use CBR, CBZ, CBT, or PDF.")
+    return
+  }
+  if (file.size > MAX_FILE_BYTES) {
+    alert(`This file is too large (max ${formatMaxComicMb()} MB).`)
+    return
+  }
+
+  const isPdf = /\.pdf$/i.test(file.name)
+  setLoading(true, isPdf ? "Opening PDF…" : "Reading file…")
+
+  try {
+    if (comic?.format === "pdf") {
+      const { closePdfDocument } = await loadPdfModule()
+      await closePdfDocument()
+    }
+    revokeAllBlobs()
+
+    const title = file.name.replace(/\.[^.]+$/, "") || "Comic"
+
+    const onReadProgress = (done: number, total: number) => {
+      if (!total) return
+      const pct = Math.min(100, Math.round((done / total) * 100))
+      setLoading(true, isPdf ? `Opening PDF… ${pct}%` : `Reading file… ${pct}%`)
+    }
+
+    if (isPdf) {
+      const { openPdfDocument } = await loadPdfModule()
+      const buffer = await readFileToUint8Array(file, { onProgress: onReadProgress })
+      const { pageCount } = await openPdfDocument(buffer)
+      if (!pageCount) throw new Error("PDF has no pages")
+      comic = { title, pageCount, format: "pdf" }
+    } else {
+      const prepared = await readFileChunkedAsFile(file, { onProgress: onReadProgress })
+      const pages = await loadArchivePages(prepared, (done, total) => {
+        setLoading(true, `Reading ${done}/${total} pages…`)
+      })
+      if (!pages.length) throw new Error("No readable pages found in this file.")
+      rawPages = pages
+      comic = { title, pageCount: pages.length, format: "archive" }
+    }
+
+    currentPage = 0
+    comicTitle.textContent = comic.title
+    homePanel.hidden = true
+    reader.hidden = false
+    document.body.classList.remove("home")
+
+    await showPage(0)
+    showChrome()
+  } catch (err: unknown) {
+    console.error(err)
+    if (isPdf) {
+      try {
+        const { closePdfDocument } = await loadPdfModule()
+        await closePdfDocument()
+      } catch {
+        /* ignore */
+      }
+    }
+    comic = null
+    rawPages = []
+    const message =
+      typeof err === "string" ? err : err instanceof Error ? err.message : "Failed to open comic"
+    alert(message)
+  } finally {
+    setLoading(false)
+  }
+}
+
+async function closeComic() {
+  pageZoom.reset()
+  if (comic?.format === "pdf") {
+    const { closePdfDocument } = await loadPdfModule()
+    await closePdfDocument()
+  }
+  revokeAllBlobs()
+  comic = null
+  currentPage = 0
+  pageImage.removeAttribute("src")
+  pageImage.hidden = true
+  pagePlaceholder.hidden = false
+  pagePlaceholder.textContent = "Loading…"
+  resetReaderMatte()
+  reader.hidden = true
+  showChrome()
+  homePanel.hidden = false
+  document.body.classList.add("home")
+  fileInput.value = ""
+}
+
+async function pickComic() {
+  // Android System WebView opens SAF via <input type="file"> — no custom plugin needed.
+  fileInput.click()
+}
+
+// Cold-start + warm "Open with…" / Share intents (streamed into cache, then File).
+if (isCapacitor) {
+  void consumePendingOpenComic()
+    .then((file) => {
+      if (file) void openComicFile(file)
+    })
+    .catch((err) => console.error("Pending open comic failed:", err))
+  listenOpenComic((file) => void openComicFile(file))
+}
+
+dropzone.addEventListener("click", () => void pickComic())
+dropzone.addEventListener("keydown", (e) => {
+  if (e.key === "Enter" || e.key === " ") {
+    e.preventDefault()
+    void pickComic()
+  }
+})
+
+fileInput.addEventListener("change", () => {
+  const file = fileInput.files?.[0]
+  if (file) void openComicFile(file)
+})
+
+closeBtn.addEventListener("click", (e) => {
+  e.stopPropagation()
+  void closeComic()
+})
+exitBtn.addEventListener("click", (e) => {
+  e.stopPropagation()
+  void closeComic()
+})
+prevBtn.addEventListener("click", (e) => {
+  e.stopPropagation()
+  prevPage()
+})
+nextBtn.addEventListener("click", (e) => {
+  e.stopPropagation()
+  nextPage()
+})
+dockPrev.addEventListener("click", prevPage)
+dockNext.addEventListener("click", nextPage)
+
+pageScrubber.addEventListener("input", () => {
+  const page = Number(pageScrubber.value) - 1
+  void goTo(page)
+})
+
+window.addEventListener("keydown", (e) => {
+  if (!comic || reader.hidden) return
+  if ((e.target as HTMLElement)?.closest?.("input, textarea")) return
+  if (e.key === "ArrowRight" || e.key === " " || e.key === "PageDown") {
+    e.preventDefault()
+    nextPage()
+  } else if (e.key === "ArrowLeft" || e.key === "PageUp" || e.key === "Backspace") {
+    e.preventDefault()
+    prevPage()
+  } else if (e.key === "Escape") {
+    e.preventDefault()
+    if (!chromeVisible) {
+      showChrome()
+    } else {
+      void closeComic()
+    }
+  } else if (e.key === "h" || e.key === "H") {
+    toggleChrome()
+  }
+})
+
+let touchStartX = 0
+let touchStartY = 0
+let touchActive = false
+
+stage.addEventListener(
+  "touchstart",
+  (e) => {
+    if (e.touches.length !== 1) return
+    if (pageZoom.isZoomed()) {
+      touchActive = false
+      return
+    }
+    touchActive = true
+    touchStartX = e.touches[0].clientX
+    touchStartY = e.touches[0].clientY
+  },
+  { passive: true },
+)
+
+stage.addEventListener(
+  "touchend",
+  (e) => {
+    if (!touchActive || !comic || pageZoom.isZoomed()) {
+      touchActive = false
+      return
+    }
+    touchActive = false
+    const t = e.changedTouches[0]
+    const dx = t.clientX - touchStartX
+    const dy = t.clientY - touchStartY
+    if (Math.abs(dx) < SWIPE_THRESHOLD) return
+    if (Math.abs(dy) > SWIPE_MAX_VERTICAL) return
+    if (Math.abs(dx) < Math.abs(dy)) return
+    suppressClickUntil = Date.now() + 400
+    if (dx < 0) nextPage()
+    else prevPage()
+  },
+  { passive: true },
+)
+
+function ignoreAfterSwipe(handler: (e: Event) => void) {
+  return (e: Event) => {
+    if (Date.now() < suppressClickUntil) {
+      e.preventDefault()
+      e.stopPropagation()
+      return
+    }
+    handler(e)
+  }
+}
+
+tapPrev.onclick = ignoreAfterSwipe((e) => {
+  e.stopPropagation()
+  prevPage()
+})
+tapNext.onclick = ignoreAfterSwipe((e) => {
+  e.stopPropagation()
+  nextPage()
+})
+chromeHitTop.addEventListener("click", (e) => {
+  e.stopPropagation()
+  showChrome()
+})
+chromeHitBottom.addEventListener("click", (e) => {
+  e.stopPropagation()
+  showChrome()
+})
+
+// Hide drag-drop on mobile; keep for desktop browser fallback
+if (!isMobile) {
+  dropzone.addEventListener("dragover", (e) => {
+    e.preventDefault()
+    dropzone.classList.add("dragover")
+  })
+  dropzone.addEventListener("dragleave", () => {
+    dropzone.classList.remove("dragover")
+  })
+  dropzone.addEventListener("drop", (e) => {
+    e.preventDefault()
+    dropzone.classList.remove("dragover")
+    const file = e.dataTransfer?.files?.[0]
+    if (file) void openComicFile(file)
+  })
+}

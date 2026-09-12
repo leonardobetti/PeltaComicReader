@@ -4,6 +4,12 @@ import { pageTurnFeedback } from "./feedback.js"
 import { icons } from "./icons.js"
 import { enhancePage } from "./page-enhance.js"
 import { DEFAULT_READER_MATTE, samplePageMatte } from "./page-matte.js"
+import {
+  MAX_COMIC_BYTES,
+  formatMaxComicMb,
+  readFileChunkedAsFile,
+  readFileToUint8Array,
+} from "./read-file-chunked"
 import { createPageZoom } from "./zoom.js"
 
 function loadPdfModule() {
@@ -347,8 +353,8 @@ function prevPage() {
   void goTo(currentPage - 1)
 }
 
-/** Browser extract keeps the whole archive + pages in memory — ~100 MB is safe. */
-const MAX_FILE_BYTES = 100 * 1024 * 1024
+/** Chunked binary ingest (256 KiB) — allow large HQs up to 800 MB. */
+const MAX_FILE_BYTES = MAX_COMIC_BYTES
 
 async function openComicFile(file: File) {
   if (!file) return
@@ -358,13 +364,13 @@ async function openComicFile(file: File) {
   }
   if (file.size > MAX_FILE_BYTES) {
     alert(
-      `This file is too large for the browser reader (max 100 MB). Try the desktop app for bigger comics.`,
+      `This file is too large for the browser reader (max ${formatMaxComicMb()} MB).`,
     )
     return
   }
 
   const isPdf = /\.pdf$/i.test(file.name)
-  setLoading(true, isPdf ? "Opening PDF…" : "Reading archive…")
+  setLoading(true, isPdf ? "Opening PDF…" : "Reading file…")
 
   try {
     if (comic?.format === "pdf") {
@@ -375,14 +381,21 @@ async function openComicFile(file: File) {
 
     const title = file.name.replace(/\.[^.]+$/, "") || "Comic"
 
+    const onReadProgress = (done: number, total: number) => {
+      if (!total) return
+      const pct = Math.min(100, Math.round((done / total) * 100))
+      setLoading(true, isPdf ? `Opening PDF… ${pct}%` : `Reading file… ${pct}%`)
+    }
+
     if (isPdf) {
       const { openPdfDocument } = await loadPdfModule()
-      const buffer = await file.arrayBuffer()
-      const { pageCount } = await openPdfDocument(new Uint8Array(buffer))
+      const buffer = await readFileToUint8Array(file, { onProgress: onReadProgress })
+      const { pageCount } = await openPdfDocument(buffer)
       if (!pageCount) throw new Error("PDF has no pages")
       comic = { title, pageCount, format: "pdf" }
     } else {
-      const pages = await loadArchivePages(file, (done, total) => {
+      const prepared = await readFileChunkedAsFile(file, { onProgress: onReadProgress })
+      const pages = await loadArchivePages(prepared, (done, total) => {
         setLoading(true, `Reading ${done}/${total} pages…`)
       })
       if (!pages.length) throw new Error("No readable pages found in this file.")
