@@ -1,6 +1,6 @@
 [package]
 name = "pelta-comic-reader"
-version = "0.1.5-b"
+version = "0.1.4"
 description = "CBR/CBZ/CBT/PDF comic reader"
 authors = ["Pelta"]
 edition = "2021"
