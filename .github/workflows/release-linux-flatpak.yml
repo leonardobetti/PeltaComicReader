@@ -1,0 +1,83 @@
+name: Release Linux Flatpak
+
+# WORKFLOW STATUS: DISABLED (WIP)
+# This workflow is a placeholder for Phase 5 (CI Pipeline)
+# It will build Flatpak bundles for Linux when enabled.
+# See apps/linux-gnome/PLAN.md Phase 5 for implementation details.
+#
+# To enable: Remove the "if: false" condition below
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build-flatpak:
+    # DISABLED — Remove this condition to enable workflow
+    if: false  # TODO Phase 5: Set to true when Flatpak is ready
+    
+    runs-on: ubuntu-22.04
+    # TODO Phase 5: Use Flatpak CI container
+    # container:
+    #   image: bilelmoussaoui/flatpak-github-actions:gnome-48
+    #   options: --privileged
+    
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v5
+
+      # TODO Phase 5: Install Flatpak build dependencies
+      # - name: Install dependencies
+      #   run: |
+      #     dnf install -y python3-aiohttp python3-toml
+      #     git clone https://github.com/flatpak/flatpak-builder-tools.git /tmp/flatpak-tools
+
+      # TODO Phase 5: Generate Cargo offline sources
+      # - name: Generate Cargo sources
+      #   run: |
+      #     python3 /tmp/flatpak-tools/cargo/flatpak-cargo-generator.py \
+      #       apps/linux-gnome/Cargo.lock \
+      #       -o apps/linux-gnome/packaging/cargo-sources.json
+
+      # TODO Phase 5: Build web app
+      # - name: Build web app
+      #   run: |
+      #     curl -fsSL https://bun.sh/install | bash
+      #     export PATH="$HOME/.bun/bin:$PATH"
+      #     bun install --frozen-lockfile
+      #     cd apps/web
+      #     bun run build
+
+      # TODO Phase 5: Copy web dist to resources
+      # - name: Copy web dist
+      #   run: |
+      #     mkdir -p apps/linux-gnome/resources/web
+      #     cp -r apps/web/dist/* apps/linux-gnome/resources/web/
+
+      # TODO Phase 5: Build Flatpak with flatpak-builder
+      # - name: Build Flatpak
+      #   uses: flatpak/flatpak-github-actions/flatpak-builder@v6
+      #   with:
+      #     bundle: pelta-comic-reader-${{ github.ref_name }}-x86_64.flatpak
+      #     manifest-path: apps/linux-gnome/packaging/com.pelta.ComicReader.yml
+      #     cache-key: flatpak-builder-${{ github.sha }}
+
+      # TODO Phase 5: Upload to GitHub Release
+      # - name: Upload to Release
+      #   uses: softprops/action-gh-release@v2
+      #   if: startsWith(github.ref, 'refs/tags/')
+      #   with:
+      #     files: pelta-comic-reader-${{ github.ref_name }}-x86_64.flatpak
+      #     draft: false
+      #     prerelease: true
+
+      - name: Placeholder step
+        run: |
+          echo "This workflow is disabled (WIP)"
+          echo "See apps/linux-gnome/PLAN.md Phase 5 for implementation"
+          echo "Remove 'if: false' condition to enable"
