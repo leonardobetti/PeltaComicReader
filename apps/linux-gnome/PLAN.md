@@ -203,10 +203,15 @@ version = "0.1.52"  # Match Tauri version
 edition = "2021"
 
 [dependencies]
-gtk4 = "0.9"
-webkit6 = "0.6"  # WebKitGTK 6.0 bindings
+gtk4 = "0.11"      # Compatible with webkit6 0.6.x (requires gtk4 ^0.11)
+webkit6 = "0.6"    # WebKitGTK 6.0 bindings
 # Optional: libadwaita = "0.7" for AdwApplication
 ```
+
+**Important:** Verify compatible versions at implementation time by checking:
+- https://crates.io/crates/webkit6 (check dependencies tab for required gtk4/gio/glib versions)
+- `webkit6` 0.6.x currently requires `gtk4 ^0.11`, `gio ^0.22`, `glib ^0.22`
+- Do not hard-lock to outdated versions; always check current requirements
 
 **main.rs skeleton:**
 ```rust
