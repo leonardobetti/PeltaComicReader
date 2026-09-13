@@ -18,7 +18,7 @@ jobs:
     name: Build Flatpak
     runs-on: ubuntu-latest
     container:
-      image: ghcr.io/flathub-infra/flatpak-github-actions:gnome-48
+      image: ghcr.io/flathub-infra/flatpak-github-actions:gnome-50
       options: --privileged
 
     steps:
@@ -47,7 +47,7 @@ jobs:
         with:
           bundle: pelta-comic-reader-x86_64.flatpak
           manifest-path: apps/linux-gnome/packaging/com.pelta.ComicReader.yml
-          cache-key: flatpak-builder-${{ github.sha }}
+          cache-key: flatpak-builder-gnome50-${{ github.sha }}
           upload-artifact: true
 
       - name: Upload to GitHub Release

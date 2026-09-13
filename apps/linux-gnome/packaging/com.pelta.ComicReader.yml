@@ -5,18 +5,19 @@
 # - Author: Leonardo Betti
 # - Portal-preferred file access
 # - Brand icon from apps/site/public/icon.svg
+# - Runtime: org.gnome.Platform 50 + rust-stable (1.98+)
 #
 # Build (Linux):
 #   bun run --filter @pelta/linux-gnome sync:web
 #   bun run --filter @pelta/linux-gnome icons
 #   cd packaging && flatpak-builder --user --force-clean build-dir com.pelta.ComicReader.yml
 #
-# Note: --share=network during cargo build is intentional for GitHub CI convenience.
+# Note: --share=network during cargo is intentional for GitHub CI.
 # Flathub submission later should switch to offline cargo-sources.json.
 
 app-id: com.pelta.ComicReader
 runtime: org.gnome.Platform
-runtime-version: '48'
+runtime-version: '50'
 sdk: org.gnome.Sdk
 sdk-extensions:
   - org.freedesktop.Sdk.Extension.rust-stable
@@ -38,6 +39,8 @@ modules:
       build-args:
         - --share=network
     build-commands:
+      - rustc --version
+      - cargo --version
       - cargo build --release --manifest-path Cargo.toml
       - install -Dm755 target/release/pelta-linux-gnome /app/bin/pelta-linux-gnome
       - mkdir -p /app/share/pelta

@@ -6,7 +6,7 @@
 Linux distribution of Pelta using the official GNOME stack:
 
 - **Toolkit:** GTK 4 + WebKitGTK 6.0
-- **Runtime:** `org.gnome.Platform` (Flatpak)
+- **Runtime:** `org.gnome.Platform//50` (Flatpak)
 - **Display:** **Wayland only** (no X11 fallback)
 - **Frontend:** embeds `apps/web` (same Capacitor-style approach)
 
