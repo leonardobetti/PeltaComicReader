@@ -6,8 +6,12 @@
   "scripts": {
     "sync:web": "node scripts/sync-web.mjs",
     "build:web": "node scripts/sync-web.mjs",
+    "icons": "node scripts/generate-icons.mjs",
     "cargo:check": "cargo check",
     "dev": "node scripts/sync-web.mjs && cargo run",
     "build": "node scripts/sync-web.mjs && cargo build --release"
+  },
+  "devDependencies": {
+    "sharp": "^0.34.0"
   }
 }

@@ -65,6 +65,26 @@ See `packaging/com.pelta.ComicReader.yml` and `PLAN.md` Phase 4+. CI workflow: `
 - [x] Planning + principles (Wayland-only, no file cap, author, icon)
 - [x] Phase 1: GTK4 + WebKit6 skeleton (run on Linux / CI)
 - [x] Phase 2: Embed `apps/web` + no-file-cap injection
-- [ ] Phase 3: Flatpak packaging (desktop, metainfo, icons)
-- [ ] Phase 4: CI Flatpak artifact
-- [ ] Phase 5: Stop Tauri AppImage for Linux
+- [x] Phase 3: Flatpak packaging (desktop, metainfo, icons)
+- [x] Phase 4: CI Flatpak artifact (`release-linux-flatpak.yml`)
+- [ ] Phase 5: Stop Tauri AppImage for Linux (after smoke on Wayland PC)
+
+## Flatpak packaging files
+
+| File | Role |
+|------|------|
+| `packaging/com.pelta.ComicReader.yml` | Manifest (Wayland-only finish-args) |
+| `packaging/com.pelta.ComicReader.desktop` | Desktop entry |
+| `packaging/com.pelta.ComicReader.metainfo.xml` | AppStream (author: Leonardo Betti) |
+| `packaging/icons/hicolor/` | Brand icons (SVG + PNG) |
+
+```bash
+bun run sync:linux-gnome
+bun run --filter @pelta/linux-gnome icons
+# On Linux with Flatpak tooling:
+cd apps/linux-gnome/packaging
+flatpak-builder --user --force-clean --install build-dir com.pelta.ComicReader.yml
+flatpak run com.pelta.ComicReader
+```
+
+CI: Actions → **Release Linux Flatpak** → Run workflow. Download the `.flatpak` artifact onto your Wayland Linux PC.

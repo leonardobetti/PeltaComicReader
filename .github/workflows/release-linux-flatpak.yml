@@ -1,16 +1,13 @@
 name: Release Linux Flatpak
 
-# WORKFLOW STATUS: DISABLED (WIP)
-# This workflow is a placeholder for Phase 5 (CI Pipeline)
-# It will build Flatpak bundles for Linux when enabled.
-# See apps/linux-gnome/PLAN.md Phase 5 for implementation details.
-#
-# To enable: Remove the "if: false" condition below
+# Builds a Wayland-only Flatpak bundle for com.pelta.ComicReader.
+# Trigger manually (workflow_dispatch) or on version tags.
+# See apps/linux-gnome/README.md
 
 on:
   push:
     tags:
-      - 'v*'
+      - "v*"
   workflow_dispatch:
 
 permissions:
@@ -18,66 +15,46 @@ permissions:
 
 jobs:
   build-flatpak:
-    # DISABLED — Remove this condition to enable workflow
-    if: false  # TODO Phase 5: Set to true when Flatpak is ready
-    
-    runs-on: ubuntu-22.04
-    # TODO Phase 5: Use Flatpak CI container
-    # container:
-    #   image: bilelmoussaoui/flatpak-github-actions:gnome-48
-    #   options: --privileged
-    
+    name: Build Flatpak
+    runs-on: ubuntu-latest
+    container:
+      image: ghcr.io/flathub-infra/flatpak-github-actions:gnome-48
+      options: --privileged
+
     steps:
       - name: Checkout
         uses: actions/checkout@v5
 
-      # TODO Phase 5: Install Flatpak build dependencies
-      # - name: Install dependencies
-      #   run: |
-      #     dnf install -y python3-aiohttp python3-toml
-      #     git clone https://github.com/flatpak/flatpak-builder-tools.git /tmp/flatpak-tools
+      - name: Setup Bun
+        uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.4.0
 
-      # TODO Phase 5: Generate Cargo offline sources
-      # - name: Generate Cargo sources
-      #   run: |
-      #     python3 /tmp/flatpak-tools/cargo/flatpak-cargo-generator.py \
-      #       apps/linux-gnome/Cargo.lock \
-      #       -o apps/linux-gnome/packaging/cargo-sources.json
+      - name: Install JS dependencies
+        run: bun install --frozen-lockfile
 
-      # TODO Phase 5: Build web app
-      # - name: Build web app
-      #   run: |
-      #     curl -fsSL https://bun.sh/install | bash
-      #     export PATH="$HOME/.bun/bin:$PATH"
-      #     bun install --frozen-lockfile
-      #     cd apps/web
-      #     bun run build
+      - name: Sync web UI into linux-gnome resources
+        run: bun run sync:linux-gnome
 
-      # TODO Phase 5: Copy web dist to resources
-      # - name: Copy web dist
-      #   run: |
-      #     mkdir -p apps/linux-gnome/resources/web
-      #     cp -r apps/web/dist/* apps/linux-gnome/resources/web/
-
-      # TODO Phase 5: Build Flatpak with flatpak-builder
-      # - name: Build Flatpak
-      #   uses: flatpak/flatpak-github-actions/flatpak-builder@v6
-      #   with:
-      #     bundle: pelta-comic-reader-${{ github.ref_name }}-x86_64.flatpak
-      #     manifest-path: apps/linux-gnome/packaging/com.pelta.ComicReader.yml
-      #     cache-key: flatpak-builder-${{ github.sha }}
-
-      # TODO Phase 5: Upload to GitHub Release
-      # - name: Upload to Release
-      #   uses: softprops/action-gh-release@v2
-      #   if: startsWith(github.ref, 'refs/tags/')
-      #   with:
-      #     files: pelta-comic-reader-${{ github.ref_name }}-x86_64.flatpak
-      #     draft: false
-      #     prerelease: true
-
-      - name: Placeholder step
+      - name: Ensure Flatpak icons exist
         run: |
-          echo "This workflow is disabled (WIP)"
-          echo "See apps/linux-gnome/PLAN.md Phase 5 for implementation"
-          echo "Remove 'if: false' condition to enable"
+          if [ ! -d apps/linux-gnome/packaging/icons/hicolor ]; then
+            bun run --filter @pelta/linux-gnome icons
+          fi
+
+      - name: Build Flatpak bundle
+        uses: flatpak/flatpak-github-actions/flatpak-builder@v6
+        with:
+          bundle: pelta-comic-reader-${{ github.ref_name || github.sha }}-x86_64.flatpak
+          manifest-path: apps/linux-gnome/packaging/com.pelta.ComicReader.yml
+          cache-key: flatpak-builder-${{ github.sha }}
+          upload-artifact: true
+
+      - name: Upload to GitHub Release
+        if: startsWith(github.ref, 'refs/tags/')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: pelta-comic-reader-${{ github.ref_name }}-x86_64.flatpak
+          draft: false
+          prerelease: true
+          fail_on_unmatched_files: false

@@ -1,11 +1,18 @@
-# Flatpak manifest for Pelta Comic Reader (Linux GNOME edition)
-# Status: SKELETON — complete in Phase 3–4
+# Flatpak manifest — Pelta Comic Reader (Linux GNOME)
 #
 # Principles:
 # - Wayland ONLY (no X11 / fallback-x11)
 # - Author: Leonardo Betti
 # - Portal-preferred file access
-# - Brand icon from apps/site/public/icon.svg (PNG export optional)
+# - Brand icon from apps/site/public/icon.svg
+#
+# Build (Linux):
+#   bun run --filter @pelta/linux-gnome sync:web
+#   bun run --filter @pelta/linux-gnome icons
+#   cd packaging && flatpak-builder --user --force-clean build-dir com.pelta.ComicReader.yml
+#
+# Note: --share=network during cargo build is intentional for GitHub CI convenience.
+# Flathub submission later should switch to offline cargo-sources.json.
 
 app-id: com.pelta.ComicReader
 runtime: org.gnome.Platform
@@ -17,13 +24,9 @@ sdk-extensions:
 command: pelta-linux-gnome
 
 finish-args:
-  # Display / GPU — Wayland native only (no X11 fallback)
   - --socket=wayland
   - --share=ipc
   - --device=dri
-
-  # File access: portal-only (user picks comics via FileChooser / <input type=file>)
-  # Do NOT grant --filesystem=host or broad home access.
 
 modules:
   - name: pelta-linux-gnome
@@ -32,25 +35,27 @@ modules:
       append-path: /usr/lib/sdk/rust-stable/bin
       env:
         CARGO_HOME: /run/build/pelta-linux-gnome/cargo
-        PELTA_RESOURCE_ROOT: /app/share/pelta
-
+      build-args:
+        - --share=network
     build-commands:
-      # TODO Phase 3–4:
-      # 1. cargo build --release --offline
-      # 2. install -Dm755 target/release/pelta-linux-gnome /app/bin/pelta-linux-gnome
-      # 3. install web resources to /app/share/pelta/web
-      # 4. install desktop + metainfo (developer: Leonardo Betti)
-      # 5. install hicolor icons from brand SVG/PNG
-      - echo "TODO Phase 3–4 — Implement build commands"
-      - echo "See ../PLAN.md and ../README.md"
-
+      - cargo build --release --manifest-path Cargo.toml
+      - install -Dm755 target/release/pelta-linux-gnome /app/bin/pelta-linux-gnome
+      - mkdir -p /app/share/pelta
+      - cp -a resources/web /app/share/pelta/web
+      - install -Dm644 packaging/com.pelta.ComicReader.desktop /app/share/applications/com.pelta.ComicReader.desktop
+      - install -Dm644 packaging/com.pelta.ComicReader.metainfo.xml /app/share/metainfo/com.pelta.ComicReader.metainfo.xml
+      - |
+        set -e
+        if [ -d packaging/icons/hicolor ]; then
+          cp -a packaging/icons/hicolor /app/share/icons/
+        fi
     sources:
       - type: dir
         path: ..
 
-# cleanup:
-#   - /include
-#   - /lib/pkgconfig
-#   - /share/man
-#   - '*.a'
-#   - '*.la'
+cleanup:
+  - /include
+  - /lib/pkgconfig
+  - /share/man
+  - '*.a'
+  - '*.la'
