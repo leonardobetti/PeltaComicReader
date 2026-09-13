@@ -45,7 +45,7 @@ jobs:
       - name: Build Flatpak bundle
         uses: flatpak/flatpak-github-actions/flatpak-builder@v6
         with:
-          bundle: pelta-comic-reader-${{ github.ref_name || github.sha }}-x86_64.flatpak
+          bundle: pelta-comic-reader-x86_64.flatpak
           manifest-path: apps/linux-gnome/packaging/com.pelta.ComicReader.yml
           cache-key: flatpak-builder-${{ github.sha }}
           upload-artifact: true
@@ -54,7 +54,7 @@ jobs:
         if: startsWith(github.ref, 'refs/tags/')
         uses: softprops/action-gh-release@v2
         with:
-          files: pelta-comic-reader-${{ github.ref_name }}-x86_64.flatpak
+          files: pelta-comic-reader-x86_64.flatpak
           draft: false
           prerelease: true
           fail_on_unmatched_files: false
