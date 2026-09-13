@@ -77,23 +77,12 @@ const panel =
 
       <!-- Wide bottom -->
       <article
-        class:list={[
-          panel,
-          'justify-end gap-6 md:col-span-2 md:row-span-1 md:flex-row md:items-end md:justify-between md:gap-8',
-        ]}
+        class:list={[panel, 'justify-end md:col-span-2 md:row-span-1']}
       >
-        <div>
-          <h3 class="text-2xl font-bold text-gray-900">Lanczos resampling</h3>
-          <p class="mt-1 text-lg leading-relaxed text-gray-600">
-           Resamples oversized pages so they fit the screen sharply.
-          </p>
-        </div>
-        <div
-          class="shrink-0 font-mono text-sm font-medium tracking-wide text-gray-500"
-          aria-hidden="true"
-        >
-          MIT
-        </div>
+        <h3 class="text-2xl font-bold text-gray-900">Lanczos resampling</h3>
+        <p class="mt-1 text-lg leading-relaxed text-gray-600">
+          Resamples oversized pages so they fit the screen sharply.
+        </p>
       </article>
     </div>
   </div>
