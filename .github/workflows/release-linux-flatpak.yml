@@ -42,28 +42,6 @@ jobs:
             bun run --filter @pelta/linux-gnome icons
           fi
 
-      # Fail in ~1–2 min on Rust API mistakes instead of waiting for full Flatpak.
-      - name: Preflight cargo check (GNOME 50 SDK)
-        run: |
-          set -euxo pipefail
-          flatpak remote-add --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo
-          flatpak install -y --noninteractive flathub \
-            org.gnome.Sdk//50 \
-            org.freedesktop.Sdk.Extension.rust-stable
-          ROOT="$PWD"
-          flatpak run --devel --share=network \
-            --filesystem="$ROOT" \
-            --command=bash \
-            --env=PATH=/usr/lib/sdk/rust-stable/bin:/usr/bin \
-            org.gnome.Sdk//50 \
-            -lc "
-              set -eux
-              rustc --version
-              cargo --version
-              cd '$ROOT/apps/linux-gnome'
-              cargo check --locked
-            "
-
       - name: Build Flatpak bundle
         uses: flatpak/flatpak-github-actions/flatpak-builder@v6
         with:
