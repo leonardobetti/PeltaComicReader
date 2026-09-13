@@ -25,12 +25,27 @@
         GitHub
       </a>
       -->
-      <a
-        href="#support"
-        class="px-2 py-1.5 text-sm text-gray-500 transition-colors duration-200 hover:text-gray-900"
+      <button
+        type="button"
+        id="nav-support"
+        class="cursor-pointer bg-transparent px-2 py-1.5 text-sm text-gray-500 transition-colors duration-200 hover:text-gray-900"
       >
         Support
-      </a>
+      </button>
     </div>
   </nav>
 </header>
+
+<script>
+  const trigger = document.getElementById('nav-support');
+  const target = document.getElementById('support');
+
+  trigger?.addEventListener('click', () => {
+    if (!target) return;
+    const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    target.scrollIntoView({
+      behavior: reduce ? 'auto' : 'smooth',
+      block: 'start',
+    });
+  });
+</script>
