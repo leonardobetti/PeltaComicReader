@@ -1,80 +1,70 @@
 # Pelta Comic Reader — Linux GNOME Edition
 
-**Status:** Planning / Early Development
+**Status:** Early development (Phase 1–2 kickoff)  
+**Author:** Leonardo Betti
 
-This directory contains the Linux-specific distribution of Pelta Comic Reader using the official GNOME stack:
+Linux distribution of Pelta using the official GNOME stack:
+
 - **Toolkit:** GTK 4 + WebKitGTK 6.0
-- **Runtime:** org.gnome.Platform (Wayland-native)
-- **Distribution:** Flatpak (primary), optional .deb/.rpm (future)
+- **Runtime:** `org.gnome.Platform` (Flatpak)
+- **Display:** **Wayland only** (no X11 fallback)
+- **Frontend:** embeds `apps/web` (same Capacitor-style approach)
 
-## Why a separate Linux app?
+macOS/Windows stay on Tauri (`apps/tauri`). Android stays on Capacitor (`apps/capacitor`).
 
-AppImage builds using Tauri have repeatedly failed with Wayland/WebKit crashes. This implementation uses modern GNOME technologies that are fully Wayland-compatible and officially supported.
+## Principles
 
-**Other platforms remain unchanged:**
-- macOS/Windows → Continue using `apps/tauri` (Tauri)
-- Android → Continue using `apps/capacitor` (Capacitor)
+| Principle | Detail |
+|-----------|--------|
+| Wayland-native | Flatpak `finish-args` use `--socket=wayland` only — never `fallback-x11` / `x11` |
+| No file size cap | Desktop shell injects `window.__PELTA_NO_FILE_CAP__`; 1 GB+ CBR allowed. Browser/Capacitor keep the 800 MiB cap |
+| Same web UI | Build `apps/web`, sync into `resources/web/` |
+| Branding | Author **Leonardo Betti**; app icon from current brand (`apps/site/public/icon.svg`) |
+| AppImage | Deprecated for Linux once Flatpak ships; Tauri Linux AppImage remains until then |
+
+## Architecture (v1)
+
+```
+apps/linux-gnome/          GTK4 + WebKitGTK6 thin shell
+  └── resources/web/       synced from apps/web/dist
+apps/web/                  reader UI (File API + archives/PDF)
+```
+
+Native Tauri `comic.rs` bridge is **deferred** until/unless WebView WASM limits require it.
 
 ## Documentation
 
-**📖 Full implementation plan:** See [`PLAN.md`](./PLAN.md)
+Full phased plan: [`PLAN.md`](./PLAN.md) (update finish-args mentally: Wayland-only; no X11).
 
-The plan document contains:
-- Architecture design
-- Phased implementation guide (6 phases, Cursor-ready)
-- CI/CD pipeline design
-- Security & testing checklists
-- Distro dependency matrix
-- Bridge protocol specification
+## Mac development note
 
-## Quick Start (Development)
+You cannot run WebKitGTK6 on macOS. Edit here, build Flatpak via GitHub Actions (Linux), test on a Wayland Linux machine.
 
-**Prerequisites:**
-- Rust toolchain (1.70+)
-- GTK 4 development libraries
-- WebKitGTK 6.0 development libraries
-
-**Ubuntu 24.04+:**
 ```bash
+# On Mac — sync web assets for packaging (does not run the GTK app)
+bun run --filter @pelta/linux-gnome sync:web
+```
+
+## Linux local build (Wayland session)
+
+```bash
+# Ubuntu 24.04+
 sudo apt-get install libgtk-4-dev libwebkitgtk-6.0-dev
-```
 
-**Fedora 39+:**
-```bash
-sudo dnf install gtk4-devel webkitgtk6.0-devel
-```
-
-**Build and run:**
-```bash
 cd apps/linux-gnome
-cargo build
+bun run sync:web   # or: node scripts/sync-web.mjs
 cargo run
 ```
 
-## Building Flatpak
+## Flatpak
 
-See `packaging/` directory and `PLAN.md` Phase 4 for detailed instructions.
+See `packaging/com.pelta.ComicReader.yml` and `PLAN.md` Phase 4+. CI workflow: `.github/workflows/release-linux-flatpak.yml` (enable in Phase 4).
 
-**Quick test:**
-```bash
-cd packaging
-flatpak-builder --user --install --force-clean \
-  build-dir com.pelta.ComicReader.yml
-flatpak run com.pelta.ComicReader
-```
+## Checklist
 
-## Current Status
-
-- [x] Planning document complete
-- [ ] Phase 1: GTK4 + WebKit6 skeleton
-- [ ] Phase 2: Embed web app
-- [ ] Phase 3: Bridge + features
-- [ ] Phase 4: Flatpak packaging
-- [ ] Phase 5: CI pipeline
-- [ ] Phase 6: Optional native packages
-
-## Contributing
-
-This is part of the main Pelta Comic Reader project. For general contribution guidelines, see the root README.
-
-For Linux-specific work, start by reading `PLAN.md` in this directory.
+- [x] Planning + principles (Wayland-only, no file cap, author, icon)
+- [x] Phase 1: GTK4 + WebKit6 skeleton (run on Linux / CI)
+- [x] Phase 2: Embed `apps/web` + no-file-cap injection
+- [ ] Phase 3: Flatpak packaging (desktop, metainfo, icons)
+- [ ] Phase 4: CI Flatpak artifact
+- [ ] Phase 5: Stop Tauri AppImage for Linux

@@ -5,7 +5,7 @@ import { icons } from "./icons.js"
 import { enhancePage } from "./page-enhance.js"
 import { DEFAULT_READER_MATTE, samplePageMatte } from "./page-matte.js"
 import {
-  MAX_COMIC_BYTES,
+  effectiveMaxComicBytes,
   formatMaxComicMb,
   readFileChunkedAsFile,
   readFileToUint8Array,
@@ -353,16 +353,15 @@ function prevPage() {
   void goTo(currentPage - 1)
 }
 
-/** Chunked binary ingest (256 KiB) — allow large HQs up to 800 MB. */
-const MAX_FILE_BYTES = MAX_COMIC_BYTES
-
+/** Chunked binary ingest (256 KiB). Browser/Capacitor: 800 MB cap; Linux GNOME: uncapped. */
 async function openComicFile(file: File) {
   if (!file) return
   if (!isSupportedComic(file)) {
     alert("Unsupported format. Please use CBR, CBZ, CBT, or PDF.")
     return
   }
-  if (file.size > MAX_FILE_BYTES) {
+  const maxFileBytes = effectiveMaxComicBytes()
+  if (Number.isFinite(maxFileBytes) && file.size > maxFileBytes) {
     alert(
       `This file is too large for the browser reader (max ${formatMaxComicMb()} MB).`,
     )

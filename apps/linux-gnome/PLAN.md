@@ -133,16 +133,14 @@ window.webkit.messageHandlers.pelta.postMessage({
 **Required Flatpak permissions (finish-args):**
 ```yaml
 finish-args:
-  # Display
+  # Display — Wayland ONLY (no X11 / fallback-x11 — security principle)
   - --socket=wayland
-  - --socket=fallback-x11
   - --share=ipc
   - --device=dri  # GPU acceleration for WebKit
 
   # File access (prefer portals over filesystem grants)
-  - --filesystem=xdg-documents:ro  # Optional: read comics from ~/Documents
-  # OR prefer portal-only (no filesystem grant):
-  # User opens files via FileChooser portal, app gets handle
+  # Portal-only: user opens files via FileChooser / <input type=file>
+  # - --filesystem=xdg-documents:ro  # avoided on purpose
 ```
 
 **File picker implementation:**

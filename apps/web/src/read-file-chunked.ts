@@ -5,11 +5,33 @@ export const READ_CHUNK_BYTES = 256 * 1024
 
 export type ChunkProgressFn = (done: number, total: number) => void
 
+declare global {
+  interface Window {
+    /** Set by Linux GNOME WebView — desktop has no comic size cap. */
+    __PELTA_NO_FILE_CAP__?: boolean
+    __PELTA_LINUX_GNOME__?: boolean
+  }
+}
+
+/** Browser / Capacitor keep the cap; Linux GNOME shell disables it. */
+export function isFileCapDisabled(): boolean {
+  return typeof window !== "undefined" && window.__PELTA_NO_FILE_CAP__ === true
+}
+
+export function effectiveMaxComicBytes(): number {
+  return isFileCapDisabled() ? Number.POSITIVE_INFINITY : MAX_COMIC_BYTES
+}
+
 export function formatMaxComicMb(maxBytes = MAX_COMIC_BYTES): number {
+  if (!Number.isFinite(maxBytes)) return Number.POSITIVE_INFINITY
   return Math.round(maxBytes / (1024 * 1024))
 }
 
-export function assertComicSize(file: { size: number }, maxBytes = MAX_COMIC_BYTES): void {
+export function assertComicSize(
+  file: { size: number },
+  maxBytes = effectiveMaxComicBytes(),
+): void {
+  if (!Number.isFinite(maxBytes)) return
   if (file.size > maxBytes) {
     throw new Error(`This file is too large (max ${formatMaxComicMb(maxBytes)} MB).`)
   }
@@ -27,11 +49,11 @@ export async function readFileToUint8Array(
     onProgress?: ChunkProgressFn
   } = {},
 ): Promise<Uint8Array> {
-  const maxBytes = opts.maxBytes ?? MAX_COMIC_BYTES
+  const maxBytes = opts.maxBytes ?? effectiveMaxComicBytes()
   const chunkSize = opts.chunkSize ?? READ_CHUNK_BYTES
   const total = file.size
 
-  if (total > maxBytes) {
+  if (Number.isFinite(maxBytes) && total > maxBytes) {
     throw new Error(`This file is too large (max ${formatMaxComicMb(maxBytes)} MB).`)
   }
 

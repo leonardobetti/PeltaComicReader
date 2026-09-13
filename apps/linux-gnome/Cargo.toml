@@ -1,0 +1,16 @@
+[package]
+name = "pelta-linux-gnome"
+version = "0.1.52"
+edition = "2021"
+description = "Pelta Comic Reader — Linux GNOME (GTK4 + WebKitGTK6) shell"
+authors = ["Leonardo Betti"]
+license = "MIT"
+publish = false
+
+[[bin]]
+name = "pelta-linux-gnome"
+path = "src/main.rs"
+
+[dependencies]
+gtk4 = "0.11"
+webkit6 = "0.6"
