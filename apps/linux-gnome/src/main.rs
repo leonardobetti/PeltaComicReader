@@ -126,7 +126,7 @@ fn register_pelta_scheme(context: &WebContext, web_root: PathBuf) {
             Ok(bytes) => {
                 let len = bytes.len() as i64;
                 let mime = mime_for(&file);
-                let gbytes = glib::Bytes::from(bytes);
+                let gbytes = glib::Bytes::from_owned(bytes);
                 let stream = gio::MemoryInputStream::from_bytes(&gbytes);
                 request.finish(&stream, len, Some(mime));
             }
