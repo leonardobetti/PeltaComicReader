@@ -33,7 +33,7 @@
     },
     "apps/linux-gnome": {
       "name": "@pelta/linux-gnome",
-      "version": "0.1.52",
+      "version": "0.1.6",
       "devDependencies": {
         "sharp": "^0.34.0",
       },
@@ -42,6 +42,7 @@
       "name": "@pelta/site",
       "version": "0.1.4",
       "dependencies": {
+        "@astroanimate/core": "^0.1.2",
         "@astrojs/check": "latest",
         "@tabler/icons": "^3.0.0",
         "@tailwindcss/vite": "^4.1.0",
@@ -62,7 +63,7 @@
     },
     "apps/tauri": {
       "name": "@pelta/tauri",
-      "version": "0.1.52",
+      "version": "0.1.6",
       "dependencies": {
         "@tabler/icons": "^3.46.0",
         "@tauri-apps/api": "^2.11.1",
@@ -94,6 +95,8 @@
     },
   },
   "packages": {
+    "@astroanimate/core": ["@astroanimate/core@0.1.2", "", { "peerDependencies": { "astro": "^4.0.0 || ^5.0.0 || ^6.0.0" } }, "sha512-cu1ytAp8ZPelcxnZlRavNfNrLn60DoQSUBqUzWLJr9b5n5gP/prNNb5MuH7LWK+Y5i2SZF31ptjfJroTy6il/A=="],
+
     "@astrojs/check": ["@astrojs/check@0.9.10", "", { "dependencies": { "@astrojs/language-server": "^2.16.7", "chokidar": "^4.0.3", "kleur": "^4.1.5", "yargs": "^18.0.0" }, "peerDependencies": { "typescript": "^5.0.0 || ^6.0.0" }, "bin": { "astro-check": "./bin/astro-check.js" } }, "sha512-zgx/UQMozdjOa3bOxjgeCFdtpE3c9rRX6xHwa+2QXvy8z8Akifu2AtubHyv/zzC2znO8dl8fFWL4K+Ba9kS8HQ=="],
 
     "@astrojs/compiler": ["@astrojs/compiler@2.13.1", "", {}, "sha512-f3FN83d2G/v32ipNClRKgYv30onQlMZX1vCeZMjPsMMPl1mDpmbl0+N5BYo4S/ofzqJyS5hvwacEo0CCVDn/Qg=="],

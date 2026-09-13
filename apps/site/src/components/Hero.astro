@@ -1,46 +1,88 @@
 ---
+import FadeInText from '@astroanimate/core/FadeInText';
 import TabletMockup from './TabletMockup';
+
+/** Soft focus-style entrance (blur + fade), staggered so copy reads in order. */
+const ease = 'cubic-bezier(0.22, 1, 0.36, 1)';
+const dur = 0.55;
+const blur = '6px';
 ---
 
 <section class="px-6 pt-16 pb-12 md:pt-24 md:pb-16">
-  <div class="mx-auto max-w-4xl text-center" id="hero-copy">
-    <p class="text-xl font-extrabold tracking-tight text-gray-900 md:text-2xl">
-      Graphic Novels / Manga
-    </p>
+  <div class="mx-auto max-w-4xl text-center">
+    <FadeInText duration={dur} delay={0} blur={blur} yOffset={10} easing={ease}>
+      <p class="text-xl font-extrabold tracking-tight text-gray-900 md:text-2xl">
+        Graphic Novels / Manga
+      </p>
+    </FadeInText>
 
-    <h1 class="mt-4 text-4xl font-semibold tracking-tight leading-[1.1] text-gray-900 sm:text-5xl md:text-6xl">
-      A new app for an old habit
-    </h1>
+    <FadeInText
+      duration={dur}
+      delay={0.18}
+      blur={blur}
+      yOffset={12}
+      easing={ease}
+      class="mt-4"
+    >
+      <h1 class="text-4xl font-semibold tracking-tight leading-[1.1] text-gray-900 sm:text-5xl md:text-6xl">
+        A new app for an old habit
+      </h1>
+    </FadeInText>
 
-    <p class="mx-auto mt-2 max-w-2xl text-lg leading-relaxed text-gray-600 sm:max-w-3xl sm:text-xl">
-      Introducing Pelta CBR, a comic reader for desktop, tablet, and mobile. Drag and drop a .cbr or .cbz and read offline — <strong class="font-semibold text-gray-900">no library</strong> to build, <strong class="font-semibold text-gray-900">no login</strong> to keep, and <strong class="font-semibold text-gray-900">no sync</strong>. It’s just a comic reader that behaves like a file opener. Free and open-source.
-    </p>
+    <FadeInText
+      duration={dur}
+      delay={0.36}
+      blur={blur}
+      yOffset={12}
+      easing={ease}
+      class="mt-2"
+    >
+      <p class="mx-auto max-w-2xl text-lg leading-relaxed text-gray-600 sm:max-w-3xl sm:text-xl">
+        Introducing Pelta CBR, a comic reader for desktop, tablet, and mobile. Drag and drop a .cbr or .cbz and read offline — <strong class="font-semibold text-gray-900">no library</strong> to build, <strong class="font-semibold text-gray-900">no login</strong> to keep, and <strong class="font-semibold text-gray-900">no sync</strong>. It’s just a comic reader that behaves like a file opener. Free and open-source.
+      </p>
+    </FadeInText>
 
-    <div class="mt-8 flex flex-col items-stretch justify-center gap-4 sm:flex-row sm:items-center" id="hero-cta">
-      <a
-        href="#download"
-        class="inline-flex items-center justify-center rounded-full bg-gray-900 px-8 py-4 text-lg font-medium text-white transition-colors duration-200 hover:bg-gray-800"
-      >
-        Download
-      </a>
-      <a
-        href="https://pelta-comic-web.vercel.app/"
-        class="inline-flex items-center justify-center rounded-full bg-gray-100 px-8 py-4 text-lg font-medium text-gray-900 transition-colors duration-200 hover:bg-gray-200"
-      >
-        Open in Browser
-      </a>
-    </div>
+    <!-- Short beat after the body copy, then CTAs -->
+    <FadeInText
+      duration={dur}
+      delay={0.62}
+      blur={blur}
+      yOffset={10}
+      easing={ease}
+      class="mt-8"
+    >
+      <div class="flex flex-col items-stretch justify-center gap-4 sm:flex-row sm:items-center">
+        <a
+          href="#download"
+          class="inline-flex items-center justify-center rounded-full bg-gray-900 px-8 py-4 text-lg font-medium text-white transition-colors duration-200 hover:bg-gray-800"
+        >
+          Download
+        </a>
+        <a
+          href="https://pelta-comic-web.vercel.app/"
+          class="inline-flex items-center justify-center rounded-full bg-gray-100 px-8 py-4 text-lg font-medium text-gray-900 transition-colors duration-200 hover:bg-gray-200"
+        >
+          Open in Browser
+        </a>
+      </div>
+    </FadeInText>
   </div>
 
-  <figure
-    class="mx-auto mt-16 flex max-w-5xl flex-col items-center md:mt-20"
-    id="hero-tablet"
-  >
-    <TabletMockup
-      client:load
-      variant="spaceGray"
-      className="w-[336px] sm:w-[408px] md:w-[504px] lg:w-[600px]"
-    />
+  <figure class="mx-auto mt-16 flex max-w-5xl flex-col items-center md:mt-20">
+    <FadeInText
+      duration={0.85}
+      delay={0.88}
+      blur="8px"
+      yOffset={16}
+      easing={ease}
+      class="flex w-full justify-center"
+    >
+      <TabletMockup
+        client:load
+        variant="spaceGray"
+        className="w-[336px] sm:w-[408px] md:w-[504px] lg:w-[600px]"
+      />
+    </FadeInText>
     <figcaption class="mt-6 max-w-md px-4 text-center text-sm leading-relaxed text-gray-500">
       Demo pages from
       <a
@@ -59,17 +101,3 @@ import TabletMockup from './TabletMockup';
     </figcaption>
   </figure>
 </section>
-
-<script>
-  import { animate } from 'motion';
-
-  const copy = document.querySelector('#hero-copy');
-  const tablet = document.querySelector('#hero-tablet');
-
-  if (copy) {
-    animate(copy, { opacity: [0, 1], y: [20, 0] }, { duration: 0.6 });
-  }
-  if (tablet) {
-    animate(tablet, { opacity: [0, 1], y: [28, 0] }, { duration: 0.7, delay: 0.2 });
-  }
-</script>

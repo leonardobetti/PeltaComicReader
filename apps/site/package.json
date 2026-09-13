@@ -10,6 +10,7 @@
     "astro": "astro"
   },
   "dependencies": {
+    "@astroanimate/core": "^0.1.2",
     "@astrojs/check": "latest",
     "@tabler/icons": "^3.0.0",
     "@tailwindcss/vite": "^4.1.0",
