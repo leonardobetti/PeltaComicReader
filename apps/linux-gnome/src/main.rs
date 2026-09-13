@@ -9,7 +9,7 @@ use gtk4::prelude::*;
 use gtk4::{Application, ApplicationWindow, CssProvider, STYLE_PROVIDER_PRIORITY_APPLICATION};
 use webkit6::prelude::*;
 use webkit6::{
-    UserContentInjectedFrames, UserScript, UserScriptInjectionTime, WebView,
+    UserContentInjectedFrames, UserContentManager, UserScript, UserScriptInjectionTime, WebView,
 };
 
 const APP_ID: &str = "com.pelta.ComicReader";
@@ -37,8 +37,9 @@ fn main() {
             );
         }
 
-        let webview = WebView::new();
-        let manager = webview.user_content_manager();
+        // Own the manager up front (official webkit6 pattern) so we can register
+        // scripts / message handlers without dealing with Option from the getter.
+        let manager = UserContentManager::new();
         // Desktop Linux: no comic file size cap (browser/Capacitor keep theirs).
         let no_cap = UserScript::new(
             "window.__PELTA_NO_FILE_CAP__ = true; window.__PELTA_LINUX_GNOME__ = true;",
@@ -48,6 +49,10 @@ fn main() {
             &[],
         );
         manager.add_script(&no_cap);
+
+        let webview = WebView::builder()
+            .user_content_manager(&manager)
+            .build();
 
         let uri = startup_uri();
         eprintln!("[pelta-linux-gnome] loading {uri}");
