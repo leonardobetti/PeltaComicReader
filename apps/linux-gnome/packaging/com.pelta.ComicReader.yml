@@ -1,16 +1,16 @@
 # Flatpak manifest — Pelta Comic Reader (Linux GNOME)
 #
-# Principles:
+# Canonical GNOME Rust app flow: Meson + Cargo + Flatpak
+# (same pattern as World/Rust/gtk-rust-template).
+#
 # - Wayland ONLY (no X11 / fallback-x11)
 # - Author: Leonardo Betti
-# - Portal-preferred file access
-# - Brand icon from apps/site/public/icon.svg
-# - Runtime: org.gnome.Platform 50 + rust-stable (1.98+)
+# - Runtime: org.gnome.Platform 50 + rust-stable + llvm/mold
 #
 # Build (Linux):
 #   bun run --filter @pelta/linux-gnome sync:web
 #   bun run --filter @pelta/linux-gnome icons
-#   cd packaging && flatpak-builder --user --force-clean build-dir com.pelta.ComicReader.yml
+#   flatpak-builder --user --force-clean build-dir packaging/com.pelta.ComicReader.yml
 #
 # Note: --share=network during cargo is intentional for GitHub CI.
 # Flathub submission later should switch to offline cargo-sources.json.
@@ -21,6 +21,7 @@ runtime-version: '50'
 sdk: org.gnome.Sdk
 sdk-extensions:
   - org.freedesktop.Sdk.Extension.rust-stable
+  - org.freedesktop.Sdk.Extension.llvm22
 
 command: pelta-linux-gnome
 
@@ -29,29 +30,22 @@ finish-args:
   - --share=ipc
   - --device=dri
 
+build-options:
+  append-path: /usr/lib/sdk/rust-stable/bin:/usr/lib/sdk/llvm22/bin
+  build-args:
+    - --share=network
+  env:
+    CARGO_REGISTRIES_CRATES_IO_PROTOCOL: sparse
+    CARGO_TARGET_X86_64_UNKNOWN_LINUX_GNU_LINKER: clang
+    CARGO_TARGET_X86_64_UNKNOWN_LINUX_GNU_RUSTFLAGS: -C link-arg=-fuse-ld=/usr/lib/sdk/rust-stable/bin/mold
+    CARGO_TARGET_AARCH64_UNKNOWN_LINUX_GNU_LINKER: clang
+    CARGO_TARGET_AARCH64_UNKNOWN_LINUX_GNU_RUSTFLAGS: -C link-arg=-fuse-ld=/usr/lib/sdk/rust-stable/bin/mold
+
 modules:
   - name: pelta-linux-gnome
-    buildsystem: simple
-    build-options:
-      append-path: /usr/lib/sdk/rust-stable/bin
-      env:
-        CARGO_HOME: /run/build/pelta-linux-gnome/cargo
-      build-args:
-        - --share=network
-    build-commands:
-      - rustc --version
-      - cargo --version
-      - cargo build --release --manifest-path Cargo.toml
-      - install -Dm755 target/release/pelta-linux-gnome /app/bin/pelta-linux-gnome
-      - mkdir -p /app/share/pelta
-      - cp -a resources/web /app/share/pelta/web
-      - install -Dm644 packaging/com.pelta.ComicReader.desktop /app/share/applications/com.pelta.ComicReader.desktop
-      - install -Dm644 packaging/com.pelta.ComicReader.metainfo.xml /app/share/metainfo/com.pelta.ComicReader.metainfo.xml
-      - |
-        set -e
-        if [ -d packaging/icons/hicolor ]; then
-          cp -a packaging/icons/hicolor /app/share/icons/
-        fi
+    buildsystem: meson
+    config-opts:
+      - -Dprofile=default
     sources:
       - type: dir
         path: ..

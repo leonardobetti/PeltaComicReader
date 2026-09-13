@@ -15,7 +15,7 @@ const here = dirname(fileURLToPath(import.meta.url));
 const linuxGnome = resolve(here, "..");
 const repoRoot = resolve(linuxGnome, "../..");
 const svgPath = join(repoRoot, "apps/site/public/icon.svg");
-const iconsRoot = join(linuxGnome, "packaging/icons/hicolor");
+const iconsRoot = join(linuxGnome, "data/icons/hicolor");
 const appId = "com.pelta.ComicReader";
 
 const sizes = [16, 32, 48, 64, 128, 256, 512];

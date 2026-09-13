@@ -58,7 +58,15 @@ cargo run
 
 ## Flatpak
 
-See `packaging/com.pelta.ComicReader.yml` and `PLAN.md` Phase 4+. CI workflow: `.github/workflows/release-linux-flatpak.yml` (enable in Phase 4).
+Canonical build: **Meson + Cargo + Flatpak** (same pattern as [gtk-rust-template](https://gitlab.gnome.org/World/Rust/gtk-rust-template)).
+
+| File | Role |
+|------|------|
+| `meson.build` | Orchestrates Cargo build + installs desktop/metainfo/icons/web |
+| `data/` | Desktop entry, AppStream, hicolor icons |
+| `packaging/com.pelta.ComicReader.yml` | Flatpak manifest (`org.gnome.Platform//50`, Wayland-only) |
+
+CI: `.github/workflows/release-linux-flatpak.yml`
 
 ## Checklist
 
@@ -67,16 +75,8 @@ See `packaging/com.pelta.ComicReader.yml` and `PLAN.md` Phase 4+. CI workflow: `
 - [x] Phase 2: Embed `apps/web` + no-file-cap injection
 - [x] Phase 3: Flatpak packaging (desktop, metainfo, icons)
 - [x] Phase 4: CI Flatpak artifact (`release-linux-flatpak.yml`)
+- [x] Meson + Cargo Flatpak flow (gtk-rust-template pattern)
 - [ ] Phase 5: Stop Tauri AppImage for Linux (after smoke on Wayland PC)
-
-## Flatpak packaging files
-
-| File | Role |
-|------|------|
-| `packaging/com.pelta.ComicReader.yml` | Manifest (Wayland-only finish-args) |
-| `packaging/com.pelta.ComicReader.desktop` | Desktop entry |
-| `packaging/com.pelta.ComicReader.metainfo.xml` | AppStream (author: Leonardo Betti) |
-| `packaging/icons/hicolor/` | Brand icons (SVG + PNG) |
 
 ```bash
 bun run sync:linux-gnome

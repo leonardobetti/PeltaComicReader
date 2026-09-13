@@ -9,7 +9,9 @@
     "icons": "node scripts/generate-icons.mjs",
     "cargo:check": "cargo check",
     "dev": "node scripts/sync-web.mjs && cargo run",
-    "build": "node scripts/sync-web.mjs && cargo build --release"
+    "build": "node scripts/sync-web.mjs && cargo build --release",
+    "meson:setup": "meson setup _build -Dprofile=default",
+    "meson:build": "meson compile -C _build"
   },
   "devDependencies": {
     "sharp": "^0.34.0"

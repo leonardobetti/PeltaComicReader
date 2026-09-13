@@ -38,7 +38,7 @@ jobs:
 
       - name: Ensure Flatpak icons exist
         run: |
-          if [ ! -d apps/linux-gnome/packaging/icons/hicolor ]; then
+          if [ ! -d apps/linux-gnome/data/icons/hicolor ]; then
             bun run --filter @pelta/linux-gnome icons
           fi
 
