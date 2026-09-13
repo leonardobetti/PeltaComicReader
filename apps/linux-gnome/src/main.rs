@@ -1,19 +1,29 @@
 //! Pelta Comic Reader — GTK4 + WebKitGTK6 shell (Linux / Flatpak).
 //!
-//! Wayland-native only. Embeds the shared `apps/web` UI when present under
-//! `resources/web/`, otherwise shows a Hello WebKit placeholder.
+//! Wayland-native only. Embeds the shared `apps/web` UI via a custom
+//! `pelta://` URI scheme (same idea as Capacitor's https://localhost),
+//! so Vite's absolute `/assets/…` paths resolve correctly.
+//!
+//! Loading `file://…/index.html` breaks CSS/JS because `/assets/foo.css`
+//! becomes `file:///assets/foo.css` (disk root), not the app bundle.
 
+use std::fs;
 use std::path::{Path, PathBuf};
 
+use gio::prelude::*;
 use gtk4::prelude::*;
 use gtk4::{Application, ApplicationWindow, CssProvider, STYLE_PROVIDER_PRIORITY_APPLICATION};
 use webkit6::prelude::*;
 use webkit6::{
-    UserContentInjectedFrames, UserContentManager, UserScript, UserScriptInjectionTime, WebView,
+    UserContentInjectedFrames, UserContentManager, UserScript, UserScriptInjectionTime, WebContext,
+    WebView,
 };
 
 const APP_ID: &str = "com.pelta.ComicReader";
 const APP_TITLE: &str = "Pelta Comic Reader";
+/// Custom scheme document root for the synced web UI (absolute Vite paths).
+const PELTA_SCHEME: &str = "pelta";
+const PELTA_HOME: &str = "pelta://localhost/index.html";
 
 fn main() {
     let app = Application::builder().application_id(APP_ID).build();
@@ -37,8 +47,6 @@ fn main() {
             );
         }
 
-        // Own the manager up front (official webkit6 pattern) so we can register
-        // scripts / message handlers without dealing with Option from the getter.
         let manager = UserContentManager::new();
         // Desktop Linux: no comic file size cap (browser/Capacitor keep theirs).
         let no_cap = UserScript::new(
@@ -50,11 +58,29 @@ fn main() {
         );
         manager.add_script(&no_cap);
 
+        let context = WebContext::new();
+        let web_root = web_ui_root();
+        let uri = if let Some(root) = web_root {
+            register_pelta_scheme(&context, root);
+            PELTA_HOME.to_string()
+        } else {
+            eprintln!(
+                "[pelta-linux-gnome] No UI under {}/web. Run: bun run --filter @pelta/linux-gnome sync:web",
+                resource_root().display()
+            );
+            path_to_file_uri(&resource_root().join("index.html"))
+        };
+
         let webview = WebView::builder()
+            .web_context(&context)
             .user_content_manager(&manager)
             .build();
 
-        let uri = startup_uri();
+        if let Some(settings) = webview.settings() {
+            settings.set_enable_write_console_messages_to_stdout(true);
+            settings.set_javascript_can_access_clipboard(true);
+        }
+
         eprintln!("[pelta-linux-gnome] loading {uri}");
         webview.load_uri(&uri);
 
@@ -65,25 +91,93 @@ fn main() {
     app.run();
 }
 
-/// Resolve bundled HTML: prefer synced web app, else Hello placeholder.
-fn startup_uri() -> String {
-    let root = resource_root();
-    let web_index = root.join("web").join("index.html");
-    let hello = root.join("index.html");
-
-    let path = if web_index.is_file() {
-        web_index
-    } else if hello.is_file() {
-        hello
+/// Document root for the Capacitor-style synced web build (`resources/web`).
+fn web_ui_root() -> Option<PathBuf> {
+    let root = resource_root().join("web");
+    if root.join("index.html").is_file() {
+        Some(root)
     } else {
-        eprintln!(
-            "[pelta-linux-gnome] No UI found under {}. Run: bun run --filter @pelta/linux-gnome sync:web",
-            root.display()
-        );
-        hello
-    };
+        None
+    }
+}
 
-    path_to_file_uri(&path)
+/// Serve bundled UI over `pelta://localhost/…` so `/assets` and `/vendor` work.
+fn register_pelta_scheme(context: &WebContext, web_root: PathBuf) {
+    if let Some(sm) = context.security_manager() {
+        // Treat like https://localhost — modules, workers, and WASM need this.
+        sm.register_uri_scheme_as_secure(PELTA_SCHEME);
+        sm.register_uri_scheme_as_cors_enabled(PELTA_SCHEME);
+    }
+
+    context.add_path_to_sandbox(&web_root, true);
+
+    let root = web_root;
+    context.register_uri_scheme(PELTA_SCHEME, move |request| {
+        let req_path = request.path().unwrap_or_else(|| "/".into());
+        let rel = req_path.trim_start_matches('/');
+        let rel = if rel.is_empty() { "index.html" } else { rel };
+
+        let Some(file) = resolve_under_root(&root, rel) else {
+            finish_not_found(request, &format!("missing {rel}"));
+            return;
+        };
+
+        match fs::read(&file) {
+            Ok(bytes) => {
+                let len = bytes.len() as i64;
+                let mime = mime_for(&file);
+                let gbytes = glib::Bytes::from(bytes);
+                let stream = gio::MemoryInputStream::from_bytes(&gbytes);
+                request.finish(&stream, len, Some(mime));
+            }
+            Err(err) => finish_not_found(request, &err.to_string()),
+        }
+    });
+}
+
+fn resolve_under_root(root: &Path, rel: &str) -> Option<PathBuf> {
+    if rel.split('/').any(|p| p == "..") {
+        return None;
+    }
+    let candidate = root.join(rel);
+    let Ok(canon_root) = root.canonicalize() else {
+        return candidate.is_file().then_some(candidate);
+    };
+    match candidate.canonicalize() {
+        Ok(p) if p.starts_with(&canon_root) && p.is_file() => Some(p),
+        _ => None,
+    }
+}
+
+fn finish_not_found(request: &webkit6::URISchemeRequest, msg: &str) {
+    eprintln!("[pelta-linux-gnome] {PELTA_SCHEME}:// 404: {msg}");
+    let mut error = glib::Error::new(gio::IOErrorEnum::NotFound, msg);
+    request.finish_error(&mut error);
+}
+
+fn mime_for(path: &Path) -> &'static str {
+    match path
+        .extension()
+        .and_then(|e| e.to_str())
+        .unwrap_or("")
+        .to_ascii_lowercase()
+        .as_str()
+    {
+        "html" | "htm" => "text/html; charset=utf-8",
+        "css" => "text/css; charset=utf-8",
+        "js" | "mjs" => "text/javascript; charset=utf-8",
+        "json" => "application/json",
+        "svg" => "image/svg+xml",
+        "png" => "image/png",
+        "jpg" | "jpeg" => "image/jpeg",
+        "webp" => "image/webp",
+        "gif" => "image/gif",
+        "wasm" => "application/wasm",
+        "woff" => "font/woff",
+        "woff2" => "font/woff2",
+        "map" => "application/json",
+        _ => "application/octet-stream",
+    }
 }
 
 fn resource_root() -> PathBuf {

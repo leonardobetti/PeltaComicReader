@@ -32,6 +32,8 @@ apps/web/                  reader UI (File API + archives/PDF)
 
 Native Tauri `comic.rs` bridge is **deferred** until/unless WebView WASM limits require it.
 
+The Flatpak shell loads the same `apps/web` build over a custom **`pelta://localhost`** scheme (not raw `file://`), so Vite absolute paths like `/assets/…` resolve the same way they do in the browser / Capacitor.
+
 ## Documentation
 
 Full phased plan: [`PLAN.md`](./PLAN.md) (update finish-args mentally: Wayland-only; no X11).
