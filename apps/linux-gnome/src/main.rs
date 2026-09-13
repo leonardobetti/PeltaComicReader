@@ -76,7 +76,7 @@ fn main() {
             .user_content_manager(&manager)
             .build();
 
-        if let Some(settings) = webview.settings() {
+        if let Some(settings) = webkit6::prelude::WebViewExt::settings(&webview) {
             settings.set_enable_write_console_messages_to_stdout(true);
             settings.set_javascript_can_access_clipboard(true);
         }

@@ -48,13 +48,38 @@ jobs:
           bundle: pelta-comic-reader-x86_64.flatpak
           manifest-path: apps/linux-gnome/packaging/com.pelta.ComicReader.yml
           cache-key: flatpak-builder-gnome50-${{ github.sha }}
-          upload-artifact: true
+          # Avoid the action's default artifact zip; we upload the .flatpak raw below.
+          upload-artifact: false
 
-      - name: Upload to GitHub Release
+      - name: Upload .flatpak artifact (no zip)
+        uses: actions/upload-artifact@v7
+        with:
+          # With archive: false the path basename becomes the artifact name.
+          path: pelta-comic-reader-x86_64.flatpak
+          archive: false
+          if-no-files-found: error
+
+      - name: Publish .flatpak on GitHub Release (tags)
         if: startsWith(github.ref, 'refs/tags/')
         uses: softprops/action-gh-release@v2
         with:
           files: pelta-comic-reader-x86_64.flatpak
           draft: false
           prerelease: true
-          fail_on_unmatched_files: false
+          fail_on_unmatched_files: true
+
+      # workflow_dispatch: rolling prerelease so Fedora installs get a direct
+      # .flatpak download (Releases UI), not an Actions artifact zip.
+      - name: Publish rolling Linux Flatpak prerelease
+        if: github.event_name == 'workflow_dispatch'
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: linux-flatpak-latest
+          name: Linux Flatpak (latest CI)
+          body: |
+            Rolling Flatpak from `workflow_dispatch` on `${{ github.sha }}`.
+            Install: `flatpak install --user pelta-comic-reader-x86_64.flatpak`
+          files: pelta-comic-reader-x86_64.flatpak
+          prerelease: true
+          make_latest: false
+          fail_on_unmatched_files: true

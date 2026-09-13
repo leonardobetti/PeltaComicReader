@@ -13,6 +13,8 @@ name = "pelta-linux-gnome"
 path = "src/main.rs"
 
 [dependencies]
+gio = "0.22"
+glib = "0.22"
 # Accessible (and other GTK4 APIs used by webkit6) are feature-gated.
 # Match gtk-rust-template: enable a GTK version feature so gtk::Accessible exists.
 # gnome_50 unlocks GTK 4.22 APIs available on org.gnome.Platform//50.

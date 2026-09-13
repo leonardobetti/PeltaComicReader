@@ -463,6 +463,8 @@ dependencies = [
 name = "pelta-linux-gnome"
 version = "0.1.52"
 dependencies = [
+ "gio",
+ "glib",
  "gtk4",
  "webkit6",
 ]
