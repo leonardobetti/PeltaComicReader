@@ -1,0 +1,35 @@
+---
+const githubUrl = 'https://github.com/leonardobetti/PeltaComicReader';
+---
+
+<header class="px-4 pt-4 sm:px-6">
+  <nav
+    class="mx-auto flex max-w-5xl items-center justify-between gap-3 bg-white px-4 py-2 sm:px-5"
+    aria-label="Primary"
+  >
+    <a
+      href="/"
+      class="inline-flex shrink-0 items-center gap-2 text-sm font-semibold tracking-tight text-gray-900 sm:text-base"
+    >
+      <img src="/icon.svg" alt="" class="h-6 w-6" width="24" height="24" />
+      Pelta CBR
+    </a>
+
+    <div class="flex items-center gap-2">
+      <a
+        href={githubUrl}
+        target="_blank"
+        rel="noopener noreferrer"
+        class="inline-flex items-center justify-center rounded-full border border-gray-300 px-3 py-1.5 text-sm font-medium text-gray-900 transition-colors duration-200 hover:border-gray-400 hover:bg-gray-50 sm:px-4"
+      >
+        GitHub
+      </a>
+      <a
+        href="#download"
+        class="inline-flex items-center justify-center rounded-full bg-gray-900 px-3 py-1.5 text-sm font-medium text-white transition-colors duration-200 hover:bg-gray-800 sm:px-4"
+      >
+        Download
+      </a>
+    </div>
+  </nav>
+</header>

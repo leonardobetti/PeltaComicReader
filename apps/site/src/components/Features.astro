@@ -1,50 +1,113 @@
 ---
-const features = [
-  {
-    title: 'No Setup',
-    description: 'Drag and drop any CBR, CBZ, or PDF comic. No library to manage, no accounts to create.',
-  },
-  {
-    title: 'Blazing Fast',
-    description: 'Built with Rust and native OS web views. Launches instantly, zero loading screens.',
-  },
-  {
-    title: 'Smart Display',
-    description: 'Automatic upscaling, contrast correction for yellowed pages, and adaptive page matte.',
-  },
-  {
-    title: 'Private by Default',
-    description: 'Nothing leaves your device. Read progress saved locally, cleared when you close the file.',
-  },
-  {
-    title: 'Cross-Platform',
-    description: 'Available for macOS, Windows, Linux, and directly in your browser.',
-  },
-  {
-    title: 'Open Source',
-    description: 'MIT licensed. Built in the open, contributions welcome.',
-  },
-];
+const panel =
+  'flex h-full flex-col rounded-2xl border border-gray-200 bg-white p-6 md:p-8';
 ---
 
-<section class="py-32 px-6 bg-gray-50" id="features">
-  <div class="max-w-6xl mx-auto">
-    <div class="text-center mb-20">
-      <h2 class="text-4xl md:text-5xl font-semibold tracking-tight mb-4">
-        Read without friction
+<section class="bg-gray-50 px-6 py-32" id="features">
+  <div class="mx-auto max-w-6xl">
+    <div class="mb-20 text-center" id="features-copy">
+      <h2 class="mb-4 text-4xl font-semibold tracking-tight md:text-5xl">
+        Product features
       </h2>
-      <p class="text-xl text-gray-600 max-w-2xl mx-auto">
-        Everything you need, nothing you don't
+      <p class="mx-auto max-w-2xl text-xl text-gray-600">
+        Basically, everything you need and nothing you don't
       </p>
     </div>
-    
-    <div class="grid md:grid-cols-2 lg:grid-cols-3 gap-12">
-      {features.map((feature) => (
-        <div class="space-y-3">
-          <h3 class="text-xl font-semibold">{feature.title}</h3>
-          <p class="text-gray-600 leading-relaxed">{feature.description}</p>
+
+    <!--
+      Bento layout adapted from BentoGridShowcase:
+      tall left | 2×2 middle | wide bottom-right
+    -->
+    <div
+      id="features-bento"
+      class="grid w-full auto-rows-[minmax(180px,auto)] grid-cols-1 gap-4 md:grid-cols-3 md:grid-rows-3 md:gap-5"
+    >
+      <!-- Tall left -->
+      <article class:list={[panel, 'justify-end md:col-span-1 md:row-span-3']}>
+        <h3 class="text-2xl font-bold text-gray-900">Linux</h3>
+        <p class="text-lg text-gray-600">
+          First-class implementation on Linux: GTK-4,
+          WebKitGTK and Flatpak.
+        </p>
+      </article>
+
+      <!-- Top middle -->
+      <article class:list={[panel, 'justify-end md:col-span-1 md:row-span-1']}>
+        <h3 class="text-2xl font-bold text-gray-900">Smart upscaling</h3>
+        <p class="text-lg  text-gray-600">
+          Upscaling, contrast fix, and adaptive page matte.
+        </p>
+      </article>
+
+      <!-- Top right — visual emphasis -->
+      <article
+        class:list={[
+          panel,
+          'relative overflow-hidden md:col-span-1 md:row-span-1',
+        ]}
+      >
+        <div class="relative z-10 flex flex-1 items-center justify-center py-4">
+          <span class="text-6xl font-semibold tracking-tight text-gray-900/90 md:text-7xl">
+            CBR
+          </span>
         </div>
-      ))}
+        <div class="relative z-10">
+          <h3 class="text-2xl font-bold text-gray-900">Cross Plataform</h3>
+          <p class="text-lg text-gray-600">
+            JS front end, Rust back end — runs where you already are.
+          </p>
+        </div>
+      </article>
+
+      <!-- Middle middle -->
+      <article class:list={[panel, 'justify-end md:col-span-1 md:row-span-1']}>
+        <h3 class="text-2xl font-bold text-gray-900">Zombie-apocalypse proof</h3>
+        <p class="text-lg text-gray-600">
+         Stays local: no cloud servers, no sync, no account tether.
+        </p>
+      </article>
+
+      <!-- Middle right -->
+      <article class:list={[panel, 'justify-end md:col-span-1 md:row-span-1']}>
+        <h3 class="text-2xl font-bold text-gray-900">Page care</h3>
+        <p class="text-lg text-gray-600">
+          Auto contrast and tint; matte matches border colour.
+        </p>
+      </article>
+
+      <!-- Wide bottom -->
+      <article
+        class:list={[
+          panel,
+          'justify-end gap-6 md:col-span-2 md:row-span-1 md:flex-row md:items-end md:justify-between md:gap-8',
+        ]}
+      >
+        <div>
+          <h3 class="text-2xl font-bold text-gray-900">Lanczos resampling</h3>
+          <p class="mt-1 text-lg leading-relaxed text-gray-600">
+           Resamples oversized pages so they fit the screen sharply.
+          </p>
+        </div>
+        <div
+          class="shrink-0 font-mono text-sm font-medium tracking-wide text-gray-500"
+          aria-hidden="true"
+        >
+          MIT
+        </div>
+      </article>
     </div>
   </div>
 </section>
+
+<script>
+  import { animate, stagger } from 'motion';
+
+  const items = document.querySelectorAll('#features-bento > article');
+  if (items.length) {
+    animate(
+      items,
+      { opacity: [0, 1], y: [20, 0] },
+      { duration: 0.5, delay: stagger(0.08), easing: [0.22, 1, 0.36, 1] },
+    );
+  }
+</script>
