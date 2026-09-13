@@ -1,6 +1,6 @@
 [package]
 name = "pelta-linux-gnome"
-version = "0.1.52"
+version = "0.1.6"
 edition = "2021"
 rust-version = "1.92"
 description = "Pelta Comic Reader — Linux GNOME (GTK4 + WebKitGTK6) shell"

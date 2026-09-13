@@ -2,9 +2,9 @@
 
 Pelta is a comic reader for people who want to open a file and read. Its emphasis is on speed, a small surface area also staying out of the way. There is no library, no sync, and no account. Pelta does not keep a catalogue of your comics — on the contrary, each file opens on its own, and the only thing retained is how far you got, and only until you close the file.
 
-It reads CBR, CBZ, CBT, and PDF comics on a native desktop app (macOS, Windows, Linux), in the browser with no installation, or as an Android sideload APK.
+It reads CBR, CBZ, CBT, and PDF comics on a native desktop app (macOS, Windows), as a Linux Flatpak (GNOME / Wayland), in the browser with no installation, or as an Android sideload APK.
 
-Desktop uses Tauri. Android uses Capacitor (system WebView) — same reader UI, local files via SAF.
+Desktop uses Tauri on macOS and Windows. Linux uses a GTK 4 + WebKitGTK 6 Flatpak (`apps/linux-gnome`). Android uses Capacitor (system WebView) — same reader UI, local files via SAF.
 
 This is a beta release. The reading experience is usable day to day, but features and behaviour may still change before a stable version.
 
@@ -30,12 +30,13 @@ Someone handed me an old Surface they were not using. I put Fedora on it, then l
 
 ## Structure
 
-This is a Bun workspaces monorepo with four apps:
+This is a Bun workspaces monorepo with five apps:
 
 ```
 /
 ├── apps/
-│   ├── tauri/         # Desktop app (Tauri)
+│   ├── tauri/         # Desktop app — macOS / Windows (Tauri)
+│   ├── linux-gnome/   # Linux Flatpak — GTK4 + WebKitGTK6
 │   ├── capacitor/     # Android sideload APK (Capacitor)
 │   ├── web/           # Browser reader
 │   └── site/          # Landing page
@@ -43,8 +44,11 @@ This is a Bun workspaces monorepo with four apps:
 └── package.json       # Root workspace config
 ```
 
-**apps/tauri (desktop)**  
-Native desktop app built with Tauri (Rust + Vite). It uses the OS web view so the binary stays small. Archives are extracted in Rust.
+**apps/tauri (macOS / Windows)**  
+Native desktop app built with Tauri (Rust + Vite). Linux AppImage shipping was removed in favour of Flatpak.
+
+**apps/linux-gnome (Linux Flatpak)**  
+Wayland-only GNOME shell. Embeds the same `apps/web` UI. See [`apps/linux-gnome/README.md`](apps/linux-gnome/README.md).
 
 **apps/capacitor (Android)**  
 Sideload APK built with Capacitor. Uses the system WebView (not Tauri on Android). Opens comics from device storage; CBR/RAR via WASM.
@@ -121,7 +125,7 @@ bun run check
 ## Notes
 
 - Pelta is a fork of [Web Comic Reader](https://github.com/afzafri/Web-Comic-Reader) by [Afif Zafri](https://github.com/afzafri), originally a JavaScript web app for the browser.
-- The desktop app was adapted to Tauri 2. The monorepo also includes a standalone browser reader and a landing site.
+- The desktop app uses Tauri 2 on macOS/Windows. Linux ships as a GNOME Flatpak. The monorepo also includes a standalone browser reader and a landing site.
 - `packages/` is reserved for shared code (for example reader UI used by both desktop and web).
 
 ## Work in progress

@@ -9,7 +9,22 @@ Releases under **0.x** are **beta**.
 
 ## [Unreleased]
 
-## [0.1.4] - 2026-09-10
+## [0.1.6] - 2026-09-13
+
+### Added
+
+- Linux GNOME Flatpak shell (`apps/linux-gnome`): GTK 4 + WebKitGTK 6, Meson + Cargo, Wayland-only
+- Custom `pelta://` URI scheme so the shared Vite web UI loads CSS/JS inside Flatpak
+- CI workflow **Release Linux Flatpak** (raw `.flatpak` artifact + rolling `linux-flatpak-latest`)
+
+### Changed
+
+- Landing Download Linux link points at `pelta-comic-reader-x86_64.flatpak`
+- Desktop release CI builds Tauri for **macOS and Windows only**
+
+### Removed
+
+- Tauri Linux AppImage packaging, CI jobs, and bundler/verify scripts
 
 ### Added
 

@@ -1,8 +1,10 @@
 # Linux GNOME GTK4 + WebKitGTK6 + Flatpak Implementation Plan
 
-**Status:** Planning  
+**Status:** Complete (Phase 5 done — Flatpak is the only Linux desktop ship path)  
 **Target:** Linux-only distribution via Flatpak on org.gnome.Platform  
 **Unchanged:** macOS/Windows remain Tauri; Android remains Capacitor  
+
+> Maintainer/agent guide: see [`README.md`](./README.md) for the live architecture. This PLAN.md is the historical design record.
 
 ---
 

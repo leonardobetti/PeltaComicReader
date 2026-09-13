@@ -40,9 +40,9 @@
     <control>touch</control>
   </supports>
   <releases>
-    <release version="0.1.52" date="2026-09-13">
+    <release version="0.1.6" date="2026-09-13">
       <description>
-        <p>Initial GNOME Flatpak packaging kickoff (GTK4 + WebKitGTK6, Wayland-only).</p>
+        <p>Linux ships as Wayland-only Flatpak (GTK4 + WebKitGTK6). Tauri AppImage for Linux is discontinued.</p>
       </description>
     </release>
   </releases>

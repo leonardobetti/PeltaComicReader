@@ -1,7 +1,7 @@
 project(
   'pelta-linux-gnome',
   'rust',
-  version: '0.1.52',
+  version: '0.1.6',
   meson_version: '>= 0.59',
   license: 'MIT',
 )

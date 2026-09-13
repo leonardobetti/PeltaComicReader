@@ -1,7 +1,7 @@
 {
   "name": "@pelta/tauri",
   "private": true,
-  "version": "0.1.52",
+  "version": "0.1.6",
   "type": "module",
   "scripts": {
     "dev": "vite",
@@ -10,7 +10,6 @@
     "tauri": "tauri",
     "tauri:dev": "tauri dev",
     "tauri:build": "tauri build",
-    "prepare:linux-bundler": "bun scripts/prepare-linux-appimage-bundler.mjs",
     "icons:app": "bunx tauri icon docs/app-icon.svg"
   },
   "devDependencies": {
