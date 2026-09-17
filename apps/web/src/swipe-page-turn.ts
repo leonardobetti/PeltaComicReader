@@ -61,6 +61,8 @@ type SwipePageTurnOptions = {
 
 type SwipeState = {
   active: boolean
+  /** True once horizontal swipe is confirmed (hotspots disabled) */
+  swiping: boolean
   startX: number
   startY: number
   startTime: number
@@ -91,6 +93,7 @@ export function createSwipePageTurn(options: SwipePageTurnOptions): () => void {
 
   const state: SwipeState = {
     active: false,
+    swiping: false,
     startX: 0,
     startY: 0,
     startTime: 0,
@@ -98,6 +101,10 @@ export function createSwipePageTurn(options: SwipePageTurnOptions): () => void {
     currentY: 0,
     direction: null,
   }
+
+  /** Movement (px) before a touch is treated as swipe (keeps tap hotspot feedback) */
+  const swipeEngagePx = 10
+  let hotspotRestoreTimer: ReturnType<typeof setTimeout> | null = null
 
   // ============================================================================
   // Peek Element Management
@@ -202,23 +209,51 @@ export function createSwipePageTurn(options: SwipePageTurnOptions): () => void {
   }
 
   // ============================================================================
-  // Blue Hotspot Overlay Suppression
+  // Hotspot suppression (swipe only — taps keep blue feedback)
   // ============================================================================
 
   /**
-   * Suppress blue overlay on hotspots during active swipe gesture.
-   * Adds data-swiping attribute to hotspot elements to disable :active styles.
+   * Disable hotspot hit targets + blue overlay while swiping.
+   * Uses .is-swiping on the stage (not :active hacks) so sticky mobile
+   * :active can't leave the blue gradient stuck after the gesture.
    */
-  function suppressHotspotOverlay(suppress: boolean) {
-    // Find hotspot elements within transformTarget
-    const hotspots = transformTarget.querySelectorAll<HTMLElement>(".hotspot")
+  function setHotspotsDisabled(disabled: boolean) {
+    if (hotspotRestoreTimer) {
+      clearTimeout(hotspotRestoreTimer)
+      hotspotRestoreTimer = null
+    }
+
+    const hotspots = touchTarget.querySelectorAll<HTMLElement>(".hotspot")
+
+    if (disabled) {
+      touchTarget.classList.add("is-swiping")
+      hotspots.forEach((hotspot) => {
+        hotspot.classList.remove("hotspot-pulse")
+        hotspot.blur()
+      })
+      return
+    }
+
+    // Drop sticky :active before re-enabling taps (common mobile WebKit/Chromium bug)
     hotspots.forEach((hotspot) => {
-      if (suppress) {
-        hotspot.setAttribute("data-swiping", "true")
-      } else {
-        hotspot.removeAttribute("data-swiping")
-      }
+      hotspot.classList.remove("hotspot-pulse")
+      hotspot.style.pointerEvents = "none"
     })
+    touchTarget.classList.remove("is-swiping")
+    void touchTarget.offsetWidth
+    requestAnimationFrame(() => {
+      hotspots.forEach((hotspot) => {
+        hotspot.style.pointerEvents = ""
+      })
+    })
+  }
+
+  function restoreHotspotsSoon(delayMs: number) {
+    if (hotspotRestoreTimer) clearTimeout(hotspotRestoreTimer)
+    hotspotRestoreTimer = setTimeout(() => {
+      hotspotRestoreTimer = null
+      setHotspotsDisabled(false)
+    }, delayMs)
   }
 
   /**
@@ -281,26 +316,27 @@ export function createSwipePageTurn(options: SwipePageTurnOptions): () => void {
     // Only handle single-finger touches
     if (e.touches.length !== 1) {
       state.active = false
+      state.swiping = false
       return
     }
 
     // Check if gesture should be blocked (e.g., zoomed in)
     if (shouldBlockGesture()) {
       state.active = false
+      state.swiping = false
       return
     }
 
     const touch = e.touches[0]
     state.active = true
+    state.swiping = false
     state.startX = touch.clientX
     state.startY = touch.clientY
     state.currentX = touch.clientX
     state.currentY = touch.clientY
     state.startTime = Date.now()
     state.direction = null
-
-    // Suppress blue overlay on hotspots during swipe
-    suppressHotspotOverlay(true)
+    // Do NOT disable hotspots yet — taps still get blue :active feedback
   }
 
   function handleTouchMove(e: TouchEvent) {
@@ -314,7 +350,13 @@ export function createSwipePageTurn(options: SwipePageTurnOptions): () => void {
     const deltaY = state.currentY - state.startY
 
     // Check if movement is primarily horizontal
-    if (Math.abs(deltaX) > Math.abs(deltaY)) {
+    if (Math.abs(deltaX) > Math.abs(deltaY) && Math.abs(deltaX) >= swipeEngagePx) {
+      if (!state.swiping) {
+        state.swiping = true
+        // Confirmed swipe → kill hotspot overlay (sticky :active / pulse)
+        setHotspotsDisabled(true)
+      }
+
       // Determine swipe direction and show peek if not already shown
       const newDirection: "next" | "prev" = deltaX < 0 ? "next" : "prev"
       if (state.direction !== newDirection) {
@@ -340,6 +382,14 @@ export function createSwipePageTurn(options: SwipePageTurnOptions): () => void {
     const deltaX = touch.clientX - state.startX
     const deltaY = touch.clientY - state.startY
     const deltaTime = Date.now() - state.startTime
+    const wasSwiping = state.swiping
+    state.swiping = false
+
+    // Pure tap (no swipe engaged) → leave hotspots alone
+    if (!wasSwiping) {
+      state.direction = null
+      return
+    }
 
     // Check if we should complete the page turn
     if (shouldCompleteTurn(deltaX, deltaY, deltaTime)) {
@@ -355,9 +405,8 @@ export function createSwipePageTurn(options: SwipePageTurnOptions): () => void {
         onPrevPage()
       }
 
-      // Restore hotspot overlay after brief delay (via suppressClickUntil in main.ts)
-      // The delay prevents accidental tap after swipe completes
-      setTimeout(() => suppressHotspotOverlay(false), 450)
+      // Keep hotspots off briefly so pageTurnFeedback pulse + sticky :active stay hidden
+      restoreHotspotsSoon(450)
 
       // Notify that gesture completed (suppress click events)
       onGestureComplete?.()
@@ -365,20 +414,20 @@ export function createSwipePageTurn(options: SwipePageTurnOptions): () => void {
       // Threshold not met → snap back
       resetTransform()
       hidePeek()
-
-      // Restore hotspot overlay immediately on snap-back
-      suppressHotspotOverlay(false)
+      setHotspotsDisabled(false)
     }
 
     state.direction = null
   }
 
   function handleTouchCancel() {
-    if (!state.active) return
+    if (!state.active && !state.swiping) return
     state.active = false
+    const wasSwiping = state.swiping
+    state.swiping = false
     resetTransform()
     hidePeek()
-    suppressHotspotOverlay(false)
+    if (wasSwiping) setHotspotsDisabled(false)
     state.direction = null
   }
 
@@ -405,6 +454,6 @@ export function createSwipePageTurn(options: SwipePageTurnOptions): () => void {
     // Remove peek element
     removePeek()
     // Restore hotspot overlay
-    suppressHotspotOverlay(false)
+    setHotspotsDisabled(false)
   }
 }

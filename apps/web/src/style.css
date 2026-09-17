@@ -658,18 +658,24 @@ body.home {
   background: linear-gradient(to top, rgba(37, 99, 235, 0.24), transparent 70%);
 }
 
-/* Suppress :active overlay during swipe gesture */
-.hotspot[data-swiping]:active {
-  background: transparent;
-}
-
 .hotspot:active .hotspot-hint {
   opacity: 0.9;
 }
 
-/* Suppress hint during swipe gesture */
-.hotspot[data-swiping]:active .hotspot-hint {
-  opacity: 0;
+/* Swipe navigation: hide hotspot overlay (taps keep :active / pulse) */
+.stage.is-swiping .hotspot,
+.stage.is-swiping .hotspot:active,
+.stage.is-swiping .hotspot.hotspot-pulse {
+  pointer-events: none;
+  background: transparent !important;
+  transition: none;
+  animation: none !important;
+}
+
+.stage.is-swiping .hotspot-hint,
+.stage.is-swiping .hotspot:active .hotspot-hint,
+.stage.is-swiping .hotspot.hotspot-pulse .hotspot-hint {
+  opacity: 0 !important;
 }
 
 .hotspot-prev {
