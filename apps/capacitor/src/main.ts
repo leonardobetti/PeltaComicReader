@@ -17,6 +17,7 @@ import {
   readFileChunkedAsFile,
   readFileToUint8Array,
 } from "./read-file-chunked"
+import { createSwipePageTurn } from "./swipe-page-turn"
 
 function loadPdfModule() {
   return import("./pdf-comic.js")
@@ -112,8 +113,6 @@ let prefetchToken = 0
 const PREFETCH_AHEAD = 3
 const KEEP_BEHIND = 2
 
-const SWIPE_THRESHOLD = 56
-const SWIPE_MAX_VERTICAL = 80
 let suppressClickUntil = 0
 
 document.body.classList.add("home")
@@ -509,45 +508,18 @@ window.addEventListener("keydown", (e) => {
   }
 })
 
-let touchStartX = 0
-let touchStartY = 0
-let touchActive = false
-
-stage.addEventListener(
-  "touchstart",
-  (e) => {
-    if (e.touches.length !== 1) return
-    if (pageZoom.isZoomed()) {
-      touchActive = false
-      return
-    }
-    touchActive = true
-    touchStartX = e.touches[0].clientX
-    touchStartY = e.touches[0].clientY
-  },
-  { passive: true },
-)
-
-stage.addEventListener(
-  "touchend",
-  (e) => {
-    if (!touchActive || !comic || pageZoom.isZoomed()) {
-      touchActive = false
-      return
-    }
-    touchActive = false
-    const t = e.changedTouches[0]
-    const dx = t.clientX - touchStartX
-    const dy = t.clientY - touchStartY
-    if (Math.abs(dx) < SWIPE_THRESHOLD) return
-    if (Math.abs(dy) > SWIPE_MAX_VERTICAL) return
-    if (Math.abs(dx) < Math.abs(dy)) return
+// Initialize swipe gesture for page turning (Android/Capacitor platform)
+// Provides visual feedback (page follows finger) and threshold-based turn completion
+const cleanupSwipeGesture = createSwipePageTurn({
+  transformTarget: pageSurface,
+  touchTarget: stage,
+  onNextPage: nextPage,
+  onPrevPage: prevPage,
+  shouldBlockGesture: () => pageZoom.isZoomed() || !comic,
+  onGestureComplete: () => {
     suppressClickUntil = Date.now() + 400
-    if (dx < 0) nextPage()
-    else prevPage()
   },
-  { passive: true },
-)
+})
 
 function ignoreAfterSwipe(handler: (e: Event) => void) {
   return (e: Event) => {
