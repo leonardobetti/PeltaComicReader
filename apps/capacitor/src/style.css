@@ -623,6 +623,22 @@ body.home {
   opacity: 0.9;
 }
 
+/* Swipe navigation: hide hotspot overlay (taps keep :active / pulse) */
+.stage.is-swiping .hotspot,
+.stage.is-swiping .hotspot:active,
+.stage.is-swiping .hotspot.hotspot-pulse {
+  pointer-events: none;
+  background: transparent !important;
+  transition: none;
+  animation: none !important;
+}
+
+.stage.is-swiping .hotspot-hint,
+.stage.is-swiping .hotspot:active .hotspot-hint,
+.stage.is-swiping .hotspot.hotspot-pulse .hotspot-hint {
+  opacity: 0 !important;
+}
+
 .hotspot-prev {
   left: 0;
   top: 0;
