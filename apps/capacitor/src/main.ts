@@ -519,6 +519,14 @@ const cleanupSwipeGesture = createSwipePageTurn({
   onGestureComplete: () => {
     suppressClickUntil = Date.now() + 400
   },
+  // Provide peek page URLs from cache (used for peek preview during swipe)
+  getPeekPageUrl: (direction) => {
+    if (!comic) return null
+    const targetIndex = direction === "next" ? currentPage + 1 : currentPage - 1
+    if (targetIndex < 0 || targetIndex >= comic.pageCount) return null
+    // Return cached blob URL if available, otherwise null (will show placeholder)
+    return blobUrls.get(targetIndex) ?? null
+  },
 })
 
 function ignoreAfterSwipe(handler: (e: Event) => void) {

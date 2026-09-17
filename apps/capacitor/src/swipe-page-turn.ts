@@ -1,13 +1,21 @@
 /**
- * Swipe gesture handler for page turning with visual feedback.
+ * Swipe gesture handler for page turning with visual feedback and peek preview.
  * 
  * SCOPE: Web and Android (Capacitor) only.
  * This module is NOT used on desktop (Tauri) or Linux (GNOME) builds.
  * 
  * BEHAVIOR:
  * - User swipes left/right → page follows finger with CSS transform
+ * - Destination page peeks behind current page (physical page-turn feel)
  * - If swipe exceeds threshold (distance OR velocity) → complete page turn
  * - Otherwise → snap back to original position with smooth transition
+ * 
+ * PEEK BEHAVIOR:
+ * - Swipe left → next page peeks behind on the right
+ * - Swipe right → previous page peeks behind on the left
+ * - Uses existing prefetch/blob cache when available
+ * - Shows placeholder if page not ready (non-blocking)
+ * - Peek element positioned behind current page (lower z-index)
  * 
  * THRESHOLDS:
  * - Distance: 40% of viewport width (configurable)
@@ -39,6 +47,8 @@ type SwipePageTurnOptions = {
   shouldBlockGesture?: () => boolean
   /** Callback: suppress click events after swipe completes */
   onGestureComplete?: () => void
+  /** Callback: get peek page URL for next/prev page (null if not available) */
+  getPeekPageUrl?: (direction: "next" | "prev") => string | null
   /** Distance threshold as fraction of viewport width (default: 0.4 = 40%) */
   distanceThreshold?: number
   /** Velocity threshold in pixels/millisecond (default: 0.5) */
@@ -56,6 +66,8 @@ type SwipeState = {
   startTime: number
   currentX: number
   currentY: number
+  /** Current swipe direction: "next" (left) or "prev" (right) */
+  direction: "next" | "prev" | null
 }
 
 /**
@@ -70,6 +82,7 @@ export function createSwipePageTurn(options: SwipePageTurnOptions): () => void {
     onPrevPage,
     shouldBlockGesture = () => false,
     onGestureComplete,
+    getPeekPageUrl,
     distanceThreshold = 0.4,
     velocityThreshold = 0.5,
     maxVerticalDrift = 80,
@@ -83,6 +96,129 @@ export function createSwipePageTurn(options: SwipePageTurnOptions): () => void {
     startTime: 0,
     currentX: 0,
     currentY: 0,
+    direction: null,
+  }
+
+  // ============================================================================
+  // Peek Element Management
+  // ============================================================================
+
+  /** Peek element shows next/prev page behind current page during swipe */
+  let peekElement: HTMLDivElement | null = null
+
+  /**
+   * Create and inject the peek element behind the current page.
+   * Positioned absolutely, lower z-index than transformTarget.
+   */
+  function createPeekElement(): HTMLDivElement {
+    const peek = document.createElement("div")
+    peek.style.position = "absolute"
+    peek.style.top = "0"
+    peek.style.left = "0"
+    peek.style.width = "100%"
+    peek.style.height = "100%"
+    peek.style.zIndex = "-1" // Behind current page
+    peek.style.pointerEvents = "none"
+    peek.style.overflow = "hidden"
+    peek.style.backgroundColor = "transparent"
+    peek.setAttribute("aria-hidden", "true")
+
+    // Inject before transformTarget so it appears behind
+    const parent = transformTarget.parentElement
+    if (parent) {
+      parent.insertBefore(peek, transformTarget)
+    }
+
+    return peek
+  }
+
+  /**
+   * Show peek for next or prev page.
+   * Loads page URL from callback if available, otherwise shows placeholder.
+   */
+  function showPeek(direction: "next" | "prev") {
+    if (!peekElement) {
+      peekElement = createPeekElement()
+    }
+
+    // Clear previous content
+    peekElement.innerHTML = ""
+
+    // Position peek based on direction
+    // Next page peeks from right, prev page peeks from left
+    const isNext = direction === "next"
+    peekElement.style.left = isNext ? "0" : "0"
+    peekElement.style.display = "block"
+
+    // Try to get peek page URL from cache
+    const url = getPeekPageUrl?.(direction)
+
+    if (url) {
+      // Show cached page image
+      const img = document.createElement("img")
+      img.src = url
+      img.alt = isNext ? "Next page preview" : "Previous page preview"
+      img.style.width = "100%"
+      img.style.height = "100%"
+      img.style.objectFit = "contain"
+      img.style.position = "absolute"
+      img.style.top = "0"
+      img.style.left = "0"
+      peekElement.appendChild(img)
+    } else {
+      // Show subtle placeholder (page not in cache yet)
+      const placeholder = document.createElement("div")
+      placeholder.style.width = "100%"
+      placeholder.style.height = "100%"
+      placeholder.style.display = "flex"
+      placeholder.style.alignItems = "center"
+      placeholder.style.justifyContent = "center"
+      placeholder.style.opacity = "0.3"
+      placeholder.style.fontSize = "18px"
+      placeholder.style.color = "rgba(255, 255, 255, 0.5)"
+      placeholder.textContent = isNext ? "›" : "‹"
+      peekElement.appendChild(placeholder)
+    }
+  }
+
+  /**
+   * Hide peek element (on snap-back or gesture end).
+   */
+  function hidePeek() {
+    if (peekElement) {
+      peekElement.style.display = "none"
+      peekElement.innerHTML = ""
+    }
+  }
+
+  /**
+   * Remove peek element from DOM (cleanup).
+   */
+  function removePeek() {
+    if (peekElement) {
+      peekElement.remove()
+      peekElement = null
+    }
+  }
+
+  // ============================================================================
+  // Blue Hotspot Overlay Suppression
+  // ============================================================================
+
+  /**
+   * Suppress blue overlay on hotspots during active swipe gesture.
+   * Adds data-swiping attribute to hotspot elements to disable :active styles.
+   */
+  function suppressHotspotOverlay(suppress: boolean) {
+    // Find hotspot elements within transformTarget
+    const hotspots = transformTarget.querySelectorAll<HTMLElement>(".hotspot")
+    hotspots.forEach((hotspot) => {
+      if (suppress) {
+        hotspot.setAttribute("data-swiping", "true")
+      } else {
+        hotspot.removeAttribute("data-swiping")
+      }
+    })
   }
 
   /**
@@ -109,8 +245,8 @@ export function createSwipePageTurn(options: SwipePageTurnOptions): () => void {
   }
 
   /**
-   * Complete page turn with fade-out animation (handled by existing page turn logic).
-   * Reset transform immediately since new page will load.
+   * Complete page turn: reset transform immediately since new page will load.
+   * The existing page turn logic handles fade-out animation.
    */
   function completePageTurn() {
     transformTarget.style.transition = "none"
@@ -161,6 +297,10 @@ export function createSwipePageTurn(options: SwipePageTurnOptions): () => void {
     state.currentX = touch.clientX
     state.currentY = touch.clientY
     state.startTime = Date.now()
+    state.direction = null
+
+    // Suppress blue overlay on hotspots during swipe
+    suppressHotspotOverlay(true)
   }
 
   function handleTouchMove(e: TouchEvent) {
@@ -175,6 +315,13 @@ export function createSwipePageTurn(options: SwipePageTurnOptions): () => void {
 
     // Check if movement is primarily horizontal
     if (Math.abs(deltaX) > Math.abs(deltaY)) {
+      // Determine swipe direction and show peek if not already shown
+      const newDirection: "next" | "prev" = deltaX < 0 ? "next" : "prev"
+      if (state.direction !== newDirection) {
+        state.direction = newDirection
+        showPeek(newDirection)
+      }
+
       // Apply transform to show page following finger
       // Add subtle resistance at edges (rubber band effect)
       const resistance = 0.6
@@ -197,6 +344,7 @@ export function createSwipePageTurn(options: SwipePageTurnOptions): () => void {
     // Check if we should complete the page turn
     if (shouldCompleteTurn(deltaX, deltaY, deltaTime)) {
       completePageTurn()
+      hidePeek()
 
       // Determine direction and trigger page turn
       if (deltaX < 0) {
@@ -207,18 +355,31 @@ export function createSwipePageTurn(options: SwipePageTurnOptions): () => void {
         onPrevPage()
       }
 
+      // Restore hotspot overlay after brief delay (via suppressClickUntil in main.ts)
+      // The delay prevents accidental tap after swipe completes
+      setTimeout(() => suppressHotspotOverlay(false), 450)
+
       // Notify that gesture completed (suppress click events)
       onGestureComplete?.()
     } else {
       // Threshold not met → snap back
       resetTransform()
+      hidePeek()
+
+      // Restore hotspot overlay immediately on snap-back
+      suppressHotspotOverlay(false)
     }
+
+    state.direction = null
   }
 
   function handleTouchCancel() {
     if (!state.active) return
     state.active = false
     resetTransform()
+    hidePeek()
+    suppressHotspotOverlay(false)
+    state.direction = null
   }
 
   // ============================================================================
@@ -241,5 +402,9 @@ export function createSwipePageTurn(options: SwipePageTurnOptions): () => void {
     transformTarget.style.transition = "none"
     transformTarget.style.transform = "translateX(0)"
     transformTarget.style.willChange = "auto"
+    // Remove peek element
+    removePeek()
+    // Restore hotspot overlay
+    suppressHotspotOverlay(false)
   }
 }

@@ -658,8 +658,18 @@ body.home {
   background: linear-gradient(to top, rgba(37, 99, 235, 0.24), transparent 70%);
 }
 
+/* Suppress :active overlay during swipe gesture */
+.hotspot[data-swiping]:active {
+  background: transparent;
+}
+
 .hotspot:active .hotspot-hint {
   opacity: 0.9;
+}
+
+/* Suppress hint during swipe gesture */
+.hotspot[data-swiping]:active .hotspot-hint {
+  opacity: 0;
 }
 
 .hotspot-prev {
