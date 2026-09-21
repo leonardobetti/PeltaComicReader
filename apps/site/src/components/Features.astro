@@ -18,17 +18,10 @@ const panel =
       </p>
     </div>
 
-    <!--
-      Desktop 12-col (PD):
-      A 7×2 | B 5 / C 5
-      D 6×2 | E 3 / G 3 | F 3×2
-      Mobile order: A→B→C→D→E→G→F
-    -->
     <div
       id="features-bento"
       class="grid w-full auto-rows-[minmax(160px,auto)] grid-cols-1 gap-4 md:grid-cols-12 md:gap-5"
     >
-      <!-- A Linux 7×2 -->
       <article
         class:list={[
           panel,
@@ -37,12 +30,10 @@ const panel =
       >
         <div>
           <div class="mb-4 flex flex-wrap items-center gap-3" id="linux-logos">
-            <!-- GNOME Builder mark -->
             <svg aria-hidden="true" class="h-8 w-8 text-gray-900" fill="none" viewBox="0 0 32 32">
               <rect height="28" rx="4" stroke="currentColor" stroke-width="1.5" width="28" x="2" y="2"></rect>
               <path d="M8 10h16M8 16h10M8 22h12" stroke="currentColor" stroke-linecap="round" stroke-width="1.5"></path>
             </svg>
-            <!-- GTK4 -->
             <svg aria-hidden="true" class="h-8 w-8 text-gray-900" fill="none" viewBox="0 0 32 32">
               <circle cx="16" cy="16" r="12" stroke="currentColor" stroke-width="1.5"></circle>
               <text
@@ -55,7 +46,6 @@ const panel =
                 y="18.5"
               >GTK4</text>
             </svg>
-            <!-- Tux -->
             <svg aria-hidden="true" class="h-8 w-8 text-gray-900" fill="none" viewBox="0 0 48 48">
               <ellipse cx="24" cy="40" fill="currentColor" opacity="0.12" rx="14" ry="4"></ellipse>
               <path
@@ -102,7 +92,6 @@ const panel =
         </svg>
       </article>
 
-      <!-- B No library 5 -->
       <article class:list={[panel, 'order-2 justify-between md:col-span-5']}>
         <div
           class="mb-4 flex aspect-[5/4] items-center justify-center rounded-xl border border-dashed border-gray-300 bg-gray-50"
@@ -120,7 +109,6 @@ const panel =
         </div>
       </article>
 
-      <!-- C Formats 5 -->
       <article class:list={[panel, 'order-3 justify-between md:col-span-5']}>
         <div class="mb-4 flex flex-wrap gap-2">
           <span class="rounded-full border border-gray-200 bg-gray-50 px-3 py-1 font-mono text-xs text-gray-800">CBR</span>
@@ -136,7 +124,6 @@ const panel =
         </div>
       </article>
 
-      <!-- D Before/after 6×2 -->
       <article
         class:list={[
           panel,
@@ -149,7 +136,7 @@ const panel =
             Yellowed paper and faded ink, corrected. Matte matches the border.
           </p>
         </div>
-        <div class="relative mt-6 min-h-[11rem]" id="page-care-compare" data-mode="crossfade">
+        <div class="relative mt-6 min-h-[11rem]" id="page-care-compare">
           <div class="page-care-side-by-side hidden grid-cols-2 gap-3">
             <div class="rounded-xl border border-gray-200 bg-gray-50 p-3 shadow-sm">
               <p class="mb-2 font-mono text-[10px] tracking-tight text-gray-500">/ before</p>
@@ -185,7 +172,6 @@ const panel =
         </div>
       </article>
 
-      <!-- E Upscale 3 -->
       <article class:list={[panel, 'order-5 justify-between md:col-span-3']}>
         <div
           class="mb-3 flex aspect-[4/3] items-end justify-stretch gap-1 rounded-xl border border-gray-200 bg-gray-50 p-2"
@@ -201,11 +187,10 @@ const panel =
         </div>
       </article>
 
-      <!-- F Open file 3×2 -->
       <article
         class:list={[
           panel,
-          'order-7 justify-between md:order-none md:col-span-3 md:row-span-2',
+          'order-7 md:order-6 justify-between md:col-span-3 md:row-span-2',
         ]}
       >
         <div
@@ -231,8 +216,7 @@ const panel =
         </div>
       </article>
 
-      <!-- G Offline 3 (mobile before F) -->
-      <article class:list={[panel, 'order-6 justify-between md:col-span-3']}>
+      <article class:list={[panel, 'order-6 md:order-7 justify-between md:col-span-3']}>
         <div class="mb-3 flex justify-center py-2">
           <svg aria-hidden="true" class="h-12 w-12 text-gray-900" fill="none" viewBox="0 0 48 48">
             <path
