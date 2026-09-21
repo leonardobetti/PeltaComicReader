@@ -1,7 +1,7 @@
 ---
 /**
- * Product bento — craft grid for Pelta Comic Reader.
- * Polaroid slots are placeholders for Leonardo stills; SVG-first elsewhere.
+ * Features bento — Product Design A–G wireframe (comic reader).
+ * Polaroid visuals are SVG/placeholder; Leonardo can swap real stills later.
  */
 const panel =
   'flex h-full flex-col rounded-2xl border border-gray-200 bg-white p-6 md:p-8';
@@ -10,215 +10,253 @@ const panel =
 <section class="bg-gray-50 px-6 py-32" id="features">
   <div class="mx-auto max-w-6xl">
     <div class="mb-20 text-center" id="features-copy">
-      <h2 class="mb-4 fl-text-4xl/5xl font-semibold tracking-tight">
+      <h2 class="mb-4 fl-text-4xl/5xl font-semibold tracking-tight text-gray-900">
         Product features
       </h2>
-      <p class="mx-auto fl-text-lg/xl text-gray-60 text-balance">
-        Basically, everything you need to read a digital comic book and nothing you don't
+      <p class="mx-auto fl-text-lg/xl text-balance text-gray-600">
+        Everything to read. Nothing else.
       </p>
     </div>
 
     <!--
-      Asymmetric bento (Vercel / Linear / Raycast / Medusa density):
-      tall Linux | Polaroids + formats | before-after strip | local + page care
+      Desktop 12-col (PD):
+      A 7×2 | B 5 / C 5
+      D 6×2 | E 3 / G 3 | F 3×2
+      Mobile order: A→B→C→D→E→G→F
     -->
     <div
       id="features-bento"
       class="grid w-full auto-rows-[minmax(160px,auto)] grid-cols-1 gap-4 md:grid-cols-12 md:gap-5"
     >
-      <!-- A — Linux 7×2 -->
+      <!-- A Linux 7×2 -->
       <article
         class:list={[
           panel,
-          'justify-between md:col-span-7 md:row-span-2',
+          'order-1 justify-between md:col-span-7 md:row-span-2',
         ]}
       >
-        <div class="flex items-start gap-3">
-          <svg
-            aria-hidden="true"
-            class="h-9 w-9 shrink-0 text-gray-900"
-            fill="none"
-            viewBox="0 0 48 48"
-          >
-            <ellipse cx="24" cy="40" fill="currentColor" opacity="0.12" rx="14" ry="4"></ellipse>
-            <path
-              d="M24 6c-6 0-11 5.2-11 14.5 0 6.2 2.2 10.4 4.8 14.2.8 1.2 1.2 2.4 1.2 3.3 0 1.6 1.4 2.5 3.2 2.5h3.6c1.8 0 3.2-.9 3.2-2.5 0-.9.4-2.1 1.2-3.3 2.6-3.8 4.8-8 4.8-14.2C35 11.2 30 6 24 6Z"
-              fill="currentColor"
-              opacity="0.9"
-            ></path>
-            <ellipse cx="24" cy="18" fill="#fafafa" rx="7.5" ry="8"></ellipse>
-            <circle cx="21" cy="17" fill="#18181b" r="1.4"></circle>
-            <circle cx="27" cy="17" fill="#18181b" r="1.4"></circle>
-            <path
-              d="M22.5 21.5c.8.9 2.2.9 3 0"
-              stroke="#18181b"
-              stroke-linecap="round"
-              stroke-width="1.2"
-            ></path>
-            <path d="M24 19.8 21.8 22.4h4.4L24 19.8Z" fill="#f59e0b"></path>
-          </svg>
-          <div>
-            <h3 class="fl-text-xl/2xl font-bold text-gray-900">Linux</h3>
-            <p class="mt-1 fl-text-base/lg text-gray-600">
-              First-class path: GNOME Builder, GTK-4, WebKitGTK, Flatpak.
-            </p>
+        <div>
+          <div class="mb-4 flex flex-wrap items-center gap-3" id="linux-logos">
+            <!-- GNOME Builder mark -->
+            <svg aria-hidden="true" class="h-8 w-8 text-gray-900" fill="none" viewBox="0 0 32 32">
+              <rect height="28" rx="4" stroke="currentColor" stroke-width="1.5" width="28" x="2" y="2"></rect>
+              <path d="M8 10h16M8 16h10M8 22h12" stroke="currentColor" stroke-linecap="round" stroke-width="1.5"></path>
+            </svg>
+            <!-- GTK4 -->
+            <svg aria-hidden="true" class="h-8 w-8 text-gray-900" fill="none" viewBox="0 0 32 32">
+              <circle cx="16" cy="16" r="12" stroke="currentColor" stroke-width="1.5"></circle>
+              <text
+                fill="currentColor"
+                font-family="ui-monospace, monospace"
+                font-size="7"
+                font-weight="700"
+                text-anchor="middle"
+                x="16"
+                y="18.5"
+              >GTK4</text>
+            </svg>
+            <!-- Tux -->
+            <svg aria-hidden="true" class="h-8 w-8 text-gray-900" fill="none" viewBox="0 0 48 48">
+              <ellipse cx="24" cy="40" fill="currentColor" opacity="0.12" rx="14" ry="4"></ellipse>
+              <path
+                d="M24 6c-6 0-11 5.2-11 14.5 0 6.2 2.2 10.4 4.8 14.2.8 1.2 1.2 2.4 1.2 3.3 0 1.6 1.4 2.5 3.2 2.5h3.6c1.8 0 3.2-.9 3.2-2.5 0-.9.4-2.1 1.2-3.3 2.6-3.8 4.8-8 4.8-14.2C35 11.2 30 6 24 6Z"
+                fill="currentColor"
+                opacity="0.9"
+              ></path>
+              <ellipse cx="24" cy="18" fill="#fafafa" rx="7.5" ry="8"></ellipse>
+              <circle cx="21" cy="17" fill="#18181b" r="1.4"></circle>
+              <circle cx="27" cy="17" fill="#18181b" r="1.4"></circle>
+              <path d="M22.5 21.5c.8.9 2.2.9 3 0" stroke="#18181b" stroke-linecap="round" stroke-width="1.2"></path>
+              <path d="M24 19.8 21.8 22.4h4.4L24 19.8Z" fill="#f59e0b"></path>
+            </svg>
           </div>
+          <h3 class="fl-text-xl/2xl font-bold text-gray-900">First-class on Linux</h3>
+          <p class="mt-2 fl-text-base/lg text-gray-600">
+            GTK 4 Flatpak for GNOME / Wayland — not an afterthought.
+          </p>
         </div>
         <svg
           aria-hidden="true"
-          class="linux-stroke mt-8 h-14 w-full text-sky-600/70"
+          class="linux-stroke mt-6 h-12 w-full text-gray-900/50"
           fill="none"
-          viewBox="0 0 320 56"
+          viewBox="0 0 320 48"
         >
           <path
             class="linux-stroke__base"
-            d="M8 34 C 48 10, 88 46, 128 28 S 208 6, 248 32 S 300 44, 312 24"
+            d="M16 28 L 80 16 L 160 32 L 240 12 L 304 24"
             opacity="0.2"
             stroke="currentColor"
             stroke-linecap="round"
+            stroke-linejoin="round"
             stroke-width="2"
           ></path>
           <path
             class="linux-stroke__draw"
-            d="M8 34 C 48 10, 88 46, 128 28 S 208 6, 248 32 S 300 44, 312 24"
+            d="M16 28 L 80 16 L 160 32 L 240 12 L 304 24"
             pathLength="1"
             stroke="currentColor"
             stroke-linecap="round"
+            stroke-linejoin="round"
             stroke-width="2"
           ></path>
         </svg>
       </article>
 
-      <!-- Polaroid 1 -->
-      <article
-        class:list={[
-          panel,
-          'items-center justify-center md:col-span-2',
-        ]}
-      >
-        <div class="-rotate-2 flex w-full max-w-[9rem] flex-col gap-2 border border-gray-200 bg-white p-2 shadow-sm">
-          <div
-            class="flex aspect-[4/5] items-center justify-center border border-dashed border-gray-300 bg-gray-50"
-          >
-            <span class="px-2 text-center font-mono text-[10px] text-gray-500">
-              Polaroid
-            </span>
-          </div>
-          <p class="px-1 pb-1 text-center font-mono text-[10px] text-gray-500">
-            Reader still
+      <!-- B No library 5 -->
+      <article class:list={[panel, 'order-2 justify-between md:col-span-5']}>
+        <div
+          class="mb-4 flex aspect-[5/4] items-center justify-center rounded-xl border border-dashed border-gray-300 bg-gray-50"
+        >
+          <svg aria-hidden="true" class="h-12 w-12 text-gray-400" fill="none" viewBox="0 0 48 48">
+            <rect height="28" rx="3" stroke="currentColor" stroke-width="1.5" width="36" x="6" y="10"></rect>
+            <path d="M14 20h20M14 26h12" stroke="currentColor" stroke-linecap="round" stroke-width="1.5"></path>
+          </svg>
+        </div>
+        <div>
+          <h3 class="fl-text-xl/2xl font-bold text-gray-900">No library. No login.</h3>
+          <p class="mt-2 fl-text-base/lg text-gray-600">
+            Open a file, read, close. Progress lives only for that session.
           </p>
         </div>
       </article>
 
-      <!-- Polaroid 2 -->
-      <article
-        class:list={[
-          panel,
-          'items-center justify-center md:col-span-3',
-        ]}
-      >
-        <div class="rotate-1 flex w-full max-w-[10rem] flex-col gap-2 border border-gray-200 bg-white p-2 shadow-sm">
-          <div
-            class="flex aspect-[4/5] items-center justify-center border border-dashed border-gray-300 bg-gray-50"
-          >
-            <span class="px-2 text-center font-mono text-[10px] text-gray-500">
-              Polaroid
-            </span>
-          </div>
-          <p class="px-1 pb-1 text-center font-mono text-[10px] text-gray-500">
-            Page turn
+      <!-- C Formats 5 -->
+      <article class:list={[panel, 'order-3 justify-between md:col-span-5']}>
+        <div class="mb-4 flex flex-wrap gap-2">
+          <span class="rounded-full border border-gray-200 bg-gray-50 px-3 py-1 font-mono text-xs text-gray-800">CBR</span>
+          <span class="rounded-full border border-gray-200 bg-gray-50 px-3 py-1 font-mono text-xs text-gray-800">CBZ</span>
+          <span class="rounded-full border border-gray-200 bg-gray-50 px-3 py-1 font-mono text-xs text-gray-800">CBT</span>
+          <span class="rounded-full border border-gray-200 bg-gray-50 px-3 py-1 font-mono text-xs text-gray-800">PDF</span>
+        </div>
+        <div>
+          <h3 class="fl-text-xl/2xl font-bold text-gray-900">CBR, CBZ, CBT, PDF</h3>
+          <p class="mt-2 fl-text-base/lg text-gray-600">
+            Archives and PDFs — drag, drop, or pick from disk.
           </p>
         </div>
       </article>
 
-      <!-- Before / after — page turn -->
-      <article class:list={[panel, 'md:col-span-5']}>
-        <h3 class="mb-3 fl-text-xl/2xl font-bold text-gray-900">Page turn</h3>
-        <div class="grid grid-cols-2 gap-3" id="page-turn-compare">
-          <div class="rounded-xl border border-gray-200 bg-gray-50 p-3">
-            <p class="mb-2 font-mono text-[10px] tracking-tight text-gray-500">
-              / before
-            </p>
-            <div class="space-y-1.5 opacity-60">
-              <div class="h-1.5 w-full rounded-full bg-gray-300"></div>
-              <div class="h-1.5 w-4/5 rounded-full bg-gray-300"></div>
-              <div class="h-1.5 w-full rounded-full bg-gray-300"></div>
-              <p class="pt-2 font-mono text-[10px] text-gray-500">Stiff flip</p>
+      <!-- D Before/after 6×2 -->
+      <article
+        class:list={[
+          panel,
+          'order-4 justify-between md:col-span-6 md:row-span-2',
+        ]}
+      >
+        <div>
+          <h3 class="fl-text-xl/2xl font-bold text-gray-900">Page care</h3>
+          <p class="mt-2 fl-text-base/lg text-gray-600">
+            Yellowed paper and faded ink, corrected. Matte matches the border.
+          </p>
+        </div>
+        <div class="relative mt-6 min-h-[11rem]" id="page-care-compare" data-mode="crossfade">
+          <div class="page-care-side-by-side hidden grid-cols-2 gap-3">
+            <div class="rounded-xl border border-gray-200 bg-gray-50 p-3 shadow-sm">
+              <p class="mb-2 font-mono text-[10px] tracking-tight text-gray-500">/ before</p>
+              <svg aria-hidden="true" class="h-24 w-full text-amber-800/40" viewBox="0 0 120 80">
+                <rect fill="currentColor" height="80" opacity="0.25" width="120"></rect>
+                <path d="M12 20h96M12 32h80M12 44h88M12 56h60" opacity="0.5" stroke="#78716c" stroke-width="2"></path>
+              </svg>
+            </div>
+            <div class="rounded-xl border border-gray-200 bg-white p-3 shadow-sm">
+              <p class="mb-2 font-mono text-[10px] tracking-tight text-gray-700">/ after</p>
+              <svg aria-hidden="true" class="h-24 w-full text-gray-900" viewBox="0 0 120 80">
+                <rect fill="#fafafa" height="80" stroke="#e5e7eb" width="120"></rect>
+                <path d="M12 20h96M12 32h80M12 44h88M12 56h60" stroke="#111827" stroke-width="2"></path>
+              </svg>
             </div>
           </div>
-          <div class="rounded-xl border border-gray-200 bg-white p-3">
-            <p class="mb-2 font-mono text-[10px] tracking-tight text-sky-700">
-              / after
-            </p>
-            <div class="space-y-2">
-              <div
-                class="rounded-lg border border-sky-100 bg-sky-50 px-2 py-2 font-mono text-[10px] text-sky-900"
-              >
-                Swipe · peek · snap
-              </div>
-              <p class="font-mono text-[10px] text-gray-500">Fluid turn</p>
+          <div class="page-care-crossfade absolute inset-0">
+            <div class="page-care-panel page-care-panel--before absolute inset-0 rounded-xl border border-gray-200 bg-gray-50 p-3 shadow-sm">
+              <p class="mb-2 font-mono text-[10px] tracking-tight text-gray-500">/ before</p>
+              <svg aria-hidden="true" class="h-28 w-full text-amber-800/40" viewBox="0 0 120 80">
+                <rect fill="currentColor" height="80" opacity="0.25" width="120"></rect>
+                <path d="M12 20h96M12 32h80M12 44h88M12 56h60" opacity="0.5" stroke="#78716c" stroke-width="2"></path>
+              </svg>
+            </div>
+            <div class="page-care-panel page-care-panel--after absolute inset-0 rounded-xl border border-gray-200 bg-white p-3 shadow-sm">
+              <p class="mb-2 font-mono text-[10px] tracking-tight text-gray-700">/ after</p>
+              <svg aria-hidden="true" class="h-28 w-full text-gray-900" viewBox="0 0 120 80">
+                <rect fill="#fafafa" height="80" stroke="#e5e7eb" width="120"></rect>
+                <path d="M12 20h96M12 32h80M12 44h88M12 56h60" stroke="#111827" stroke-width="2"></path>
+              </svg>
             </div>
           </div>
         </div>
       </article>
 
-      <!-- CBR / formats -->
-      <article
-        class:list={[
-          panel,
-          'relative overflow-hidden justify-end md:col-span-3',
-        ]}
-      >
-        <div class="relative z-10 flex flex-1 items-center justify-center py-2">
-          <span class="fl-text-5xl/6xl font-semibold tracking-tight text-gray-900/90">
-            CBR
-          </span>
+      <!-- E Upscale 3 -->
+      <article class:list={[panel, 'order-5 justify-between md:col-span-3']}>
+        <div
+          class="mb-3 flex aspect-[4/3] items-end justify-stretch gap-1 rounded-xl border border-gray-200 bg-gray-50 p-2"
+        >
+          <div class="h-1/2 flex-1 rounded-sm bg-gray-300/80"></div>
+          <div class="h-full flex-1 rounded-sm bg-gray-900"></div>
         </div>
-        <div class="relative z-10">
-          <h3 class="fl-text-xl/2xl font-bold text-gray-900">Formats</h3>
-          <p class="fl-text-base/lg text-gray-600">
-            CBR, CBZ, PDF — drag, drop, read offline.
+        <div>
+          <h3 class="fl-text-xl/2xl font-bold text-gray-900">Smart upscaling</h3>
+          <p class="mt-2 fl-text-base/lg text-gray-600">
+            Low-res scans read clearer on modern screens.
           </p>
         </div>
       </article>
 
-      <!-- Local -->
-      <article class:list={[panel, 'justify-end md:col-span-4']}>
-        <h3 class="fl-text-xl/2xl font-bold text-gray-900">Zombie-apocalypse proof</h3>
-        <p class="fl-text-base/lg text-gray-600">
-          Stays local. No cloud servers, no sync and no account at all.
-        </p>
+      <!-- F Open file 3×2 -->
+      <article
+        class:list={[
+          panel,
+          'order-7 justify-between md:order-none md:col-span-3 md:row-span-2',
+        ]}
+      >
+        <div
+          class="mb-4 flex flex-1 flex-col items-center justify-center rounded-xl border border-dashed border-gray-300 bg-gray-50 px-4 py-8"
+        >
+          <svg aria-hidden="true" class="mb-2 h-10 w-10 text-gray-400" fill="none" viewBox="0 0 48 48">
+            <path
+              d="M24 10v20M16 22l8 8 8-8"
+              stroke="currentColor"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              stroke-width="1.75"
+            ></path>
+            <rect height="10" rx="2" stroke="currentColor" stroke-width="1.5" width="28" x="10" y="34"></rect>
+          </svg>
+          <p class="font-mono text-[10px] text-gray-500">Drop comic here</p>
+        </div>
+        <div>
+          <h3 class="fl-text-xl/2xl font-bold text-gray-900">Just open the file</h3>
+          <p class="mt-2 fl-text-base/lg text-gray-600">
+            File dialog or drag-and-drop. Beats like a file opener.
+          </p>
+        </div>
       </article>
 
-      <!-- Upscale -->
-      <article class:list={[panel, 'justify-end md:col-span-4']}>
-        <h3 class="fl-text-xl/2xl font-bold text-gray-900">Smart upscaling</h3>
-        <p class="fl-text-base/lg text-gray-600">
-          Low-res scans read more clearly on modern screens.
-        </p>
-      </article>
-
-      <!-- Page care -->
-      <article class:list={[panel, 'justify-end md:col-span-4']}>
-        <h3 class="fl-text-xl/2xl font-bold text-gray-900">Page care</h3>
-        <p class="fl-text-base/lg text-gray-600">
-          Auto contrast and tint, matte matches border colour.
-        </p>
-      </article>
-
-      <!-- Platforms wide -->
-      <article class:list={[panel, 'justify-end md:col-span-12']}>
-        <h3 class="fl-text-xl/2xl font-bold text-gray-900">Where you already are</h3>
-        <p class="mt-1 fl-text-base/lg leading-relaxed text-gray-600">
-          Android and web via Capacitor, Linux GNOME Flatpak, macOS and Windows
-          via Tauri — same comic layout, different groundwork.
-        </p>
+      <!-- G Offline 3 (mobile before F) -->
+      <article class:list={[panel, 'order-6 justify-between md:col-span-3']}>
+        <div class="mb-3 flex justify-center py-2">
+          <svg aria-hidden="true" class="h-12 w-12 text-gray-900" fill="none" viewBox="0 0 48 48">
+            <path
+              d="M14 20a10 10 0 0 1 20 0"
+              stroke="currentColor"
+              stroke-linecap="round"
+              stroke-width="1.75"
+            ></path>
+            <path d="M10 36h28M24 24v12" stroke="currentColor" stroke-linecap="round" stroke-width="1.75"></path>
+            <circle cx="24" cy="18" fill="currentColor" r="2"></circle>
+          </svg>
+        </div>
+        <div>
+          <h3 class="fl-text-xl/2xl font-bold text-gray-900">Fully offline</h3>
+          <p class="mt-2 fl-text-base/lg text-gray-600">
+            Nothing to sync. Zombie-apocalypse proof.
+          </p>
+        </div>
       </article>
     </div>
 
     <p class="mt-8 text-center font-mono text-[10px] text-gray-500 md:text-xs">
-      Polaroid tiles are placeholders — drop stills when ready. Product Design
-      wireframe may refine layout later.
+      SVG-first tiles. Optional Polaroid stills from Leonardo later (reader UI,
+      page crops — SSSS demo OK with Hero credit).
     </p>
   </div>
 </section>
@@ -233,11 +271,27 @@ const panel =
     .linux-stroke__draw {
       animation: linux-draw 7s ease-in-out infinite;
     }
+
+    .page-care-panel--before {
+      animation: page-care-fade 4.5s ease-in-out infinite;
+    }
+
+    .page-care-panel--after {
+      animation: page-care-fade-inv 4.5s ease-in-out infinite;
+    }
   }
 
   @media (prefers-reduced-motion: reduce) {
     .linux-stroke__draw {
       stroke-dashoffset: 0;
+    }
+
+    .page-care-crossfade {
+      display: none;
+    }
+
+    .page-care-side-by-side {
+      display: grid;
     }
   }
 
@@ -250,18 +304,56 @@ const panel =
       stroke-dashoffset: 0;
     }
   }
+
+  @keyframes page-care-fade {
+    0%,
+    40% {
+      opacity: 1;
+    }
+    50%,
+    90% {
+      opacity: 0;
+    }
+    100% {
+      opacity: 1;
+    }
+  }
+
+  @keyframes page-care-fade-inv {
+    0%,
+    40% {
+      opacity: 0;
+    }
+    50%,
+    90% {
+      opacity: 1;
+    }
+    100% {
+      opacity: 0;
+    }
+  }
 </style>
 
 <script>
   import { animate, stagger } from 'motion';
 
   const items = document.querySelectorAll('#features-bento > article');
+  const logos = document.querySelectorAll('#linux-logos > svg');
   const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
   if (items.length && !reduce) {
     animate(
       items,
       { opacity: [0, 1], y: [20, 0] },
       { duration: 0.5, delay: stagger(0.08), easing: [0.22, 1, 0.36, 1] },
+    );
+  }
+
+  if (logos.length && !reduce) {
+    animate(
+      logos,
+      { opacity: [0, 1] },
+      { duration: 0.45, delay: stagger(0.1), easing: [0.22, 1, 0.36, 1] },
     );
   }
 </script>
