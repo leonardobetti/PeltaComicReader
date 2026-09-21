@@ -1,4 +1,8 @@
 ---
+/**
+ * Product bento — craft grid for Pelta Comic Reader.
+ * Polaroid slots are placeholders for Leonardo stills; SVG-first elsewhere.
+ */
 const panel =
   'flex h-full flex-col rounded-2xl border border-gray-200 bg-white p-6 md:p-8';
 ---
@@ -15,84 +19,245 @@ const panel =
     </div>
 
     <!--
-      Bento layout adapted from BentoGridShowcase:
-      tall left | 2×2 middle | wide bottom-right
+      Asymmetric bento (Vercel / Linear / Raycast / Medusa density):
+      tall Linux | Polaroids + formats | before-after strip | local + page care
     -->
     <div
       id="features-bento"
-      class="grid w-full auto-rows-[minmax(180px,auto)] grid-cols-1 gap-4 md:grid-cols-3 md:grid-rows-3 md:gap-5"
+      class="grid w-full auto-rows-[minmax(160px,auto)] grid-cols-1 gap-4 md:grid-cols-12 md:gap-5"
     >
-      <!-- Tall left -->
-      <article class:list={[panel, 'justify-end md:col-span-1 md:row-span-3']}>
-        <h3 class="fl-text-xl/2xl font-bold text-gray-900">Linux</h3>
+      <!-- A — Linux 7×2 -->
+      <article
+        class:list={[
+          panel,
+          'justify-between md:col-span-7 md:row-span-2',
+        ]}
+      >
+        <div class="flex items-start gap-3">
+          <svg
+            aria-hidden="true"
+            class="h-9 w-9 shrink-0 text-gray-900"
+            fill="none"
+            viewBox="0 0 48 48"
+          >
+            <ellipse cx="24" cy="40" fill="currentColor" opacity="0.12" rx="14" ry="4"></ellipse>
+            <path
+              d="M24 6c-6 0-11 5.2-11 14.5 0 6.2 2.2 10.4 4.8 14.2.8 1.2 1.2 2.4 1.2 3.3 0 1.6 1.4 2.5 3.2 2.5h3.6c1.8 0 3.2-.9 3.2-2.5 0-.9.4-2.1 1.2-3.3 2.6-3.8 4.8-8 4.8-14.2C35 11.2 30 6 24 6Z"
+              fill="currentColor"
+              opacity="0.9"
+            ></path>
+            <ellipse cx="24" cy="18" fill="#fafafa" rx="7.5" ry="8"></ellipse>
+            <circle cx="21" cy="17" fill="#18181b" r="1.4"></circle>
+            <circle cx="27" cy="17" fill="#18181b" r="1.4"></circle>
+            <path
+              d="M22.5 21.5c.8.9 2.2.9 3 0"
+              stroke="#18181b"
+              stroke-linecap="round"
+              stroke-width="1.2"
+            ></path>
+            <path d="M24 19.8 21.8 22.4h4.4L24 19.8Z" fill="#f59e0b"></path>
+          </svg>
+          <div>
+            <h3 class="fl-text-xl/2xl font-bold text-gray-900">Linux</h3>
+            <p class="mt-1 fl-text-base/lg text-gray-600">
+              First-class path: GNOME Builder, GTK-4, WebKitGTK, Flatpak.
+            </p>
+          </div>
+        </div>
+        <svg
+          aria-hidden="true"
+          class="linux-stroke mt-8 h-14 w-full text-sky-600/70"
+          fill="none"
+          viewBox="0 0 320 56"
+        >
+          <path
+            class="linux-stroke__base"
+            d="M8 34 C 48 10, 88 46, 128 28 S 208 6, 248 32 S 300 44, 312 24"
+            opacity="0.2"
+            stroke="currentColor"
+            stroke-linecap="round"
+            stroke-width="2"
+          ></path>
+          <path
+            class="linux-stroke__draw"
+            d="M8 34 C 48 10, 88 46, 128 28 S 208 6, 248 32 S 300 44, 312 24"
+            pathLength="1"
+            stroke="currentColor"
+            stroke-linecap="round"
+            stroke-width="2"
+          ></path>
+        </svg>
+      </article>
+
+      <!-- Polaroid 1 -->
+      <article
+        class:list={[
+          panel,
+          'items-center justify-center md:col-span-2',
+        ]}
+      >
+        <div class="-rotate-2 flex w-full max-w-[9rem] flex-col gap-2 border border-gray-200 bg-white p-2 shadow-sm">
+          <div
+            class="flex aspect-[4/5] items-center justify-center border border-dashed border-gray-300 bg-gray-50"
+          >
+            <span class="px-2 text-center font-mono text-[10px] text-gray-500">
+              Polaroid
+            </span>
+          </div>
+          <p class="px-1 pb-1 text-center font-mono text-[10px] text-gray-500">
+            Reader still
+          </p>
+        </div>
+      </article>
+
+      <!-- Polaroid 2 -->
+      <article
+        class:list={[
+          panel,
+          'items-center justify-center md:col-span-3',
+        ]}
+      >
+        <div class="rotate-1 flex w-full max-w-[10rem] flex-col gap-2 border border-gray-200 bg-white p-2 shadow-sm">
+          <div
+            class="flex aspect-[4/5] items-center justify-center border border-dashed border-gray-300 bg-gray-50"
+          >
+            <span class="px-2 text-center font-mono text-[10px] text-gray-500">
+              Polaroid
+            </span>
+          </div>
+          <p class="px-1 pb-1 text-center font-mono text-[10px] text-gray-500">
+            Page turn
+          </p>
+        </div>
+      </article>
+
+      <!-- Before / after — page turn -->
+      <article class:list={[panel, 'md:col-span-5']}>
+        <h3 class="mb-3 fl-text-xl/2xl font-bold text-gray-900">Page turn</h3>
+        <div class="grid grid-cols-2 gap-3" id="page-turn-compare">
+          <div class="rounded-xl border border-gray-200 bg-gray-50 p-3">
+            <p class="mb-2 font-mono text-[10px] tracking-tight text-gray-500">
+              / before
+            </p>
+            <div class="space-y-1.5 opacity-60">
+              <div class="h-1.5 w-full rounded-full bg-gray-300"></div>
+              <div class="h-1.5 w-4/5 rounded-full bg-gray-300"></div>
+              <div class="h-1.5 w-full rounded-full bg-gray-300"></div>
+              <p class="pt-2 font-mono text-[10px] text-gray-500">Stiff flip</p>
+            </div>
+          </div>
+          <div class="rounded-xl border border-gray-200 bg-white p-3">
+            <p class="mb-2 font-mono text-[10px] tracking-tight text-sky-700">
+              / after
+            </p>
+            <div class="space-y-2">
+              <div
+                class="rounded-lg border border-sky-100 bg-sky-50 px-2 py-2 font-mono text-[10px] text-sky-900"
+              >
+                Swipe · peek · snap
+              </div>
+              <p class="font-mono text-[10px] text-gray-500">Fluid turn</p>
+            </div>
+          </div>
+        </div>
+      </article>
+
+      <!-- CBR / formats -->
+      <article
+        class:list={[
+          panel,
+          'relative overflow-hidden justify-end md:col-span-3',
+        ]}
+      >
+        <div class="relative z-10 flex flex-1 items-center justify-center py-2">
+          <span class="fl-text-5xl/6xl font-semibold tracking-tight text-gray-900/90">
+            CBR
+          </span>
+        </div>
+        <div class="relative z-10">
+          <h3 class="fl-text-xl/2xl font-bold text-gray-900">Formats</h3>
+          <p class="fl-text-base/lg text-gray-600">
+            CBR, CBZ, PDF — drag, drop, read offline.
+          </p>
+        </div>
+      </article>
+
+      <!-- Local -->
+      <article class:list={[panel, 'justify-end md:col-span-4']}>
+        <h3 class="fl-text-xl/2xl font-bold text-gray-900">Zombie-apocalypse proof</h3>
         <p class="fl-text-base/lg text-gray-600">
-          First-class Linux implementation: GTK-4,
-          WebKitGTK and Flatpak.
+          Stays local. No cloud servers, no sync and no account at all.
         </p>
       </article>
 
-      <!-- Top middle -->
-      <article class:list={[panel, 'justify-end md:col-span-1 md:row-span-1']}>
+      <!-- Upscale -->
+      <article class:list={[panel, 'justify-end md:col-span-4']}>
         <h3 class="fl-text-xl/2xl font-bold text-gray-900">Smart upscaling</h3>
         <p class="fl-text-base/lg text-gray-600">
           Low-res scans read more clearly on modern screens.
         </p>
       </article>
 
-      <!-- Top right — visual emphasis -->
-      <article
-        class:list={[
-          panel,
-          'relative overflow-hidden md:col-span-1 md:row-span-1',
-        ]}
-      >
-        <div class="relative z-10 flex flex-1 items-center justify-center py-4">
-          <span class="fl-text-6xl/7xl font-semibold tracking-tight text-gray-900/90">
-            CBR
-          </span>
-        </div>
-        <div class="relative z-10">
-          <h3 class="fl-text-xl/2xl font-bold text-gray-900">Cross Platform</h3>
-          <p class="fl-text-base/lg text-gray-600">
-            JS front end, Rust back end. Yes, runs where you already are.
-          </p>
-        </div>
-      </article>
-
-      <!-- Middle middle -->
-      <article class:list={[panel, 'justify-end md:col-span-1 md:row-span-1']}>
-        <h3 class="fl-text-xl/2xl font-bold text-gray-900">Zombie-apocalypse proof</h3>
-        <p class="fl-text-base/lg text-gray-600">
-         Stays local. No cloud servers, no sync and no account at all.
-        </p>
-      </article>
-
-      <!-- Middle right -->
-      <article class:list={[panel, 'justify-end md:col-span-1 md:row-span-1']}>
+      <!-- Page care -->
+      <article class:list={[panel, 'justify-end md:col-span-4']}>
         <h3 class="fl-text-xl/2xl font-bold text-gray-900">Page care</h3>
         <p class="fl-text-base/lg text-gray-600">
           Auto contrast and tint, matte matches border colour.
         </p>
       </article>
 
-      <!-- Wide bottom -->
-      <article
-        class:list={[panel, 'justify-end md:col-span-2 md:row-span-1']}
-      >
-        <h3 class="fl-text-xl/2xl font-bold text-gray-900">Lanczos resampling</h3>
+      <!-- Platforms wide -->
+      <article class:list={[panel, 'justify-end md:col-span-12']}>
+        <h3 class="fl-text-xl/2xl font-bold text-gray-900">Where you already are</h3>
         <p class="mt-1 fl-text-base/lg leading-relaxed text-gray-600">
-          Resamples oversized pages so they fit the screen sharply.
+          Android and web via Capacitor, Linux GNOME Flatpak, macOS and Windows
+          via Tauri — same comic layout, different groundwork.
         </p>
       </article>
     </div>
+
+    <p class="mt-8 text-center font-mono text-[10px] text-gray-500 md:text-xs">
+      Polaroid tiles are placeholders — drop stills when ready. Product Design
+      wireframe may refine layout later.
+    </p>
   </div>
 </section>
+
+<style>
+  .linux-stroke__draw {
+    stroke-dasharray: 1;
+    stroke-dashoffset: 0.85;
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    .linux-stroke__draw {
+      animation: linux-draw 7s ease-in-out infinite;
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .linux-stroke__draw {
+      stroke-dashoffset: 0;
+    }
+  }
+
+  @keyframes linux-draw {
+    0%,
+    100% {
+      stroke-dashoffset: 0.85;
+    }
+    50% {
+      stroke-dashoffset: 0;
+    }
+  }
+</style>
 
 <script>
   import { animate, stagger } from 'motion';
 
   const items = document.querySelectorAll('#features-bento > article');
-  if (items.length) {
+  const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  if (items.length && !reduce) {
     animate(
       items,
       { opacity: [0, 1], y: [20, 0] },
