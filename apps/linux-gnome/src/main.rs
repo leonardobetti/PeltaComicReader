@@ -135,7 +135,15 @@ fn register_pelta_scheme(context: &WebContext, web_root: PathBuf) {
                 let mime = mime_for(&file);
                 let gbytes = glib::Bytes::from_owned(bytes);
                 let stream = gio::MemoryInputStream::from_bytes(&gbytes);
-                request.finish(&stream, len, Some(mime));
+                // Set Content-Type as an HTTP header too: fetch-based checks such as
+                // WebAssembly.instantiateStreaming read the header, not just the MIME type.
+                let response = webkit6::URISchemeResponse::new(&stream, len);
+                response.set_content_type(mime);
+                let headers =
+                    webkit6::soup::MessageHeaders::new(webkit6::soup::MessageHeadersType::Response);
+                headers.append("Content-Type", mime);
+                response.set_http_headers(headers);
+                request.finish_with_response(&response);
             }
             Err(err) => finish_not_found(request, &err.to_string()),
         }

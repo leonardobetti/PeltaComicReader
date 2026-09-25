@@ -1,10 +1,11 @@
 /// <reference types="vite/client" />
 
-declare module "libarchive.js/main.js" {
+declare module "libarchive.js" {
   export class Archive {
     static init(options?: { workerUrl?: string }): { workerUrl: string }
     static open(file: File, options?: { workerUrl?: string } | null): Promise<Archive>
     hasEncryptedData(): Promise<boolean | null>
+    close(): Promise<void>
     getFilesArray(): Promise<
       Array<{ file: { name: string; extract(): Promise<File> }; path: string }>
     >

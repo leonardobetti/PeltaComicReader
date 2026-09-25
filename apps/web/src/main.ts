@@ -12,6 +12,7 @@ import {
 } from "./read-file-chunked"
 import { createPageZoom } from "./zoom.js"
 import { createSwipePageTurn } from "./swipe-page-turn"
+import { applyHostClass, isLinuxGnomeHost } from "./host"
 
 function loadPdfModule() {
   return import("./pdf-comic.js")
@@ -57,6 +58,10 @@ function mountTablerIcons(root: ParentNode = document) {
 }
 
 mountTablerIcons()
+
+// Linux GNOME: bottom dock always visible, no overlay page-turn arrows (see style.css).
+applyHostClass()
+const keepDockVisible = isLinuxGnomeHost()
 
 function applyReaderMatte(matte: { hex?: string; luminance?: number } | null) {
   const hex = matte?.hex ?? DEFAULT_READER_MATTE
@@ -246,7 +251,7 @@ function hideChrome() {
   chromeVisible = false
   reader.classList.add("chrome-hidden")
   readerBar.inert = true
-  readerDock.inert = true
+  readerDock.inert = !keepDockVisible
   prevBtn.tabIndex = -1
   nextBtn.tabIndex = -1
 }
@@ -421,8 +426,15 @@ async function openComicFile(file: File) {
     }
     comic = null
     rawPages = []
+    // Worker errors (libarchive) arrive as plain objects, not Error instances.
     const message =
-      typeof err === "string" ? err : err instanceof Error ? err.message : "Failed to open comic"
+      typeof err === "string"
+        ? err
+        : err instanceof Error
+          ? err.message
+          : typeof (err as { message?: unknown })?.message === "string"
+            ? (err as { message: string }).message
+            : "Failed to open comic"
     alert(message)
   } finally {
     setLoading(false)

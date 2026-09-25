@@ -90,6 +90,18 @@ async function loadLibarchivePages(file: File, onProgress?: ProgressFn): Promise
   ensureArchiveWorker()
 
   const archive = await Archive.open(file)
+  try {
+    return await extractLibarchiveImages(archive, onProgress)
+  } finally {
+    // libarchive.js 2.x: terminate the per-archive worker once pages are extracted.
+    await archive.close().catch(() => {})
+  }
+}
+
+async function extractLibarchiveImages(
+  archive: Awaited<ReturnType<typeof Archive.open>>,
+  onProgress?: ProgressFn,
+): Promise<Blob[]> {
   const encrypted = await archive.hasEncryptedData()
   if (encrypted === true) {
     throw new Error("This archive is password-protected and cannot be opened.")

@@ -750,3 +750,20 @@ body.home {
     transition-duration: 0.01ms;
   }
 }
+
+/* Linux GNOME host (html.host-linux-gnome, set from src/host.ts):
+   the bottom dock stays visible at all times (no auto-hide) and replaces
+   the overlay page-turn arrows. Tap zones, swipe and keyboard are unchanged. */
+.host-linux-gnome .reader.chrome-hidden .reader-dock {
+  transform: none;
+  opacity: 1;
+  pointer-events: auto;
+}
+
+.host-linux-gnome .reader.chrome-hidden .chrome-reveal-bottom {
+  display: none;
+}
+
+.host-linux-gnome .stage .nav-arrow {
+  display: none;
+}
