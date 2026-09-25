@@ -10,9 +10,8 @@
 use std::fs;
 use std::path::{Path, PathBuf};
 
-use gio::prelude::*;
-use gtk4::prelude::*;
-use gtk4::{ApplicationWindow, CssProvider, STYLE_PROVIDER_PRIORITY_APPLICATION};
+use adw::prelude::*;
+use gtk4::{CssProvider, STYLE_PROVIDER_PRIORITY_APPLICATION};
 use webkit6::prelude::*;
 use webkit6::{
     UserContentInjectedFrames, UserContentManager, UserScript, UserScriptInjectionTime, WebContext,
@@ -29,7 +28,7 @@ fn main() {
     let app = adw::Application::builder().application_id(APP_ID).build();
 
     app.connect_activate(|app| {
-        let window = ApplicationWindow::builder()
+        let window = adw::ApplicationWindow::builder()
             .application(app)
             .title(APP_TITLE)
             .default_width(1100)
@@ -84,7 +83,14 @@ fn main() {
         eprintln!("[pelta-linux-gnome] loading {uri}");
         webview.load_uri(&uri);
 
-        window.set_child(Some(&webview));
+        // adw::ApplicationWindow has no titlebar slot: header bar on top,
+        // web view as the content (same layout as the default GTK titlebar).
+        let header = adw::HeaderBar::new();
+        let toolbar_view = adw::ToolbarView::new();
+        toolbar_view.add_top_bar(&header);
+        toolbar_view.set_content(Some(&webview));
+
+        window.set_content(Some(&toolbar_view));
         window.present();
     });
 
