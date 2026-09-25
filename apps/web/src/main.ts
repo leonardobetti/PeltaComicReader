@@ -421,8 +421,15 @@ async function openComicFile(file: File) {
     }
     comic = null
     rawPages = []
+    // Worker errors (libarchive) arrive as plain objects, not Error instances.
     const message =
-      typeof err === "string" ? err : err instanceof Error ? err.message : "Failed to open comic"
+      typeof err === "string"
+        ? err
+        : err instanceof Error
+          ? err.message
+          : typeof (err as { message?: unknown })?.message === "string"
+            ? (err as { message: string }).message
+            : "Failed to open comic"
     alert(message)
   } finally {
     setLoading(false)
