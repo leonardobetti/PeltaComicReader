@@ -3,7 +3,7 @@ name = "pelta-linux-gnome"
 version = "0.1.6"
 edition = "2021"
 rust-version = "1.92"
-description = "Pelta Comic Reader — Linux GNOME (GTK4 + WebKitGTK6) shell"
+description = "Pelta Comic Reader — Linux GNOME (GTK4 + libadwaita)"
 authors = ["Leonardo Betti"]
 license = "MIT"
 publish = false
@@ -15,10 +15,5 @@ path = "src/main.rs"
 [dependencies]
 gio = "0.22"
 glib = "0.22"
-# Accessible (and other GTK4 APIs used by webkit6) are feature-gated.
-# Match gtk-rust-template: enable a GTK version feature so gtk::Accessible exists.
-# gnome_50 unlocks GTK 4.22 APIs available on org.gnome.Platform//50.
 gtk4 = { version = "0.11", features = ["gnome_50"] }
-webkit6 = { version = "0.6", features = ["v2_50"] }
-# libadwaita 1.9 ships in org.gnome.Platform//50 (GNOME 50).
 adw = { package = "libadwaita", version = "0.9", features = ["v1_9"] }
