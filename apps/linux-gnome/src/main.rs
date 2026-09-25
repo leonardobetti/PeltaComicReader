@@ -27,6 +27,12 @@ const PELTA_HOME: &str = "pelta://localhost/index.html";
 fn main() {
     let app = adw::Application::builder().application_id(APP_ID).build();
 
+    // Follow the system light/dark preference (Adwaita default). The web UI
+    // already reacts to `prefers-color-scheme` on its own.
+    app.connect_startup(|_| {
+        adw::StyleManager::default().set_color_scheme(adw::ColorScheme::Default);
+    });
+
     app.connect_activate(|app| {
         let window = adw::ApplicationWindow::builder()
             .application(app)
