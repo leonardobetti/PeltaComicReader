@@ -29,13 +29,10 @@ export default defineConfig({
             return
           }
 
-          mkdirSync(resolve(distPath, "wasm-gen"), { recursive: true })
+          // libarchive.js 2.x: module worker loads libarchive.wasm from its own directory.
+          mkdirSync(distPath, { recursive: true })
           copyFileSync(`${libarchivePath}/worker-bundle.js`, `${distPath}/worker-bundle.js`)
-
-          const wasmPath = `${libarchivePath}/wasm-gen/libarchive.wasm`
-          if (existsSync(wasmPath)) {
-            copyFileSync(wasmPath, `${distPath}/wasm-gen/libarchive.wasm`)
-          }
+          copyFileSync(`${libarchivePath}/libarchive.wasm`, `${distPath}/libarchive.wasm`)
         } catch (err) {
           console.warn("Could not copy libarchive.js files:", err)
         }
