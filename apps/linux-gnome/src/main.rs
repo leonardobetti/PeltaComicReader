@@ -1,7 +1,7 @@
 //! Pelta Comic Reader — GTK4 + WebKitGTK6 shell (Linux / Flatpak).
 //!
 //! Wayland-native only. Embeds the shared `apps/web` UI via a custom
-//! `pelta://` URI scheme (same idea as Capacitor's https://localhost),
+//! `pelta://` URI scheme (same idea as a local secure origin such as https://localhost),
 //! so Vite's absolute `/assets/…` paths resolve correctly.
 //!
 //! Loading `file://…/index.html` breaks CSS/JS because `/assets/foo.css`
@@ -48,7 +48,7 @@ fn main() {
         }
 
         let manager = UserContentManager::new();
-        // Desktop Linux: no comic file size cap (browser/Capacitor keep theirs).
+        // Desktop Linux: no comic file size cap (the browser build keeps its cap).
         let no_cap = UserScript::new(
             "window.__PELTA_NO_FILE_CAP__ = true; window.__PELTA_LINUX_GNOME__ = true;",
             UserContentInjectedFrames::AllFrames,
@@ -91,7 +91,7 @@ fn main() {
     app.run();
 }
 
-/// Document root for the Capacitor-style synced web build (`resources/web`).
+/// Document root for the synced web build (`resources/web`).
 fn web_ui_root() -> Option<PathBuf> {
     let root = resource_root().join("web");
     if root.join("index.html").is_file() {

@@ -352,7 +352,7 @@ function prevPage() {
   void goTo(currentPage - 1)
 }
 
-/** Chunked binary ingest (256 KiB). Browser/Capacitor: 800 MB cap; Linux GNOME: uncapped. */
+/** Chunked binary ingest (256 KiB). Browser: 800 MB cap; Linux GNOME: uncapped. */
 async function openComicFile(file: File) {
   if (!file) return
   if (!isSupportedComic(file)) {

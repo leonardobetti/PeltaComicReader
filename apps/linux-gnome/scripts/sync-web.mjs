@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /**
  * Build apps/web and copy dist → apps/linux-gnome/resources/web
- * (Capacitor-style sync for the GNOME shell.)
+ * (Web build sync for the GNOME shell.)
  */
 import { cpSync, existsSync, mkdirSync, rmSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
