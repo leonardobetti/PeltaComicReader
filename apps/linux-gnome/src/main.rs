@@ -1,7 +1,7 @@
 //! Pelta Comic Reader — GTK4 + WebKitGTK6 shell (Linux / Flatpak).
 //!
 //! Wayland-native only. Embeds the shared `apps/web` UI via a custom
-//! `pelta://` URI scheme (same idea as Capacitor's https://localhost),
+//! `pelta://` URI scheme (same idea as a local secure origin such as https://localhost),
 //! so Vite's absolute `/assets/…` paths resolve correctly.
 //!
 //! Loading `file://…/index.html` breaks CSS/JS because `/assets/foo.css`
@@ -45,7 +45,7 @@ fn main() {
         // colours (a hard-coded #111 clashed with light mode).
 
         let manager = UserContentManager::new();
-        // Desktop Linux: no comic file size cap (browser/Capacitor keep theirs).
+        // Desktop Linux: no comic file size cap (the browser build keeps its cap).
         let no_cap = UserScript::new(
             "window.__PELTA_NO_FILE_CAP__ = true; window.__PELTA_LINUX_GNOME__ = true;",
             UserContentInjectedFrames::AllFrames,
@@ -92,10 +92,13 @@ fn main() {
         window.present();
     });
 
+    // Wayland only: refuse X11/XWayland before GTK/GDK initialises (in run).
+    ensure_wayland_only();
+
     app.run();
 }
 
-/// Document root for the Capacitor-style synced web build (`resources/web`).
+/// Document root for the synced web build (`resources/web`).
 fn web_ui_root() -> Option<PathBuf> {
     let root = resource_root().join("web");
     if root.join("index.html").is_file() {
@@ -208,4 +211,31 @@ fn resource_root() -> PathBuf {
 fn path_to_file_uri(path: &Path) -> String {
     let abs = path.canonicalize().unwrap_or_else(|_| path.to_path_buf());
     format!("file://{}", abs.display())
+}
+
+/// Pelta's Linux shell is Wayland only. Never fall back to X11/XWayland:
+/// exit with a clear message when no Wayland session is available, then
+/// restrict GDK to the Wayland backend.
+fn ensure_wayland_only() {
+    const MSG: &str = "Pelta requires a Wayland session; X11/XWayland is not supported.";
+
+    let backend = std::env::var("GDK_BACKEND").unwrap_or_default();
+    let backend_ok = backend.is_empty()
+        || backend
+            .split(',')
+            .all(|b| matches!(b.trim(), "wayland" | ""));
+    let wayland_display = std::env::var_os("WAYLAND_DISPLAY").is_some_and(|v| !v.is_empty());
+
+    if !backend_ok || !wayland_display {
+        eprintln!("[pelta-linux-gnome] {MSG}");
+        if !backend_ok {
+            eprintln!("[pelta-linux-gnome] GDK_BACKEND={backend} is not allowed.");
+        }
+        if !wayland_display {
+            eprintln!("[pelta-linux-gnome] WAYLAND_DISPLAY is not set.");
+        }
+        std::process::exit(1);
+    }
+
+    gtk4::gdk::set_allowed_backends("wayland");
 }

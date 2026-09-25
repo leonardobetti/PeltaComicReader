@@ -1,7 +1,0 @@
-<?xml version='1.0' encoding='utf-8'?>
-<resources>
-    <string name="app_name">Pelta Comic Reader</string>
-    <string name="title_activity_main">Pelta Comic Reader</string>
-    <string name="package_name">com.pelta.comicreader</string>
-    <string name="custom_url_scheme">com.pelta.comicreader</string>
-</resources>

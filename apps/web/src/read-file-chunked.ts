@@ -1,4 +1,4 @@
-/** Chunked binary file reads — never base64. Same principle as Android OpenComic stream copy. */
+/** Chunked binary file reads — never base64. Same principle as streamed copies in native comic readers. */
 
 export const MAX_COMIC_BYTES = 800 * 1024 * 1024
 export const READ_CHUNK_BYTES = 256 * 1024
@@ -13,7 +13,7 @@ declare global {
   }
 }
 
-/** Browser / Capacitor keep the cap; Linux GNOME shell disables it. */
+/** The browser build keeps the cap; Linux GNOME shell disables it. */
 export function isFileCapDisabled(): boolean {
   return typeof window !== "undefined" && window.__PELTA_NO_FILE_CAP__ === true
 }

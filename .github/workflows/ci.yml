@@ -6,7 +6,7 @@ on:
   pull_request:
 
 jobs:
-  # Fast gate: lockfile + web/site/Capacitor assets (no Android SDK / no signing).
+  # Fast gate: lockfile + web reader + landing site.
   web-assets:
     runs-on: ubuntu-22.04
     steps:
@@ -27,19 +27,25 @@ jobs:
       - name: Build landing site
         run: bun run build:site
 
-      - name: Build Capacitor web assets + icon generation
-        run: |
-          bun run --filter @pelta/capacitor generate:icons
-          bun run build:capacitor
+  # Linux GNOME Flatpak must stay Wayland only (no x11 / fallback-x11).
+  linux-gnome-wayland-only:
+    runs-on: ubuntu-22.04
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v5
 
-      - name: Normalize Capacitor Gradle paths (Bun-safe)
-        working-directory: apps/capacitor
+      - name: Flatpak finish-args have no X11
         run: |
-          bunx cap sync android
-          node scripts/normalize-gradle-paths.mjs
-          # Fail if sync left hashed .bun paths (breaks portable Android builds)
-          if grep -q 'node_modules/.bun/@capacitor+' android/capacitor.settings.gradle; then
-            echo "capacitor.settings.gradle still has Bun-hashed paths" >&2
+          manifest=apps/linux-gnome/packaging/com.pelta.ComicReader.yml
+          # finish-args block: from "finish-args:" to the next top-level key.
+          args=$(awk '/^finish-args:/{f=1;next} f&&/^[^[:space:]-]/{f=0} f' "$manifest")
+          echo "$args"
+          if echo "$args" | grep -qi 'x11'; then
+            echo "::error file=$manifest::finish-args must not mention x11 (Wayland only)"
+            exit 1
+          fi
+          if ! echo "$args" | grep -q -- '--socket=wayland'; then
+            echo "::error file=$manifest::finish-args must include --socket=wayland"
             exit 1
           fi
 

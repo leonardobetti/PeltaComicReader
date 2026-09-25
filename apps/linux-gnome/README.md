@@ -5,7 +5,7 @@
 **App ID:** `com.pelta.ComicReader`  
 **Distribution:** Flatpak only (Tauri AppImage for Linux is **removed**)
 
-Linux edition of Pelta: a thin **GTK 4 + WebKitGTK 6** shell that embeds the same `apps/web` reader used by Capacitor and the browser. macOS/Windows stay on Tauri; Android stays on Capacitor.
+Linux edition of Pelta: a thin **GTK 4 + WebKitGTK 6** shell that embeds the same `apps/web` reader used in the browser. macOS/Windows stay on Tauri.
 
 This document is the agent/maintainer guide: how the stack is wired, which templates we follow, security notes, and how to keep it updated.
 
@@ -46,14 +46,14 @@ apps/linux-gnome/src/main.rs      adw::ApplicationWindow (HeaderBar + WebView)
 pelta://localhost/index.html      Absolute /assets and /vendor paths work
 ```
 
-**v1 bridge:** no native `comic.rs`. Archives/PDF run entirely in the WebView (same as Capacitor). Desktop injects:
+**v1 bridge:** no native `comic.rs`. Archives/PDF run entirely in the WebView (same as the browser build). Desktop injects:
 
 ```js
 window.__PELTA_NO_FILE_CAP__ = true;
 window.__PELTA_LINUX_GNOME__ = true;
 ```
 
-so the 800 MiB browser/Capacitor file cap does not apply on Linux Flatpak.
+so the 800 MiB browser file cap does not apply on Linux Flatpak.
 
 ---
 
@@ -127,7 +127,7 @@ glib = "0.22"
 
 Vite emits absolute paths (`/assets/…`, `/vendor/libarchive/…`). Loading `file:///…/index.html` resolves those to `file:///assets/…` (disk root) → unstyled HTML and dead JS.
 
-Fix: register scheme `pelta` on `WebContext`, mark secure + CORS-enabled, serve files from `/app/share/pelta/web`, load `pelta://localhost/index.html`. Same idea as Capacitor’s `https://localhost`.
+Fix: register scheme `pelta` on `WebContext`, mark secure + CORS-enabled, serve files from `/app/share/pelta/web`, load `pelta://localhost/index.html`. Same idea as serving the app from a local secure origin such as `https://localhost`.
 
 Use `glib::Bytes::from_owned(vec)` — **not** `Bytes::from(vec)` (`From<Vec<u8>>` is not implemented).
 
@@ -135,7 +135,6 @@ Use `glib::Bytes::from_owned(vec)` — **not** `Bytes::from(vec)` (`From<Vec<u8>
 
 - Source of truth: `apps/web` (default Vite `base: '/'` is fine under `pelta://`).
 - `bun run sync:linux-gnome` → `scripts/sync-web.mjs` builds web and copies `dist` → `resources/web`.
-- Capacitor uses its own copy with `base: "./"`; do not assume the two Vite configs stay identical forever.
 
 ### Meson
 

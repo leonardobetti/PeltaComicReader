@@ -2,9 +2,11 @@
 
 **Status:** Complete (Phase 5 done — Flatpak is the only Linux desktop ship path)  
 **Target:** Linux-only distribution via Flatpak on org.gnome.Platform  
-**Unchanged:** macOS/Windows remain Tauri; Android remains Capacitor  
+**Unchanged:** macOS/Windows remain Tauri; Android remains Capacitor (at the time of writing)  
 
 > Maintainer/agent guide: see [`README.md`](./README.md) for the live architecture. This PLAN.md is the historical design record.
+>
+> **Note (2026-09-25):** references below to `apps/capacitor` / Capacitor Android are historical. That app has since moved to [leonardobetti/pelta-cbr-android](https://github.com/leonardobetti/pelta-cbr-android) (frozen); Android returns in Pelta v2.0.
 
 ---
 
