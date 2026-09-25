@@ -14,7 +14,7 @@ application_id = base_id
 dependency('glib-2.0', version: '>= 2.80')
 dependency('gio-2.0', version: '>= 2.80')
 dependency('gtk4', version: '>= 4.22')
-dependency('webkitgtk-6.0', version: '>= 2.50')
+dependency('libarchive', version: '>= 3.0')
 dependency('libadwaita-1', version: '>= 1.9')
 
 cargo = find_program('cargo', required: true)

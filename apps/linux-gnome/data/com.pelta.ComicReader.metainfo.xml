@@ -4,19 +4,19 @@
   <metadata_license>CC0-1.0</metadata_license>
   <project_license>MIT</project_license>
   <name>Pelta Comic Reader</name>
-  <summary>Offline comic reader for CBR, CBZ, CBT, and PDF</summary>
+  <summary>Offline comic reader for CBR, CBZ, and CBT</summary>
   <developer_name>Leonardo Betti</developer_name>
   <developer id="co.uk.leonardobetti">
     <name>Leonardo Betti</name>
   </developer>
   <description>
     <p>
-      Pelta is a fast, minimalist comic reader. Open a CBR, CBZ, CBT, or PDF and
+      Pelta is a fast, minimalist comic reader. Open a CBR, CBZ, or CBT and
       start reading — no library to manage, no account, and no sync.
     </p>
     <p>
-      The Linux edition runs as a Wayland-native GNOME Flatpak (GTK 4 + WebKitGTK 6)
-      and embeds the same web reader UI used on other platforms.
+      The Linux edition runs as a Wayland-native GNOME Flatpak (GTK 4 + libadwaita)
+      and opens comic archives with libarchive, decoding pages on demand.
     </p>
   </description>
   <launchable type="desktop-id">com.pelta.ComicReader.desktop</launchable>
@@ -27,7 +27,9 @@
     <binary>pelta-linux-gnome</binary>
     <mediatype>application/vnd.comicbook+zip</mediatype>
     <mediatype>application/vnd.comicbook-rar</mediatype>
-    <mediatype>application/pdf</mediatype>
+    <mediatype>application/x-cbz</mediatype>
+    <mediatype>application/x-cbr</mediatype>
+    <mediatype>application/x-cbt</mediatype>
   </provides>
   <recommends>
     <control>keyboard</control>
@@ -42,7 +44,7 @@
   <releases>
     <release version="0.1.6" date="2026-09-13">
       <description>
-        <p>Linux ships as Wayland-only Flatpak (GTK4 + WebKitGTK6). Tauri AppImage for Linux is discontinued.</p>
+        <p>Linux ships as Wayland-only Flatpak (GTK4 + libadwaita). Native CBR/CBZ via libarchive.</p>
       </description>
     </release>
   </releases>
