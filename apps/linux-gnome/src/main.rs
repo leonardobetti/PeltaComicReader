@@ -88,6 +88,9 @@ fn main() {
         window.present();
     });
 
+    // Wayland only: refuse X11/XWayland before GTK/GDK initialises (in run).
+    ensure_wayland_only();
+
     app.run();
 }
 
@@ -196,4 +199,31 @@ fn resource_root() -> PathBuf {
 fn path_to_file_uri(path: &Path) -> String {
     let abs = path.canonicalize().unwrap_or_else(|_| path.to_path_buf());
     format!("file://{}", abs.display())
+}
+
+/// Pelta's Linux shell is Wayland only. Never fall back to X11/XWayland:
+/// exit with a clear message when no Wayland session is available, then
+/// restrict GDK to the Wayland backend.
+fn ensure_wayland_only() {
+    const MSG: &str = "Pelta requires a Wayland session; X11/XWayland is not supported.";
+
+    let backend = std::env::var("GDK_BACKEND").unwrap_or_default();
+    let backend_ok = backend.is_empty()
+        || backend
+            .split(',')
+            .all(|b| matches!(b.trim(), "wayland" | ""));
+    let wayland_display = std::env::var_os("WAYLAND_DISPLAY").is_some_and(|v| !v.is_empty());
+
+    if !backend_ok || !wayland_display {
+        eprintln!("[pelta-linux-gnome] {MSG}");
+        if !backend_ok {
+            eprintln!("[pelta-linux-gnome] GDK_BACKEND={backend} is not allowed.");
+        }
+        if !wayland_display {
+            eprintln!("[pelta-linux-gnome] WAYLAND_DISPLAY is not set.");
+        }
+        std::process::exit(1);
+    }
+
+    gtk4::gdk::set_allowed_backends("wayland");
 }
