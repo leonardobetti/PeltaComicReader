@@ -20,6 +20,7 @@ Tauri AppImage on Linux repeatedly crashed on modern Wayland/GNOME (WebKit / lib
 | Runtime | `org.gnome.Platform//50` |
 | SDK | `org.gnome.Sdk//50` |
 | Toolkit | GTK 4 (≥ 4.22 with `gnome_50` crate features) |
+| GNOME styling | libadwaita 1.9 (`libadwaita` crate 0.9, `v1_9`; ships in `org.gnome.Platform//50`) |
 | WebView | WebKitGTK 6.0 (`webkit6` crate) |
 | Language | Rust 2021 (`rust-version = "1.92"`) |
 | Build | **Meson + Cargo** (not Cargo-only Flatpak) |
@@ -39,7 +40,7 @@ apps/web/                    Shared reader (Vite + TS + JSZip + libarchive WASM 
 apps/linux-gnome/resources/web/   Synced by scripts/sync-web.mjs (gitignored)
      │
      ▼  Meson install → /app/share/pelta/web
-apps/linux-gnome/src/main.rs      GTK ApplicationWindow + WebView
+apps/linux-gnome/src/main.rs      adw::ApplicationWindow (HeaderBar + WebView)
      │
      ▼  Custom URI scheme
 pelta://localhost/index.html      Absolute /assets and /vendor paths work
@@ -111,11 +112,14 @@ Rolling prerelease tag: `linux-flatpak-latest` (workflow_dispatch)
 ```toml
 gtk4 = { version = "0.11", features = ["gnome_50"] }
 webkit6 = { version = "0.6", features = ["v2_50"] }
+adw = { package = "libadwaita", version = "0.9", features = ["v1_9"] }
 gio = "0.22"
 glib = "0.22"
 ```
 
 **Critical:** `gtk::Accessible` (and related APIs used by `webkit6`) are behind GTK version features. Without `v4_10+` / `gnome_50`, `webkit6` fails to compile with `cannot find type Accessible in crate gtk`.
+
+`libadwaita` is used only for GNOME look and cohesion: `adw::Application` (follows the system light/dark preference via `adw::StyleManager`), `adw::ApplicationWindow` and `adw::HeaderBar`. The reader UI itself stays in the web view. Keep its feature at or below the libadwaita version in the Flatpak runtime (GNOME 50 ships 1.9).
 
 `gio` / `glib` are **direct** deps because `main.rs` uses `MemoryInputStream`, `Bytes::from_owned`, and `Error` for the URI scheme handler.
 
@@ -175,7 +179,7 @@ bun run --filter @pelta/linux-gnome icons   # if icons missing
 ### On Linux (local)
 
 ```bash
-sudo apt-get install libgtk-4-dev libwebkitgtk-6.0-dev meson  # or distro equivalents
+sudo apt-get install libgtk-4-dev libwebkitgtk-6.0-dev libadwaita-1-dev meson  # or distro equivalents (libadwaita ≥ 1.9)
 bun run sync:linux-gnome
 cd apps/linux-gnome && cargo run
 # or Meson:
@@ -216,6 +220,7 @@ flatpak run com.pelta.ComicReader
 |-------|-----|
 | GNOME runtime | Bump `runtime-version` in the YAML **and** CI image tag together (`gnome-49` → `gnome-50` …). Watch Flathub EOL notices. |
 | `gtk4` / `webkit6` | Keep major lines aligned (both 0.11 / 0.6 family today). Always enable a GTK feature set ≥ what webkit6’s gir expects. |
+| `libadwaita` | Crate 0.9 pairs with gtk4 0.11 / glib 0.22. Bump its `v1_x` feature only when the GNOME runtime ships that libadwaita. |
 | `cairo-rs` / glib stack | Transitive; if MSRV rises, bump SDK / rust-stable extension (do not pin ancient GNOME). |
 | `apps/web` | Normal Vite dependency updates; re-sync into linux-gnome before Flatpak CI. |
 | Flatpak action / Bun | Pin intentionally in the workflow; bump deliberately. |

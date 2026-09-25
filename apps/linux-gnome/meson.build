@@ -15,6 +15,7 @@ dependency('glib-2.0', version: '>= 2.80')
 dependency('gio-2.0', version: '>= 2.80')
 dependency('gtk4', version: '>= 4.22')
 dependency('webkitgtk-6.0', version: '>= 2.50')
+dependency('libadwaita-1', version: '>= 1.9')
 
 cargo = find_program('cargo', required: true)
 desktop_file_validate = find_program('desktop-file-validate', required: false)
