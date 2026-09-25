@@ -11,7 +11,6 @@ use std::fs;
 use std::path::{Path, PathBuf};
 
 use adw::prelude::*;
-use gtk4::{CssProvider, STYLE_PROVIDER_PRIORITY_APPLICATION};
 use webkit6::prelude::*;
 use webkit6::{
     UserContentInjectedFrames, UserContentManager, UserScript, UserScriptInjectionTime, WebContext,
@@ -41,16 +40,9 @@ fn main() {
             .default_height(800)
             .build();
 
-        // Prefer dark chrome only when the page requests it — keep shell neutral.
-        let provider = CssProvider::new();
-        provider.load_from_string("window { background: #111; }");
-        if let Some(display) = gtk4::gdk::Display::default() {
-            gtk4::style_context_add_provider_for_display(
-                &display,
-                &provider,
-                STYLE_PROVIDER_PRIORITY_APPLICATION,
-            );
-        }
+        // Keep the shell neutral: no custom CSS. Adwaita's window background
+        // follows light/dark, matching the web UI's own prefers-color-scheme
+        // colours (a hard-coded #111 clashed with light mode).
 
         let manager = UserContentManager::new();
         // Desktop Linux: no comic file size cap (browser/Capacitor keep theirs).
