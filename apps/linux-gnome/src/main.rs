@@ -12,7 +12,7 @@ use std::path::{Path, PathBuf};
 
 use gio::prelude::*;
 use gtk4::prelude::*;
-use gtk4::{Application, ApplicationWindow, CssProvider, STYLE_PROVIDER_PRIORITY_APPLICATION};
+use gtk4::{ApplicationWindow, CssProvider, STYLE_PROVIDER_PRIORITY_APPLICATION};
 use webkit6::prelude::*;
 use webkit6::{
     UserContentInjectedFrames, UserContentManager, UserScript, UserScriptInjectionTime, WebContext,
@@ -26,7 +26,7 @@ const PELTA_SCHEME: &str = "pelta";
 const PELTA_HOME: &str = "pelta://localhost/index.html";
 
 fn main() {
-    let app = Application::builder().application_id(APP_ID).build();
+    let app = adw::Application::builder().application_id(APP_ID).build();
 
     app.connect_activate(|app| {
         let window = ApplicationWindow::builder()
