@@ -2,9 +2,11 @@
 
 Pelta is a comic reader for people who want to open a file and read. Its emphasis is on speed, a small surface area also staying out of the way. There is no library, no sync, and no account. Pelta does not keep a catalogue of your comics — on the contrary, each file opens on its own, and the only thing retained is how far you got, and only until you close the file.
 
-It reads CBR, CBZ, CBT, and PDF comics on a native desktop app (macOS, Windows), as a Linux Flatpak (GNOME / Wayland), in the browser with no installation, or as an Android sideload APK.
+It reads CBR, CBZ, CBT, and PDF comics on a native desktop app (macOS, Windows), as a Linux Flatpak (GNOME / Wayland), or in the browser with no installation.
 
-Desktop uses Tauri on macOS and Windows. Linux uses a GTK 4 + WebKitGTK 6 Flatpak (`apps/linux-gnome`). Android uses Capacitor (system WebView) — same reader UI, local files via SAF.
+Desktop uses Tauri on macOS and Windows. Linux uses a GTK 4 + WebKitGTK 6 Flatpak (`apps/linux-gnome`).
+
+The former Capacitor Android app was extracted to [leonardobetti/pelta-cbr-android](https://github.com/leonardobetti/pelta-cbr-android), where it is frozen. Android will return in Pelta v2.0.
 
 This is a beta release. The reading experience is usable day to day, but features and behaviour may still change before a stable version.
 
@@ -30,14 +32,13 @@ Someone handed me an old Surface they were not using. I put Fedora on it, then l
 
 ## Structure
 
-This is a Bun workspaces monorepo with five apps:
+This is a Bun workspaces monorepo with four apps:
 
 ```
 /
 ├── apps/
 │   ├── tauri/         # Desktop app — macOS / Windows (Tauri)
 │   ├── linux-gnome/   # Linux Flatpak — GTK4 + WebKitGTK6
-│   ├── capacitor/     # Android sideload APK (Capacitor)
 │   ├── web/           # Browser reader
 │   └── site/          # Landing page
 ├── packages/          # Shared code (reserved)
@@ -49,9 +50,6 @@ Native desktop app built with Tauri (Rust + Vite). Linux AppImage shipping was r
 
 **apps/linux-gnome (Linux Flatpak)**  
 Wayland-only GNOME shell. Embeds the same `apps/web` UI. See [`apps/linux-gnome/README.md`](apps/linux-gnome/README.md).
-
-**apps/capacitor (Android)**  
-Sideload APK built with Capacitor. Uses the system WebView (not Tauri on Android). Opens comics from device storage; CBR/RAR via WASM.
 
 **apps/web (browser reader)**  
 Web-based reader. Drag and drop a comic to read in the browser with no installation.
@@ -132,7 +130,7 @@ bun run check
 
 - Icon refinement
 - Landing page
-- Android app
+- Android app (Pelta v2.0; see [pelta-cbr-android](https://github.com/leonardobetti/pelta-cbr-android) for the frozen Capacitor version)
 - iOS app
 
 ## Contributors

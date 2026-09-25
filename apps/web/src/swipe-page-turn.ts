@@ -1,7 +1,7 @@
 /**
  * Swipe gesture handler for page turning with visual feedback and peek preview.
  * 
- * SCOPE: Web and Android (Capacitor) only.
+ * SCOPE: Web (browser) builds, including touch devices.
  * This module is NOT used on desktop (Tauri) or Linux (GNOME) builds.
  * 
  * BEHAVIOR:
