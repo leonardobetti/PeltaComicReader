@@ -27,6 +27,28 @@ jobs:
       - name: Build landing site
         run: bun run build:site
 
+  # Linux GNOME Flatpak must stay Wayland only (no x11 / fallback-x11).
+  linux-gnome-wayland-only:
+    runs-on: ubuntu-22.04
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v5
+
+      - name: Flatpak finish-args have no X11
+        run: |
+          manifest=apps/linux-gnome/packaging/com.pelta.ComicReader.yml
+          # finish-args block: from "finish-args:" to the next top-level key.
+          args=$(awk '/^finish-args:/{f=1;next} f&&/^[^[:space:]-]/{f=0} f' "$manifest")
+          echo "$args"
+          if echo "$args" | grep -qi 'x11'; then
+            echo "::error file=$manifest::finish-args must not mention x11 (Wayland only)"
+            exit 1
+          fi
+          if ! echo "$args" | grep -q -- '--socket=wayland'; then
+            echo "::error file=$manifest::finish-args must include --socket=wayland"
+            exit 1
+          fi
+
   # Desktop Tauri builds — macOS + Windows only (Linux ships as Flatpak).
   desktop:
     strategy:
