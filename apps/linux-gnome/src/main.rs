@@ -10,9 +10,7 @@
 use std::fs;
 use std::path::{Path, PathBuf};
 
-use gio::prelude::*;
-use gtk4::prelude::*;
-use gtk4::{Application, ApplicationWindow, CssProvider, STYLE_PROVIDER_PRIORITY_APPLICATION};
+use adw::prelude::*;
 use webkit6::prelude::*;
 use webkit6::{
     UserContentInjectedFrames, UserContentManager, UserScript, UserScriptInjectionTime, WebContext,
@@ -26,26 +24,25 @@ const PELTA_SCHEME: &str = "pelta";
 const PELTA_HOME: &str = "pelta://localhost/index.html";
 
 fn main() {
-    let app = Application::builder().application_id(APP_ID).build();
+    let app = adw::Application::builder().application_id(APP_ID).build();
+
+    // Follow the system light/dark preference (Adwaita default). The web UI
+    // already reacts to `prefers-color-scheme` on its own.
+    app.connect_startup(|_| {
+        adw::StyleManager::default().set_color_scheme(adw::ColorScheme::Default);
+    });
 
     app.connect_activate(|app| {
-        let window = ApplicationWindow::builder()
+        let window = adw::ApplicationWindow::builder()
             .application(app)
             .title(APP_TITLE)
             .default_width(1100)
             .default_height(800)
             .build();
 
-        // Prefer dark chrome only when the page requests it — keep shell neutral.
-        let provider = CssProvider::new();
-        provider.load_from_string("window { background: #111; }");
-        if let Some(display) = gtk4::gdk::Display::default() {
-            gtk4::style_context_add_provider_for_display(
-                &display,
-                &provider,
-                STYLE_PROVIDER_PRIORITY_APPLICATION,
-            );
-        }
+        // Keep the shell neutral: no custom CSS. Adwaita's window background
+        // follows light/dark, matching the web UI's own prefers-color-scheme
+        // colours (a hard-coded #111 clashed with light mode).
 
         let manager = UserContentManager::new();
         // Desktop Linux: no comic file size cap (the browser build keeps its cap).
@@ -84,7 +81,14 @@ fn main() {
         eprintln!("[pelta-linux-gnome] loading {uri}");
         webview.load_uri(&uri);
 
-        window.set_child(Some(&webview));
+        // adw::ApplicationWindow has no titlebar slot: header bar on top,
+        // web view as the content (same layout as the default GTK titlebar).
+        let header = adw::HeaderBar::new();
+        let toolbar_view = adw::ToolbarView::new();
+        toolbar_view.add_top_bar(&header);
+        toolbar_view.set_content(Some(&webview));
+
+        window.set_content(Some(&toolbar_view));
         window.present();
     });
 
