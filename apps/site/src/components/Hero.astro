@@ -1,6 +1,7 @@
 ---
 import FadeInText from '@astroanimate/core/FadeInText';
-import TabletMockup from './TabletMockup';
+// Temporary: mockup hidden while reviewing layout without it
+// import TabletMockup from './TabletMockup';
 
 /** Soft focus-style entrance (blur + fade), staggered so copy reads in order. */
 const ease = 'cubic-bezier(0.22, 1, 0.36, 1)';
@@ -8,8 +9,8 @@ const dur = 0.55;
 const blur = '6px';
 ---
 
-<section class="px-6 pt-16 pb-12 md:pt-24 md:pb-16">
-  <div class="mx-auto max-w-4xl text-center">
+<section class="flex flex-1 items-center justify-center px-6 py-12">
+  <div class="mx-auto w-full max-w-4xl text-center">
     <FadeInText duration={dur} delay={0} blur={blur} yOffset={10} easing={ease}>
       <p class="fl-text-xl/2xl font-extrabold tracking-tight text-gray-900">
         Graphic Novels / Manga
@@ -68,6 +69,7 @@ const blur = '6px';
     </FadeInText>
   </div>
 
+  <!-- Temporary: tablet mockup + caption disabled
   <figure class="mx-auto mt-16 flex max-w-5xl flex-col items-center md:mt-20">
     <FadeInText
       duration={0.85}
@@ -100,4 +102,5 @@ const blur = '6px';
       >CC BY-NC</a>.
     </figcaption>
   </figure>
+  -->
 </section>

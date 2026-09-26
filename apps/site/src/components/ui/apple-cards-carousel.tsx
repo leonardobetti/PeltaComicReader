@@ -222,7 +222,9 @@ export const Card = ({
             loading="lazy"
             decoding="async"
           />
-          <div className="pointer-events-none absolute inset-0 z-10 bg-gradient-to-b from-black/70 to-black/40" />
+          {lightText ? (
+            <div className="pointer-events-none absolute inset-0 z-10 bg-gradient-to-b from-black/70 to-black/40" />
+          ) : null}
         </>
       ) : null}
       <div className="pointer-events-none relative z-40 p-8">

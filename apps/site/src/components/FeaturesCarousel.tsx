@@ -12,10 +12,14 @@ const data = [
   {
     category: 'Lanczos resampling, auto contrast, matte matches border colour',
     title: 'Image processing',
+    src: '/image_processing.jpg',
+    lightText: false,
   },
   {
     category: 'MacOS, Windows, Android and Linux version',
     title: 'Cross platform',
+    src: '/cross_plataform.png',
+    lightText: false,
   },
   {
     category: 'Zombie-apocalypse proof. No cloud, no sync and no account.',
@@ -26,11 +30,15 @@ const data = [
   {
     category: 'Single or double page view. Rotate to landscape for 2page view',
     title: 'Page care',
+    src: '/page_care.png',
+    lightText: false,
   },
 
   {
-    category: 'JS front end, Rust back end. Yes, runs where you already are',
-    title: 'Modern tech stack',
+    category: 'Rust tech on the back end. Yes, runs where you already are',
+    title: 'Modern stack',
+    src: '/rust_backend.jpg',
+    lightText: true,
   },
 ];
 
