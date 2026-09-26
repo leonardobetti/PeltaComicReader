@@ -1048,7 +1048,7 @@ fn open_settings_dialog(
 
     let mitchell_row = adw::SwitchRow::new();
     mitchell_row.set_title("Mitchell-Netravali / Catmull-Rom");
-    mitchell_row.set_subtitle("Linear-light Mitchell (B = C = ⅓) resize to display size");
+    mitchell_row.set_subtitle("Linear-light Mitchell resize to display size");
 
     let contrast_row = adw::SwitchRow::new();
     contrast_row.set_title("Auto contrast");

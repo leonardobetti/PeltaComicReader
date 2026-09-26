@@ -35,7 +35,7 @@ pub enum ScalingMode {
     Nothing,
     /// Linear-light Lanczos3 resize to display size (experimental).
     Lanczos3,
-    /// Linear-light Mitchell–Netravali (B = C = 1/3) resize to display size.
+    /// Linear-light Mitchell–Netravali resize to display size.
     MitchellNetravali,
 }
 
