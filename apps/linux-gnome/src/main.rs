@@ -1048,10 +1048,7 @@ fn open_settings_dialog(
 
     let mitchell_row = adw::SwitchRow::new();
     mitchell_row.set_title("Mitchell-Netravali / Catmull-Rom");
-    mitchell_row.set_subtitle("Coming soon");
-    mitchell_row.set_sensitive(false);
-    // Keep the inactive switch visually off; enabling later is a one-line wiring change.
-    mitchell_row.set_active(false);
+    mitchell_row.set_subtitle("Linear-light Mitchell (B = C = ⅓) resize to display size");
 
     let contrast_row = adw::SwitchRow::new();
     contrast_row.set_title("Auto contrast");
@@ -1063,7 +1060,7 @@ fn open_settings_dialog(
         let contrast = img.auto_contrast;
         nothing_row.set_active(!contrast && img.scaling == ScalingMode::Nothing);
         lanczos_row.set_active(!contrast && img.scaling == ScalingMode::Lanczos3);
-        // MitchellNetravali stays insensitive / off until implemented.
+        mitchell_row.set_active(!contrast && img.scaling == ScalingMode::MitchellNetravali);
         contrast_row.set_active(contrast);
     }
 
@@ -1071,6 +1068,7 @@ fn open_settings_dialog(
 
     nothing_row.connect_active_notify({
         let lanczos_row = lanczos_row.clone();
+        let mitchell_row = mitchell_row.clone();
         let contrast_row = contrast_row.clone();
         let settings = settings.clone();
         let updating = scale_updating.clone();
@@ -1082,6 +1080,7 @@ fn open_settings_dialog(
             if row.is_active() {
                 updating.set(true);
                 lanczos_row.set_active(false);
+                mitchell_row.set_active(false);
                 contrast_row.set_active(false);
                 updating.set(false);
                 {
@@ -1090,7 +1089,10 @@ fn open_settings_dialog(
                     s.image.auto_contrast = false;
                 }
                 rerender();
-            } else if !lanczos_row.is_active() && !contrast_row.is_active() {
+            } else if !lanczos_row.is_active()
+                && !mitchell_row.is_active()
+                && !contrast_row.is_active()
+            {
                 updating.set(true);
                 row.set_active(true);
                 updating.set(false);
@@ -1100,6 +1102,7 @@ fn open_settings_dialog(
 
     lanczos_row.connect_active_notify({
         let nothing_row = nothing_row.clone();
+        let mitchell_row = mitchell_row.clone();
         let contrast_row = contrast_row.clone();
         let settings = settings.clone();
         let updating = scale_updating.clone();
@@ -1111,6 +1114,7 @@ fn open_settings_dialog(
             if row.is_active() {
                 updating.set(true);
                 nothing_row.set_active(false);
+                mitchell_row.set_active(false);
                 contrast_row.set_active(false);
                 updating.set(false);
                 {
@@ -1119,7 +1123,44 @@ fn open_settings_dialog(
                     s.image.auto_contrast = false;
                 }
                 rerender();
-            } else if !nothing_row.is_active() && !contrast_row.is_active() {
+            } else if !nothing_row.is_active()
+                && !mitchell_row.is_active()
+                && !contrast_row.is_active()
+            {
+                updating.set(true);
+                row.set_active(true);
+                updating.set(false);
+            }
+        }
+    });
+
+    mitchell_row.connect_active_notify({
+        let nothing_row = nothing_row.clone();
+        let lanczos_row = lanczos_row.clone();
+        let contrast_row = contrast_row.clone();
+        let settings = settings.clone();
+        let updating = scale_updating.clone();
+        let rerender = rerender.clone();
+        move |row| {
+            if updating.get() {
+                return;
+            }
+            if row.is_active() {
+                updating.set(true);
+                nothing_row.set_active(false);
+                lanczos_row.set_active(false);
+                contrast_row.set_active(false);
+                updating.set(false);
+                {
+                    let mut s = settings.borrow_mut();
+                    s.image.scaling = ScalingMode::MitchellNetravali;
+                    s.image.auto_contrast = false;
+                }
+                rerender();
+            } else if !nothing_row.is_active()
+                && !lanczos_row.is_active()
+                && !contrast_row.is_active()
+            {
                 updating.set(true);
                 row.set_active(true);
                 updating.set(false);
@@ -1130,6 +1171,7 @@ fn open_settings_dialog(
     contrast_row.connect_active_notify({
         let nothing_row = nothing_row.clone();
         let lanczos_row = lanczos_row.clone();
+        let mitchell_row = mitchell_row.clone();
         let settings = settings.clone();
         let updating = scale_updating.clone();
         let rerender = rerender.clone();
@@ -1141,6 +1183,7 @@ fn open_settings_dialog(
                 updating.set(true);
                 nothing_row.set_active(false);
                 lanczos_row.set_active(false);
+                mitchell_row.set_active(false);
                 updating.set(false);
                 {
                     let mut s = settings.borrow_mut();
@@ -1148,7 +1191,10 @@ fn open_settings_dialog(
                     s.image.auto_contrast = true;
                 }
                 rerender();
-            } else if !nothing_row.is_active() && !lanczos_row.is_active() {
+            } else if !nothing_row.is_active()
+                && !lanczos_row.is_active()
+                && !mitchell_row.is_active()
+            {
                 updating.set(true);
                 row.set_active(true);
                 updating.set(false);
