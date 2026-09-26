@@ -64,13 +64,15 @@ export const Carousel = ({ items, initialScroll = 0 }: CarouselProps) => {
 
   const scrollLeft = () => {
     if (carouselRef.current) {
-      carouselRef.current.scrollBy({ left: -300, behavior: 'smooth' });
+      const amount = isMobile() ? carouselRef.current.clientWidth * 0.8 : 300;
+      carouselRef.current.scrollBy({ left: -amount, behavior: 'smooth' });
     }
   };
 
   const scrollRight = () => {
     if (carouselRef.current) {
-      carouselRef.current.scrollBy({ left: 300, behavior: 'smooth' });
+      const amount = isMobile() ? carouselRef.current.clientWidth * 0.8 : 300;
+      carouselRef.current.scrollBy({ left: amount, behavior: 'smooth' });
     }
   };
 
@@ -170,7 +172,7 @@ export const Carousel = ({ items, initialScroll = 0 }: CarouselProps) => {
                   },
                 }}
                 key={'card' + index}
-                className="rounded-3xl last:pr-[5%] md:last:pr-[33%]"
+                className="shrink-0 rounded-3xl last:pr-[calc(20vw+1rem)] md:last:pr-[33%]"
               >
                 {item}
               </motion.div>
@@ -212,7 +214,7 @@ export const Card = ({
   const lightText = card.lightText ?? Boolean(card.src);
 
   return (
-    <div className="relative z-10 flex h-80 w-56 flex-col items-start justify-start overflow-hidden rounded-3xl bg-slate-200 md:h-[40rem] md:w-96">
+    <div className="relative z-10 flex h-[40rem] w-[calc((100vw-2rem)/1.2)] shrink-0 flex-col items-start justify-start overflow-hidden rounded-3xl bg-slate-200 md:w-96">
       {card.src ? (
         <>
           <img
