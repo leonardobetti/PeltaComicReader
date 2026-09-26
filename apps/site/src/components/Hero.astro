@@ -1,6 +1,7 @@
 ---
 import FadeInText from '@astroanimate/core/FadeInText';
-import TabletMockup from './TabletMockup';
+// Temporary: mockup hidden while reviewing layout without it
+// import TabletMockup from './TabletMockup';
 
 /** Soft focus-style entrance (blur + fade), staggered so copy reads in order. */
 const ease = 'cubic-bezier(0.22, 1, 0.36, 1)';
@@ -8,8 +9,8 @@ const dur = 0.55;
 const blur = '6px';
 ---
 
-<section class="px-6 pt-16 pb-12 md:pt-24 md:pb-16">
-  <div class="mx-auto max-w-4xl text-center">
+<section class="flex flex-1 items-center justify-center px-6 py-12">
+  <div class="mx-auto w-full max-w-4xl text-center">
     <FadeInText duration={dur} delay={0} blur={blur} yOffset={10} easing={ease}>
       <p class="fl-text-xl/2xl font-extrabold tracking-tight text-gray-900">
         Graphic Novels / Manga
@@ -38,7 +39,7 @@ const blur = '6px';
       class="mt-2"
     >
       <p class="mx-auto max-w-2xl fl-text-lg/xl leading-relaxed text-gray-600 sm:max-w-3xl">
-        Introducing Pelta CBR, a comic reader for desktop, tablet, and mobile. Drag and drop a .cbr or .cbz and read offline — <strong class="font-semibold text-gray-900">no library</strong> to build, <strong class="font-semibold text-gray-900">no login</strong> to keep, and <strong class="font-semibold text-gray-900">no sync</strong>. It’s just a comic reader that behaves like a file opener.
+        Introducing Pelta CBR, a comic reader for desktop, tablet, and mobile. Drag and drop a .cbr or .cbz and read offline: no library to build, no login to keep, and no sync. It’s just a comic reader that behaves like a file opener.
       </p>
     </FadeInText>
 
@@ -68,6 +69,7 @@ const blur = '6px';
     </FadeInText>
   </div>
 
+  <!-- Temporary: tablet mockup + caption disabled
   <figure class="mx-auto mt-16 flex max-w-5xl flex-col items-center md:mt-20">
     <FadeInText
       duration={0.85}
@@ -100,4 +102,5 @@ const blur = '6px';
       >CC BY-NC</a>.
     </figcaption>
   </figure>
+  -->
 </section>
