@@ -115,7 +115,7 @@ export const Carousel = ({ items, initialScroll = 0 }: CarouselProps) => {
     carouselRef.current.scrollLeft = dragState.current.scrollLeft - delta;
   };
 
-  const endDrag = (event: React.PointerEvent<HTMLDivElement>) => {
+  const endDrag = () => {
     if (!dragState.current.active || !carouselRef.current) return;
 
     dragState.current.active = false;
