@@ -1,8 +1,8 @@
-//! Opt-in page image processing: linear-light Lanczos3 or CLAHE auto-contrast.
+//! Opt-in page image processing: linear-light Lanczos3 / Mitchell, or CLAHE.
 //!
-//! Exactly one mode is active in the UI (Nothing / Lanczos3 / Auto contrast).
-//! When enabled, work runs at display size only, off the UI thread, with a
-//! small bounded cache (CRP-053: no unbounded buffers).
+//! Exactly one mode is active in the UI (Nothing / Lanczos3 / Mitchell /
+//! Auto contrast). When enabled, work runs at display size only, off the UI
+//! thread, with a small bounded cache (CRP-053: no unbounded buffers).
 
 use std::collections::HashMap;
 
@@ -113,10 +113,9 @@ pub fn process_page(
                 src
             }
         }
-        ScalingMode::Lanczos3 => resize_lanczos3_linear(&src, tw, th)?,
+        ScalingMode::Lanczos3 => resize_convolution_linear(&src, tw, th, FilterType::Lanczos3)?,
         ScalingMode::MitchellNetravali => {
-            // Placeholder until the filter is wired; bilinear keeps structure ready.
-            resize_image_crate(&src, tw, th, ImageFilter::CatmullRom)
+            resize_convolution_linear(&src, tw, th, FilterType::Mitchell)?
         }
     };
 
@@ -139,8 +138,16 @@ fn resize_image_crate(src: &RgbaImage, tw: u32, th: u32, filter: ImageFilter) ->
         .to_rgba8()
 }
 
-/// Lanczos3 in linear light via `create_srgb_mapper`; alpha is cast (not gamma-mapped).
-fn resize_lanczos3_linear(src: &RgbaImage, tw: u32, th: u32) -> Result<RgbaImage, String> {
+/// Convolution resize in linear light via `create_srgb_mapper`.
+///
+/// Used for Lanczos3 and Mitchell–Netravali. Alpha is cast (not gamma-mapped);
+/// premultiply/divide stays on by default for x2/x4 pixel types.
+fn resize_convolution_linear(
+    src: &RgbaImage,
+    tw: u32,
+    th: u32,
+    filter: FilterType,
+) -> Result<RgbaImage, String> {
     let sw = src.width();
     let sh = src.height();
     if sw == tw && sh == th {
@@ -158,8 +165,7 @@ fn resize_lanczos3_linear(src: &RgbaImage, tw: u32, th: u32) -> Result<RgbaImage
 
     let mut dst_linear = FirImage::new(tw, th, PixelType::U16x4);
     let mut resizer = Resizer::new();
-    // Alpha premultiply/divide is on by default for x2/x4 pixel types.
-    let opts = ResizeOptions::new().resize_alg(ResizeAlg::Convolution(FilterType::Lanczos3));
+    let opts = ResizeOptions::new().resize_alg(ResizeAlg::Convolution(filter));
     resizer
         .resize(&src_linear, &mut dst_linear, &opts)
         .map_err(|e| e.to_string())?;
@@ -360,6 +366,17 @@ mod tests {
         )
         .expect("after");
 
+        let after_mitchell = process_page(
+            &bytes,
+            900,
+            1200,
+            ImageProcessingSettings {
+                scaling: ScalingMode::MitchellNetravali,
+                auto_contrast: false,
+            },
+        )
+        .expect("after mitchell");
+
         let after_clahe = process_page(
             &bytes,
             900,
@@ -403,6 +420,13 @@ mod tests {
             crop_h,
         );
         let after_crop = crop_center(&after.rgba, after.width, after.height, crop_w, crop_h);
+        let mitchell_crop = crop_center(
+            &after_mitchell.rgba,
+            after_mitchell.width,
+            after_mitchell.height,
+            crop_w,
+            crop_h,
+        );
         let clahe_crop = crop_center(
             &after_clahe.rgba,
             after_clahe.width,
@@ -418,9 +442,39 @@ mod tests {
         after_crop
             .save(format!("{out_dir}/after-lanczos3-crop.png"))
             .expect("save after");
+        mitchell_crop
+            .save(format!("{out_dir}/after-mitchell-crop.png"))
+            .expect("save mitchell");
         clahe_crop
             .save(format!("{out_dir}/after-clahe-crop.png"))
             .expect("save clahe");
         eprintln!("Wrote crops to {out_dir}");
+    }
+
+    #[test]
+    fn mitchell_resize_runs() {
+        let img: RgbaImage = ImageBuffer::from_fn(64, 48, |x, y| {
+            let v = ((x * 3 + y * 5) % 256) as u8;
+            Rgba([v, v.wrapping_add(20), v.wrapping_add(40), 255])
+        });
+        let mut buf = Vec::new();
+        {
+            let dyn_img = DynamicImage::ImageRgba8(img);
+            dyn_img
+                .write_to(&mut std::io::Cursor::new(&mut buf), image::ImageFormat::Png)
+                .expect("encode png");
+        }
+        let out = process_page(
+            &buf,
+            32,
+            24,
+            ImageProcessingSettings {
+                scaling: ScalingMode::MitchellNetravali,
+                auto_contrast: false,
+            },
+        )
+        .expect("mitchell");
+        assert_eq!((out.width, out.height), (32, 24));
+        assert_eq!(out.rgba.len(), 32 * 24 * 4);
     }
 }

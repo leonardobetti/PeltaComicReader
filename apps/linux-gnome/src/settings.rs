@@ -35,8 +35,7 @@ pub enum ScalingMode {
     Nothing,
     /// Linear-light Lanczos3 resize to display size (experimental).
     Lanczos3,
-    /// Mitchell–Netravali / Catmull-Rom — reserved; UI row is insensitive.
-    #[allow(dead_code)]
+    /// Linear-light Mitchell–Netravali resize to display size.
     MitchellNetravali,
 }
 
@@ -60,12 +59,16 @@ impl ImageProcessingSettings {
         self.scaling.needs_custom_resize() || self.auto_contrast
     }
 
-    /// Optional soak-test overrides: `PELTA_LANCZOS3=1` or `PELTA_AUTO_CONTRAST=1`.
-    /// Defaults remain Nothing when unset. Exclusive: Lanczos wins if both set.
+    /// Optional soak-test overrides: `PELTA_LANCZOS3=1`, `PELTA_MITCHELL=1`,
+    /// or `PELTA_AUTO_CONTRAST=1`. Defaults remain Nothing when unset.
+    /// Exclusive priority: Lanczos → Mitchell → Auto contrast.
     pub fn from_env() -> Self {
         let mut s = Self::default();
         if std::env::var_os("PELTA_LANCZOS3").is_some() {
             s.scaling = ScalingMode::Lanczos3;
+            s.auto_contrast = false;
+        } else if std::env::var_os("PELTA_MITCHELL").is_some() {
+            s.scaling = ScalingMode::MitchellNetravali;
             s.auto_contrast = false;
         } else if std::env::var_os("PELTA_AUTO_CONTRAST").is_some() {
             s.scaling = ScalingMode::Nothing;
