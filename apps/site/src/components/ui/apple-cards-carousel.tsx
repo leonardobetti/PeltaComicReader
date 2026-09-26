@@ -214,13 +214,16 @@ export const Card = ({
   return (
     <div className="relative z-10 flex h-80 w-56 flex-col items-start justify-start overflow-hidden rounded-3xl bg-slate-200 md:h-[40rem] md:w-96">
       {card.src ? (
-        <img
-          src={card.src}
-          alt=""
-          className="pointer-events-none absolute inset-0 z-0 h-full w-full object-cover"
-          loading="lazy"
-          decoding="async"
-        />
+        <>
+          <img
+            src={card.src}
+            alt=""
+            className="pointer-events-none absolute inset-0 z-0 h-full w-full object-cover"
+            loading="lazy"
+            decoding="async"
+          />
+          <div className="pointer-events-none absolute inset-0 z-10 bg-gradient-to-b from-black/70 to-black/40" />
+        </>
       ) : null}
       <div className="pointer-events-none relative z-40 p-8">
         <p

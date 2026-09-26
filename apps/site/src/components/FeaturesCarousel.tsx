@@ -18,8 +18,10 @@ const data = [
     title: 'Cross platform',
   },
   {
-    category: 'Zombie-apocalypse proof. No cloud servers, no sync and no account at all.',
+    category: 'Zombie-apocalypse proof. No cloud, no sync and no account.',
     title: 'Local first',
+    src: '/zumbies.jpg',
+    lightText: true,
   },
   {
     category: 'Single or double page view. Rotate to landscape for 2page view',
