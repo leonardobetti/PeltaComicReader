@@ -54,19 +54,7 @@ const downloads = [
               <div class="text-sm italic text-gray-400">Coming soon</div>
             </div>
           </div>
-        ) : 'href' in dl ? (
-          <a
-            href={dl.href}
-            target="_blank"
-            rel="noopener noreferrer"
-            class="block rounded-2xl border border-gray-200 bg-white p-8 text-left transition-all duration-200 hover:border-gray-200 hover:shadow-md"
-          >
-            <div class="space-y-4">
-              <div class="fl-text-base/lg font-medium text-gray-900">{dl.platform}</div>
-              <div class="text-sm text-gray-500">{dl.version}</div>
-            </div>
-          </a>
-        ) : (
+        ) : 'filename' in dl ? (
           <a
             href={`/download/${dl.filename}`}
             download={dl.filename}
@@ -100,6 +88,18 @@ const downloads = [
               </svg>
             </span>
             <span class="sr-only">Download {dl.filename}</span>
+          </a>
+        ) : (
+          <a
+            href={dl.href}
+            target="_blank"
+            rel="noopener noreferrer"
+            class="block rounded-2xl border border-gray-200 bg-white p-8 text-left transition-all duration-200 hover:border-gray-200 hover:shadow-md"
+          >
+            <div class="space-y-4">
+              <div class="fl-text-base/lg font-medium text-gray-900">{dl.platform}</div>
+              <div class="text-sm text-gray-500">{dl.version}</div>
+            </div>
           </a>
         ),
       )}
