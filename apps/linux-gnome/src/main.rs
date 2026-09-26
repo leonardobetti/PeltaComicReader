@@ -8,14 +8,18 @@
 //! - Lets GTK scale textures to the widget
 
 mod archive;
+mod reading;
+mod settings;
 
-use std::cell::RefCell;
+use std::cell::{Cell, RefCell};
 use std::path::PathBuf;
 use std::rc::Rc;
 use std::time::Instant;
 
 use adw::prelude::*;
 use archive::ComicArchive;
+use reading::{can_go_next, can_go_prev, next_anchor, prev_anchor, view_for_page, PageView};
+use settings::{AppSettings, ReadingMode};
 
 const APP_ID: &str = "com.pelta.ComicReader";
 const APP_TITLE: &str = "Pelta Comic Reader";
@@ -73,6 +77,22 @@ fn main() {
     app.run();
 }
 
+fn make_page_picture() -> gtk4::Picture {
+    let picture = gtk4::Picture::new();
+    picture.set_can_shrink(true);
+    picture.set_content_fit(gtk4::ContentFit::Contain);
+    picture.set_halign(gtk4::Align::Fill);
+    picture.set_valign(gtk4::Align::Fill);
+    picture.set_hexpand(true);
+    picture.set_vexpand(true);
+    picture
+}
+
+fn load_texture(bytes: &[u8]) -> Result<gtk4::gdk::Texture, glib::Error> {
+    let gbytes = glib::Bytes::from(bytes);
+    gtk4::gdk::Texture::from_bytes(&gbytes)
+}
+
 fn build_ui(app: &adw::Application, opener: &Rc<RefCell<Option<OpenFn>>>) {
     if let Some(window) = app.active_window() {
         window.present();
@@ -94,6 +114,10 @@ fn build_ui(app: &adw::Application, opener: &Rc<RefCell<Option<OpenFn>>>) {
     let open_btn = gtk4::Button::from_icon_name("document-open-symbolic");
     open_btn.set_tooltip_text(Some("Open Comic (Ctrl+O)"));
     header.pack_start(&open_btn);
+
+    let settings_btn = gtk4::Button::from_icon_name("emblem-system-symbolic");
+    settings_btn.set_tooltip_text(Some("Settings"));
+    header.pack_start(&settings_btn);
 
     let prev_btn = gtk4::Button::from_icon_name("go-previous-symbolic");
     prev_btn.set_tooltip_text(Some("Previous Page (Left Arrow, Page Up)"));
@@ -130,14 +154,20 @@ fn build_ui(app: &adw::Application, opener: &Rc<RefCell<Option<OpenFn>>>) {
     status_page.set_child(Some(&open_status_btn));
     stack.add_named(&status_page, Some("empty"));
 
-    let picture = gtk4::Picture::new();
-    picture.set_can_shrink(true);
-    picture.set_content_fit(gtk4::ContentFit::Contain);
-    picture.set_halign(gtk4::Align::Fill);
-    picture.set_valign(gtk4::Align::Fill);
-    picture.set_hexpand(true);
-    picture.set_vexpand(true);
-    stack.add_named(&picture, Some("reader"));
+    let reader_box = gtk4::Box::new(gtk4::Orientation::Horizontal, 8);
+    reader_box.set_halign(gtk4::Align::Fill);
+    reader_box.set_valign(gtk4::Align::Fill);
+    reader_box.set_hexpand(true);
+    reader_box.set_vexpand(true);
+    reader_box.set_margin_start(4);
+    reader_box.set_margin_end(4);
+
+    let picture_left = make_page_picture();
+    let picture_right = make_page_picture();
+    picture_right.set_visible(false);
+    reader_box.append(&picture_left);
+    reader_box.append(&picture_right);
+    stack.add_named(&reader_box, Some("reader"));
 
     toast_overlay.set_child(Some(&stack));
     toolbar_view.set_content(Some(&toast_overlay));
@@ -148,11 +178,14 @@ fn build_ui(app: &adw::Application, opener: &Rc<RefCell<Option<OpenFn>>>) {
         current_page: 0,
         last_scroll: Instant::now(),
     }));
+    let settings = Rc::new(RefCell::new(AppSettings::default()));
 
-    // Helper closure to show a page
+    // Helper closure to show a page / spread for the current reading mode.
     let show_page = {
         let state = state.clone();
-        let picture = picture.clone();
+        let settings = settings.clone();
+        let picture_left = picture_left.clone();
+        let picture_right = picture_right.clone();
         let window_title = window_title.clone();
         let window = window.clone();
         let prev_btn = prev_btn.clone();
@@ -161,57 +194,144 @@ fn build_ui(app: &adw::Application, opener: &Rc<RefCell<Option<OpenFn>>>) {
         let toast_overlay = toast_overlay.clone();
 
         Rc::new(move |page_idx: usize| {
-            let (bytes_res, title, page_count) = {
+            let two_page = settings.borrow().reading.mode.is_two_page();
+            let (title, page_count, view) = {
                 let st = state.borrow();
                 let Some(archive) = st.archive.as_ref() else {
                     return;
                 };
-
-                if page_idx >= archive.page_count() {
+                let page_count = archive.page_count();
+                let Some(view) = view_for_page(page_idx, page_count, two_page) else {
                     return;
-                }
-
-                (
-                    archive.read_page(page_idx),
-                    archive.title.clone(),
-                    archive.page_count(),
-                )
+                };
+                (archive.title.clone(), page_count, view)
             };
 
-            match bytes_res {
-                Ok(bytes) => {
-                    let gbytes = glib::Bytes::from(&bytes);
-                    match gtk4::gdk::Texture::from_bytes(&gbytes) {
+            let read_page = |idx: usize| -> Result<Vec<u8>, String> {
+                let st = state.borrow();
+                let archive = st.archive.as_ref().ok_or_else(|| "no archive".to_string())?;
+                archive.read_page(idx).map_err(|e| e.to_string())
+            };
+
+            let apply_left = |bytes: &[u8]| -> Result<(), String> {
+                let texture = load_texture(bytes).map_err(|e| e.to_string())?;
+                picture_left.set_paintable(Some(&texture));
+                Ok(())
+            };
+
+            match view {
+                PageView::Single(p) => match read_page(p) {
+                    Ok(bytes) => {
+                        if let Err(e) = apply_left(&bytes) {
+                            toast_overlay.add_toast(adw::Toast::new(&format!(
+                                "Failed to decode page {}: {e}",
+                                p + 1
+                            )));
+                            return;
+                        }
+                        picture_right.set_paintable(gtk4::gdk::Paintable::NONE);
+                        picture_right.set_visible(false);
+                        state.borrow_mut().current_page = p;
+                        window_title.set_title(&title);
+                        window_title.set_subtitle(&format!("Page {} of {}", p + 1, page_count));
+                        window.set_title(Some(&format!("{} — {}", title, APP_TITLE)));
+                        prev_btn.set_sensitive(can_go_prev(p, page_count, two_page));
+                        next_btn.set_sensitive(can_go_next(p, page_count, two_page));
+                        stack.set_visible_child_name("reader");
+                    }
+                    Err(e) => {
+                        toast_overlay.add_toast(adw::Toast::new(&format!(
+                            "Failed to read page {}: {e}",
+                            p + 1
+                        )));
+                    }
+                },
+                PageView::Spread(left, right) => {
+                    let left_bytes = match read_page(left) {
+                        Ok(b) => b,
+                        Err(e) => {
+                            toast_overlay.add_toast(adw::Toast::new(&format!(
+                                "Failed to read page {}: {e}",
+                                left + 1
+                            )));
+                            return;
+                        }
+                    };
+                    let right_bytes = match read_page(right) {
+                        Ok(b) => b,
+                        Err(e) => {
+                            toast_overlay.add_toast(adw::Toast::new(&format!(
+                                "Failed to read page {}: {e}",
+                                right + 1
+                            )));
+                            return;
+                        }
+                    };
+                    if let Err(e) = apply_left(&left_bytes) {
+                        toast_overlay.add_toast(adw::Toast::new(&format!(
+                            "Failed to decode page {}: {e}",
+                            left + 1
+                        )));
+                        return;
+                    }
+                    match load_texture(&right_bytes) {
                         Ok(texture) => {
-                            picture.set_paintable(Some(&texture));
-                            state.borrow_mut().current_page = page_idx;
-                            window_title.set_title(&title);
-                            window_title.set_subtitle(&format!(
-                                "Page {} of {}",
-                                page_idx + 1,
-                                page_count
-                            ));
-                            window.set_title(Some(&format!("{} — {}", title, APP_TITLE)));
-                            prev_btn.set_sensitive(page_idx > 0);
-                            next_btn.set_sensitive(page_idx + 1 < page_count);
-                            stack.set_visible_child_name("reader");
+                            picture_right.set_paintable(Some(&texture));
+                            picture_right.set_visible(true);
                         }
                         Err(e) => {
                             toast_overlay.add_toast(adw::Toast::new(&format!(
-                                "Failed to decode page {}: {}",
-                                page_idx + 1,
-                                e
+                                "Failed to decode page {}: {e}",
+                                right + 1
                             )));
+                            return;
                         }
                     }
+                    state.borrow_mut().current_page = left;
+                    window_title.set_title(&title);
+                    window_title.set_subtitle(&format!(
+                        "Pages {}–{} of {}",
+                        left + 1,
+                        right + 1,
+                        page_count
+                    ));
+                    window.set_title(Some(&format!("{} — {}", title, APP_TITLE)));
+                    prev_btn.set_sensitive(can_go_prev(left, page_count, two_page));
+                    next_btn.set_sensitive(can_go_next(left, page_count, two_page));
+                    stack.set_visible_child_name("reader");
                 }
-                Err(e) => {
-                    toast_overlay.add_toast(adw::Toast::new(&format!(
-                        "Failed to read page {}: {}",
-                        page_idx + 1,
-                        e
-                    )));
-                }
+            }
+        })
+    };
+
+    let go_prev = {
+        let state = state.clone();
+        let settings = settings.clone();
+        let show_page = show_page.clone();
+        Rc::new(move || {
+            let two_page = settings.borrow().reading.mode.is_two_page();
+            let st = state.borrow();
+            let cur = st.current_page;
+            let count = st.archive.as_ref().map(|a| a.page_count()).unwrap_or(0);
+            drop(st);
+            if let Some(prev) = prev_anchor(cur, count, two_page) {
+                show_page(prev);
+            }
+        })
+    };
+
+    let go_next = {
+        let state = state.clone();
+        let settings = settings.clone();
+        let show_page = show_page.clone();
+        Rc::new(move || {
+            let two_page = settings.borrow().reading.mode.is_two_page();
+            let st = state.borrow();
+            let cur = st.current_page;
+            let count = st.archive.as_ref().map(|a| a.page_count()).unwrap_or(0);
+            drop(st);
+            if let Some(next) = next_anchor(cur, count, two_page) {
+                show_page(next);
             }
         })
     };
@@ -314,29 +434,24 @@ fn build_ui(app: &adw::Application, opener: &Rc<RefCell<Option<OpenFn>>>) {
         move |_| prompt()
     });
 
-    prev_btn.connect_clicked({
-        let state = state.clone();
+    settings_btn.connect_clicked({
+        let window = window.clone();
+        let settings = settings.clone();
         let show_page = show_page.clone();
+        let state = state.clone();
         move |_| {
-            let cur = state.borrow().current_page;
-            if cur > 0 {
-                show_page(cur - 1);
-            }
+            open_settings_dialog(&window, &settings, &show_page, &state);
         }
     });
 
+    prev_btn.connect_clicked({
+        let go_prev = go_prev.clone();
+        move |_| go_prev()
+    });
+
     next_btn.connect_clicked({
-        let state = state.clone();
-        let show_page = show_page.clone();
-        move |_| {
-            let st = state.borrow();
-            let cur = st.current_page;
-            let count = st.archive.as_ref().map(|a| a.page_count()).unwrap_or(0);
-            if cur + 1 < count {
-                drop(st);
-                show_page(cur + 1);
-            }
-        }
+        let go_next = go_next.clone();
+        move |_| go_next()
     });
 
     fullscreen_btn.connect_clicked({
@@ -350,38 +465,26 @@ fn build_ui(app: &adw::Application, opener: &Rc<RefCell<Option<OpenFn>>>) {
         }
     });
 
-    // Gesture click on picture: left 40% = prev, right 40% = next
+    // Gesture click on reader: left 40% = prev, right 40% = next
     let click_gesture = gtk4::GestureClick::new();
     click_gesture.connect_pressed({
-        let state = state.clone();
-        let show_page = show_page.clone();
-        let picture = picture.clone();
+        let go_prev = go_prev.clone();
+        let go_next = go_next.clone();
+        let reader_box = reader_box.clone();
         move |_, _, x, _| {
-            let width = picture.width() as f64;
+            let width = reader_box.width() as f64;
             if width <= 0.0 {
                 return;
             }
             let ratio = x / width;
-            let st = state.borrow();
-            let cur = st.current_page;
-            let count = st.archive.as_ref().map(|a| a.page_count()).unwrap_or(0);
-            if count == 0 {
-                return;
-            }
             if ratio < 0.4 {
-                if cur > 0 {
-                    drop(st);
-                    show_page(cur - 1);
-                }
+                go_prev();
             } else if ratio > 0.6 {
-                if cur + 1 < count {
-                    drop(st);
-                    show_page(cur + 1);
-                }
+                go_next();
             }
         }
     });
-    picture.add_controller(click_gesture);
+    reader_box.add_controller(click_gesture);
 
     // Mouse scroll controller with debounce
     let scroll_controller = gtk4::EventControllerScroll::new(
@@ -389,7 +492,8 @@ fn build_ui(app: &adw::Application, opener: &Rc<RefCell<Option<OpenFn>>>) {
     );
     scroll_controller.connect_scroll({
         let state = state.clone();
-        let show_page = show_page.clone();
+        let go_prev = go_prev.clone();
+        let go_next = go_next.clone();
         move |_, _, dy| {
             let mut st = state.borrow_mut();
             let now = Instant::now();
@@ -397,17 +501,15 @@ fn build_ui(app: &adw::Application, opener: &Rc<RefCell<Option<OpenFn>>>) {
                 return glib::Propagation::Stop;
             }
             st.last_scroll = now;
-            let cur = st.current_page;
-            let count = st.archive.as_ref().map(|a| a.page_count()).unwrap_or(0);
-            if count == 0 {
+            let has_archive = st.archive.is_some();
+            drop(st);
+            if !has_archive {
                 return glib::Propagation::Proceed;
             }
-            if dy > 0.0 && cur + 1 < count {
-                drop(st);
-                show_page(cur + 1);
-            } else if dy < 0.0 && cur > 0 {
-                drop(st);
-                show_page(cur - 1);
+            if dy > 0.0 {
+                go_next();
+            } else if dy < 0.0 {
+                go_prev();
             }
             glib::Propagation::Stop
         }
@@ -419,6 +521,8 @@ fn build_ui(app: &adw::Application, opener: &Rc<RefCell<Option<OpenFn>>>) {
     key_controller.connect_key_pressed({
         let state = state.clone();
         let show_page = show_page.clone();
+        let go_prev = go_prev.clone();
+        let go_next = go_next.clone();
         let window = window.clone();
         let prompt_open = prompt_open_dialog.clone();
 
@@ -436,10 +540,7 @@ fn build_ui(app: &adw::Application, opener: &Rc<RefCell<Option<OpenFn>>>) {
                 | gtk4::gdk::Key::BackSpace
                 | gtk4::gdk::Key::h
                 | gtk4::gdk::Key::k => {
-                    let cur = state.borrow().current_page;
-                    if cur > 0 {
-                        show_page(cur - 1);
-                    }
+                    go_prev();
                     glib::Propagation::Stop
                 }
                 gtk4::gdk::Key::Right
@@ -447,13 +548,7 @@ fn build_ui(app: &adw::Application, opener: &Rc<RefCell<Option<OpenFn>>>) {
                 | gtk4::gdk::Key::space
                 | gtk4::gdk::Key::l
                 | gtk4::gdk::Key::j => {
-                    let st = state.borrow();
-                    let cur = st.current_page;
-                    let count = st.archive.as_ref().map(|a| a.page_count()).unwrap_or(0);
-                    if cur + 1 < count {
-                        drop(st);
-                        show_page(cur + 1);
-                    }
+                    go_next();
                     glib::Propagation::Stop
                 }
                 gtk4::gdk::Key::Home => {
@@ -511,6 +606,103 @@ fn build_ui(app: &adw::Application, opener: &Rc<RefCell<Option<OpenFn>>>) {
     window.add_controller(drop_target);
 
     window.present();
+}
+
+/// Preferences dialog (not ShortcutsDialog — that widget is for keyboard
+/// shortcut lists and cannot host SwitchRows / preference groups).
+fn open_settings_dialog(
+    window: &adw::ApplicationWindow,
+    settings: &Rc<RefCell<AppSettings>>,
+    show_page: &Rc<impl Fn(usize) + 'static>,
+    state: &Rc<RefCell<AppState>>,
+) {
+    let dialog = adw::PreferencesDialog::new();
+    dialog.set_title("Settings");
+    dialog.set_search_enabled(false);
+
+    let page = adw::PreferencesPage::new();
+    page.set_title("General");
+    page.set_icon_name(Some("preferences-system-symbolic"));
+
+    let reading_group = adw::PreferencesGroup::new();
+    reading_group.set_title("Reading");
+
+    let single_row = adw::SwitchRow::new();
+    single_row.set_title("Single-page");
+    single_row.set_subtitle("One page at a time");
+
+    let two_row = adw::SwitchRow::new();
+    two_row.set_title("Two-page spreads");
+    two_row.set_subtitle("Facing pages; cover and back cover stay alone");
+
+    {
+        let mode = settings.borrow().reading.mode;
+        single_row.set_active(mode == ReadingMode::SinglePage);
+        two_row.set_active(mode == ReadingMode::TwoPageSpreads);
+    }
+
+    let updating = Rc::new(Cell::new(false));
+
+    single_row.connect_active_notify({
+        let two_row = two_row.clone();
+        let settings = settings.clone();
+        let show_page = show_page.clone();
+        let state = state.clone();
+        let updating = updating.clone();
+        move |row| {
+            if updating.get() {
+                return;
+            }
+            if row.is_active() {
+                updating.set(true);
+                two_row.set_active(false);
+                updating.set(false);
+                settings.borrow_mut().reading.mode = ReadingMode::SinglePage;
+                let page = state.borrow().current_page;
+                if state.borrow().archive.is_some() {
+                    show_page(page);
+                }
+            } else if !two_row.is_active() {
+                // Exactly one mode must stay on.
+                updating.set(true);
+                row.set_active(true);
+                updating.set(false);
+            }
+        }
+    });
+
+    two_row.connect_active_notify({
+        let single_row = single_row.clone();
+        let settings = settings.clone();
+        let show_page = show_page.clone();
+        let state = state.clone();
+        let updating = updating.clone();
+        move |row| {
+            if updating.get() {
+                return;
+            }
+            if row.is_active() {
+                updating.set(true);
+                single_row.set_active(false);
+                updating.set(false);
+                settings.borrow_mut().reading.mode = ReadingMode::TwoPageSpreads;
+                let page = state.borrow().current_page;
+                if state.borrow().archive.is_some() {
+                    show_page(page);
+                }
+            } else if !single_row.is_active() {
+                updating.set(true);
+                row.set_active(true);
+                updating.set(false);
+            }
+        }
+    });
+
+    reading_group.add(&single_row);
+    reading_group.add(&two_row);
+    page.add(&reading_group);
+    dialog.add(&page);
+    dialog.present(Some(window));
 }
 
 /// Pelta's Linux shell is Wayland only. Never fall back to X11/XWayland.
