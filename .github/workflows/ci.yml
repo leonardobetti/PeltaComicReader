@@ -1,13 +1,16 @@
 name: CI
 
+# Only the landing site runs on GitHub Actions.
+# Tauri, Capacitor, and Flatpak builds run locally via scripts/ci-local.sh
+# (and platform-specific package scripts). See README.md → Local CI.
+
 on:
   push:
     branches: [master, main]
   pull_request:
 
 jobs:
-  # Fast gate: lockfile + web reader + landing site.
-  web-assets:
+  landing-site:
     runs-on: ubuntu-22.04
     steps:
       - name: Checkout
@@ -20,68 +23,6 @@ jobs:
 
       - name: Install dependencies
         run: bun install --frozen-lockfile
-
-      - name: Build web reader
-        run: bun run build:web
 
       - name: Build landing site
         run: bun run build:site
-
-  # Linux GNOME Flatpak must stay Wayland only (no x11 / fallback-x11).
-  linux-gnome-wayland-only:
-    runs-on: ubuntu-22.04
-    steps:
-      - name: Checkout
-        uses: actions/checkout@v5
-
-      - name: Flatpak finish-args have no X11
-        run: |
-          manifest=apps/linux-gnome/packaging/com.pelta.ComicReader.yml
-          # finish-args block: from "finish-args:" to the next top-level key.
-          args=$(awk '/^finish-args:/{f=1;next} f&&/^[^[:space:]-]/{f=0} f' "$manifest")
-          echo "$args"
-          if echo "$args" | grep -qi 'x11'; then
-            echo "::error file=$manifest::finish-args must not mention x11 (Wayland only)"
-            exit 1
-          fi
-          if ! echo "$args" | grep -q -- '--socket=wayland'; then
-            echo "::error file=$manifest::finish-args must include --socket=wayland"
-            exit 1
-          fi
-
-  # Desktop Tauri builds — macOS + Windows only (Linux ships as Flatpak).
-  desktop:
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - platform: macos-latest
-          - platform: windows-latest
-
-    runs-on: ${{ matrix.platform }}
-
-    steps:
-      - name: Checkout
-        uses: actions/checkout@v5
-
-      - name: Setup Bun
-        uses: oven-sh/setup-bun@v2
-        with:
-          bun-version: latest
-
-      - name: Setup Rust
-        uses: dtolnay/rust-toolchain@stable
-
-      - name: Rust cache
-        uses: swatinem/rust-cache@v2
-        with:
-          workspaces: "./apps/tauri/src-tauri -> target"
-
-      - name: Install dependencies
-        run: bun install --frozen-lockfile
-
-      - name: Build desktop app
-        working-directory: apps/tauri
-        run: bun run tauri build
-        env:
-          CI: true

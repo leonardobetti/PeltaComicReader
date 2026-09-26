@@ -122,14 +122,17 @@ bun run check
 
 ## Local CI
 
-When GitHub Actions is unavailable, run the same checks locally (Linux):
+Desktop (Tauri), Linux Flatpak, and Capacitor builds are **local only** — they are not run on GitHub Actions. The only Actions workflow is the landing-site build (`.github/workflows/ci.yml`).
+
+On Linux, mirror the old full CI locally:
 
 ```bash
-bash scripts/ci-local.sh            # mirrors .github/workflows/ci.yml
+bash scripts/ci-local.sh            # install + web + site + linux-gnome checks
 bash scripts/ci-local.sh --flatpak  # also builds the linux-gnome Flatpak
+bash scripts/ci-local.sh --tauri-check  # optional: cargo check apps/tauri
 ```
 
-It runs `bun install --frozen-lockfile`, the web and site builds, the Flatpak "no X11" check (`scripts/check-flatpak-no-x11.sh`) and a linux-gnome `cargo check`. It then prints a PASS/FAIL/SKIP summary and exits non-zero on failure. The Tauri desktop build is skipped (macOS/Windows only in CI). Optional flags: `--lint` (Biome) and `--tauri-check` (Linux `cargo check` of `apps/tauri/src-tauri`). Keep the script in step with `ci.yml` when either changes.
+It runs `bun install --frozen-lockfile`, the web and site builds, the Flatpak "no X11" check (`scripts/check-flatpak-no-x11.sh`) and a linux-gnome `cargo check`. It then prints a PASS/FAIL/SKIP summary and exits non-zero on failure. Optional flags: `--lint` (Biome) and `--tauri-check`. Keep the script useful when packaging changes.
 
 ## Notes
 

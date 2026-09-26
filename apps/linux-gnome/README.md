@@ -99,9 +99,8 @@ apps/linux-gnome/
     └── generate-icons.mjs    # SVG → hicolor PNG + scalable
 ```
 
-CI: `.github/workflows/release-linux-flatpak.yml`  
-Artifact / release asset: `pelta-comic-reader-x86_64.flatpak`  
-Rolling prerelease tag: `linux-flatpak-latest` (workflow_dispatch)
+Packaging: build Flatpak locally (see below). Not run on GitHub Actions.  
+Artifact name: `pelta-comic-reader-x86_64.flatpak`
 
 ---
 
@@ -187,6 +186,8 @@ meson setup _build -Dprofile=development && meson compile -C _build
 
 ### Flatpak (CI or local)
 
+### Local Flatpak build
+
 ```bash
 bun run sync:linux-gnome
 bun run --filter @pelta/linux-gnome icons
@@ -195,34 +196,31 @@ flatpak-builder --user --force-clean --install build-dir com.pelta.ComicReader.y
 flatpak run com.pelta.ComicReader
 ```
 
-### GitHub Actions
+Or via the monorepo helper:
 
-Workflow: **Release Linux Flatpak** (`workflow_dispatch` or tag `v*`).
+```bash
+bash scripts/ci-local.sh --flatpak
+```
 
-- Image: `gnome-50`
-- Uploads raw `.flatpak` (`actions/upload-artifact@v7` with `archive: false`) — not a zip envelope
-- Tags: attaches to the GitHub Release
-- Dispatch: updates prerelease `linux-flatpak-latest`
-
-Install:
+Install a pre-built bundle if you have one:
 
 ```bash
 flatpak install --user pelta-comic-reader-x86_64.flatpak
 flatpak run com.pelta.ComicReader
 ```
 
+GitHub Actions does **not** build Flatpak; desktop/Flatpak releases are local.
 ---
 
 ## Keeping dependencies updated
 
 | Piece | How |
 |-------|-----|
-| GNOME runtime | Bump `runtime-version` in the YAML **and** CI image tag together (`gnome-49` → `gnome-50` …). Watch Flathub EOL notices. |
+| GNOME runtime | Bump `runtime-version` in the YAML together with your local flatpak-builder image/SDK. Watch Flathub EOL notices. |
 | `gtk4` / `webkit6` | Keep major lines aligned (both 0.11 / 0.6 family today). Always enable a GTK feature set ≥ what webkit6’s gir expects. |
 | `libadwaita` | Crate 0.9 pairs with gtk4 0.11 / glib 0.22. Bump its `v1_x` feature only when the GNOME runtime ships that libadwaita. |
 | `cairo-rs` / glib stack | Transitive; if MSRV rises, bump SDK / rust-stable extension (do not pin ancient GNOME). |
-| `apps/web` | Normal Vite dependency updates; re-sync into linux-gnome before Flatpak CI. |
-| Flatpak action / Bun | Pin intentionally in the workflow; bump deliberately. |
+| `apps/web` | Normal Vite dependency updates; re-sync into linux-gnome before Flatpak builds. |
 
 After crate bumps, prefer verifying APIs against crates.io sources (`Bytes::from_owned`, builder methods) **before** pushing — Mac cannot `cargo check` WebKitGTK without a Linux SDK/container.
 

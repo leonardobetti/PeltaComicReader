@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
-# Local stand-in for .github/workflows/ci.yml (use when GitHub Actions is
-# unavailable). Mirrors the CI jobs, plus a few Linux-only extras.
+# Local packaging / quality pipeline for Tauri, linux-gnome Flatpak, and related
+# checks. GitHub Actions only builds the landing site (.github/workflows/ci.yml).
 #
 # Usage: bash scripts/ci-local.sh [--flatpak] [--lint] [--tauri-check]
 #   --flatpak      also build the linux-gnome Flatpak locally (slow)
-#   --lint         also run Biome lint (not part of ci.yml today)
+#   --lint         also run Biome lint
 #   --tauri-check  also run `cargo check` on apps/tauri/src-tauri (Linux; needs webkit2gtk-4.1)
 # Env: PELTA_FLATPAK_ARGS  extra flatpak-builder args for --flatpak (e.g. "--install")
 set -euo pipefail
@@ -45,13 +45,13 @@ skip() { # skip <name> <reason>
   record "$1" "SKIP ($2)"
 }
 
-# --- ci.yml job: web-assets -------------------------------------------------
-step "web-assets: bun install --frozen-lockfile" bun install --frozen-lockfile
-step "web-assets: build web reader (bun run build:web)" bun run build:web
-step "web-assets: build landing site (bun run build:site, incl. astro check)" bun run build:site
+# --- installs + web/site (local; Actions only builds the landing site) ------
+step "bun install --frozen-lockfile" bun install --frozen-lockfile
+step "build web reader (bun run build:web)" bun run build:web
+step "build landing site (bun run build:site, incl. astro check)" bun run build:site
 
-# --- ci.yml job: desktop (Tauri) ---------------------------------------------
-skip "desktop: Tauri build" "macOS/Windows only in CI"
+# --- Tauri desktop (local; not on GitHub Actions) ---------------------------
+skip "desktop: Tauri build" "run on macOS/Windows locally (or pass --tauri-check)"
 
 # --- Linux extras --------------------------------------------------------------
 if [[ -f apps/linux-gnome/packaging/com.pelta.ComicReader.yml ]]; then
@@ -71,9 +71,9 @@ else
 fi
 
 if [[ $DO_LINT == 1 ]]; then
-  step "biome lint (optional; not in ci.yml)" bun run lint
+  step "biome lint (optional)" bun run lint
 else
-  skip "biome lint (optional; not in ci.yml)" "pass --lint"
+  skip "biome lint (optional)" "pass --lint"
 fi
 
 flatpak_build() {
