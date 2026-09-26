@@ -8,6 +8,7 @@
 //! - Lets GTK scale textures to the widget
 
 mod archive;
+mod image_proc;
 mod reading;
 mod settings;
 
@@ -18,8 +19,9 @@ use std::time::Instant;
 
 use adw::prelude::*;
 use archive::ComicArchive;
+use image_proc::{process_page, CacheKey, ProcessCache, ProcessedPage};
 use reading::{can_go_next, can_go_prev, next_anchor, prev_anchor, view_for_page, PageView};
-use settings::{AppSettings, ReadingMode};
+use settings::{AppSettings, ImageProcessingSettings, ReadingMode, ScalingMode};
 
 const APP_ID: &str = "com.pelta.ComicReader";
 const APP_TITLE: &str = "Pelta Comic Reader";
@@ -91,6 +93,204 @@ fn make_page_picture() -> gtk4::Picture {
 fn load_texture(bytes: &[u8]) -> Result<gtk4::gdk::Texture, glib::Error> {
     let gbytes = glib::Bytes::from(bytes);
     gtk4::gdk::Texture::from_bytes(&gbytes)
+}
+
+fn texture_from_rgba(page: &ProcessedPage) -> gtk4::gdk::MemoryTexture {
+    gtk4::gdk::MemoryTexture::new(
+        page.width as i32,
+        page.height as i32,
+        gtk4::gdk::MemoryFormat::R8g8b8a8,
+        &glib::Bytes::from(&page.rgba),
+        (page.width as usize) * 4,
+    )
+}
+
+/// Widget slot size for display-size processing (never full archive resolution).
+fn slot_size(widget: &impl gtk4::prelude::IsA<gtk4::Widget>, fallback_w: i32, fallback_h: i32) -> (u32, u32) {
+    let w = widget.as_ref().width();
+    let h = widget.as_ref().height();
+    let w = if w > 32 { w } else { fallback_w }.max(1) as u32;
+    let h = if h > 32 { h } else { fallback_h }.max(1) as u32;
+    (w, h)
+}
+
+fn apply_raw_bytes(picture: &gtk4::Picture, bytes: &[u8]) -> Result<(), String> {
+    let texture = load_texture(bytes).map_err(|e| e.to_string())?;
+    picture.set_paintable(Some(&texture));
+    Ok(())
+}
+
+fn apply_processed_page(picture: &gtk4::Picture, page: &ProcessedPage) {
+    let texture = texture_from_rgba(page);
+    picture.set_paintable(Some(&texture));
+}
+
+#[derive(Clone, Copy)]
+enum PictureSlot {
+    Left,
+    Right,
+}
+
+/// Whether `page` is part of the view for the current navigation anchor.
+fn page_still_visible(
+    page: usize,
+    anchor: usize,
+    page_count: usize,
+    two_page: bool,
+) -> Option<PictureSlot> {
+    match view_for_page(anchor, page_count, two_page)? {
+        PageView::Single(p) if p == page => Some(PictureSlot::Left),
+        PageView::Spread(l, _) if l == page => Some(PictureSlot::Left),
+        PageView::Spread(_, r) if r == page => Some(PictureSlot::Right),
+        _ => None,
+    }
+}
+
+fn neighbor_page_indices(anchor: usize, page_count: usize, two_page: bool) -> Vec<usize> {
+    let mut out = Vec::new();
+    let mut push_view = |a: usize| {
+        if let Some(v) = view_for_page(a, page_count, two_page) {
+            match v {
+                PageView::Single(p) => out.push(p),
+                PageView::Spread(l, r) => {
+                    out.push(l);
+                    out.push(r);
+                }
+            }
+        }
+    };
+    if let Some(p) = prev_anchor(anchor, page_count, two_page) {
+        push_view(p);
+    }
+    if let Some(n) = next_anchor(anchor, page_count, two_page) {
+        push_view(n);
+    }
+    out.sort_unstable();
+    out.dedup();
+    out
+}
+
+/// Cache-hit or background-process one visible page.
+///
+/// Never flashes the raw decode: keeps the current paintable until the
+/// processed frame is ready (or shows a spinner when the slot is empty).
+fn schedule_processed_page(
+    page: usize,
+    bytes: Vec<u8>,
+    picture: gtk4::Picture,
+    slot_w: u32,
+    slot_h: u32,
+    img: ImageProcessingSettings,
+    cache: Rc<RefCell<ProcessCache>>,
+    gen_cell: Rc<Cell<u64>>,
+    my_gen: u64,
+    state: Rc<RefCell<AppState>>,
+    settings: Rc<RefCell<AppSettings>>,
+    spinner: gtk4::Spinner,
+    pending: Rc<Cell<u32>>,
+    toast: adw::ToastOverlay,
+) {
+    let key = CacheKey {
+        page,
+        width: slot_w,
+        height: slot_h,
+        scaling: img.scaling,
+        auto_contrast: img.auto_contrast,
+    };
+    if let Some(hit) = cache.borrow_mut().get(&key) {
+        apply_processed_page(&picture, &hit);
+        return;
+    }
+
+    // No raw intermediate frame — hold previous page; spinner only if nothing to show yet.
+    let show_spinner = picture.paintable().is_none();
+    if show_spinner {
+        pending.set(pending.get().saturating_add(1));
+        spinner.set_visible(true);
+        spinner.start();
+    }
+
+    glib::spawn_future_local(async move {
+        let result = gio::spawn_blocking(move || process_page(&bytes, slot_w, slot_h, img)).await;
+        let finish_spinner = || {
+            if !show_spinner {
+                return;
+            }
+            let n = pending.get().saturating_sub(1);
+            pending.set(n);
+            if n == 0 {
+                spinner.stop();
+                spinner.set_visible(false);
+            }
+        };
+        if gen_cell.get() != my_gen {
+            finish_spinner();
+            return;
+        }
+        match result {
+            Ok(Ok(processed)) => {
+                cache.borrow_mut().insert(key, processed.clone());
+                let (anchor, count) = {
+                    let st = state.borrow();
+                    (
+                        st.current_page,
+                        st.archive.as_ref().map(|a| a.page_count()).unwrap_or(0),
+                    )
+                };
+                let two_page = settings.borrow().reading.mode.is_two_page();
+                if page_still_visible(page, anchor, count, two_page).is_some() {
+                    apply_processed_page(&picture, &processed);
+                }
+                finish_spinner();
+            }
+            Ok(Err(e)) => {
+                finish_spinner();
+                toast.add_toast(adw::Toast::new(&format!(
+                    "Image processing failed (page {}): {e}",
+                    page + 1
+                )));
+            }
+            Err(_) => {
+                finish_spinner();
+                toast.add_toast(adw::Toast::new(&format!(
+                    "Image processing task cancelled (page {})",
+                    page + 1
+                )));
+            }
+        }
+    });
+}
+
+/// Warm the LRU cache for a neighbor page without touching Picture widgets.
+fn prefetch_processed_page(
+    page: usize,
+    bytes: Vec<u8>,
+    slot_w: u32,
+    slot_h: u32,
+    img: ImageProcessingSettings,
+    cache: Rc<RefCell<ProcessCache>>,
+    gen_cell: Rc<Cell<u64>>,
+    my_gen: u64,
+) {
+    let key = CacheKey {
+        page,
+        width: slot_w,
+        height: slot_h,
+        scaling: img.scaling,
+        auto_contrast: img.auto_contrast,
+    };
+    if cache.borrow_mut().get(&key).is_some() {
+        return;
+    }
+    glib::spawn_future_local(async move {
+        let result = gio::spawn_blocking(move || process_page(&bytes, slot_w, slot_h, img)).await;
+        if gen_cell.get() != my_gen {
+            return;
+        }
+        if let Ok(Ok(processed)) = result {
+            cache.borrow_mut().insert(key, processed);
+        }
+    });
 }
 
 fn build_ui(app: &adw::Application, opener: &Rc<RefCell<Option<OpenFn>>>) {
@@ -167,7 +367,17 @@ fn build_ui(app: &adw::Application, opener: &Rc<RefCell<Option<OpenFn>>>) {
     picture_right.set_visible(false);
     reader_box.append(&picture_left);
     reader_box.append(&picture_right);
-    stack.add_named(&reader_box, Some("reader"));
+
+    let reader_overlay = gtk4::Overlay::new();
+    reader_overlay.set_child(Some(&reader_box));
+    let process_spinner = gtk4::Spinner::new();
+    process_spinner.set_halign(gtk4::Align::Center);
+    process_spinner.set_valign(gtk4::Align::Center);
+    process_spinner.set_size_request(48, 48);
+    process_spinner.set_visible(false);
+    process_spinner.set_can_target(false);
+    reader_overlay.add_overlay(&process_spinner);
+    stack.add_named(&reader_overlay, Some("reader"));
 
     toast_overlay.set_child(Some(&stack));
     toolbar_view.set_content(Some(&toast_overlay));
@@ -178,12 +388,23 @@ fn build_ui(app: &adw::Application, opener: &Rc<RefCell<Option<OpenFn>>>) {
         current_page: 0,
         last_scroll: Instant::now(),
     }));
-    let settings = Rc::new(RefCell::new(AppSettings::default()));
+    let settings = Rc::new(RefCell::new(AppSettings {
+        reading: Default::default(),
+        image: ImageProcessingSettings::from_env(),
+    }));
+    let process_cache = Rc::new(RefCell::new(ProcessCache::default()));
+    // Bumped only on settings / archive change so neighbor prefetch is not cancelled by page turns.
+    let process_gen = Rc::new(Cell::new(0u64));
+    let process_pending = Rc::new(Cell::new(0u32));
 
     // Helper closure to show a page / spread for the current reading mode.
     let show_page = {
         let state = state.clone();
         let settings = settings.clone();
+        let process_cache = process_cache.clone();
+        let process_gen = process_gen.clone();
+        let process_pending = process_pending.clone();
+        let process_spinner = process_spinner.clone();
         let picture_left = picture_left.clone();
         let picture_right = picture_right.clone();
         let window_title = window_title.clone();
@@ -192,9 +413,11 @@ fn build_ui(app: &adw::Application, opener: &Rc<RefCell<Option<OpenFn>>>) {
         let next_btn = next_btn.clone();
         let stack = stack.clone();
         let toast_overlay = toast_overlay.clone();
+        let reader_box = reader_box.clone();
 
         Rc::new(move |page_idx: usize| {
             let two_page = settings.borrow().reading.mode.is_two_page();
+            let img_settings = settings.borrow().image;
             let (title, page_count, view) = {
                 let st = state.borrow();
                 let Some(archive) = st.archive.as_ref() else {
@@ -213,16 +436,64 @@ fn build_ui(app: &adw::Application, opener: &Rc<RefCell<Option<OpenFn>>>) {
                 archive.read_page(idx).map_err(|e| e.to_string())
             };
 
-            let apply_left = |bytes: &[u8]| -> Result<(), String> {
-                let texture = load_texture(bytes).map_err(|e| e.to_string())?;
-                picture_left.set_paintable(Some(&texture));
-                Ok(())
+            let finish_chrome = |anchor: usize, subtitle: String| {
+                state.borrow_mut().current_page = anchor;
+                window_title.set_title(&title);
+                window_title.set_subtitle(&subtitle);
+                window.set_title(Some(&format!("{} — {}", title, APP_TITLE)));
+                prev_btn.set_sensitive(can_go_prev(anchor, page_count, two_page));
+                next_btn.set_sensitive(can_go_next(anchor, page_count, two_page));
+                stack.set_visible_child_name("reader");
+            };
+
+            // Do not bump process_gen here — that would cancel neighbor prefetch.
+            let my_gen = process_gen.get();
+
+            let win_w = window.default_width().max(window.width()).max(800);
+            let win_h = window.default_height().max(window.height()).max(600);
+
+            let prefetch_neighbors = |anchor: usize, slot_w: u32, slot_h: u32| {
+                for np in neighbor_page_indices(anchor, page_count, two_page) {
+                    if let Ok(nb) = read_page(np) {
+                        prefetch_processed_page(
+                            np,
+                            nb,
+                            slot_w,
+                            slot_h,
+                            img_settings,
+                            process_cache.clone(),
+                            process_gen.clone(),
+                            my_gen,
+                        );
+                    }
+                }
             };
 
             match view {
                 PageView::Single(p) => match read_page(p) {
                     Ok(bytes) => {
-                        if let Err(e) = apply_left(&bytes) {
+                        // Set anchor before async apply so visibility checks see the new page.
+                        finish_chrome(p, format!("Page {} of {}", p + 1, page_count));
+                        if img_settings.needs_processing() {
+                            let (sw, sh) = slot_size(&picture_left, win_w, win_h);
+                            schedule_processed_page(
+                                p,
+                                bytes,
+                                picture_left.clone(),
+                                sw,
+                                sh,
+                                img_settings,
+                                process_cache.clone(),
+                                process_gen.clone(),
+                                my_gen,
+                                state.clone(),
+                                settings.clone(),
+                                process_spinner.clone(),
+                                process_pending.clone(),
+                                toast_overlay.clone(),
+                            );
+                            prefetch_neighbors(p, sw, sh);
+                        } else if let Err(e) = apply_raw_bytes(&picture_left, &bytes) {
                             toast_overlay.add_toast(adw::Toast::new(&format!(
                                 "Failed to decode page {}: {e}",
                                 p + 1
@@ -231,13 +502,6 @@ fn build_ui(app: &adw::Application, opener: &Rc<RefCell<Option<OpenFn>>>) {
                         }
                         picture_right.set_paintable(gtk4::gdk::Paintable::NONE);
                         picture_right.set_visible(false);
-                        state.borrow_mut().current_page = p;
-                        window_title.set_title(&title);
-                        window_title.set_subtitle(&format!("Page {} of {}", p + 1, page_count));
-                        window.set_title(Some(&format!("{} — {}", title, APP_TITLE)));
-                        prev_btn.set_sensitive(can_go_prev(p, page_count, two_page));
-                        next_btn.set_sensitive(can_go_next(p, page_count, two_page));
-                        stack.set_visible_child_name("reader");
                     }
                     Err(e) => {
                         toast_overlay.add_toast(adw::Toast::new(&format!(
@@ -267,38 +531,71 @@ fn build_ui(app: &adw::Application, opener: &Rc<RefCell<Option<OpenFn>>>) {
                             return;
                         }
                     };
-                    if let Err(e) = apply_left(&left_bytes) {
-                        toast_overlay.add_toast(adw::Toast::new(&format!(
-                            "Failed to decode page {}: {e}",
-                            left + 1
-                        )));
-                        return;
-                    }
-                    match load_texture(&right_bytes) {
-                        Ok(texture) => {
-                            picture_right.set_paintable(Some(&texture));
-                            picture_right.set_visible(true);
-                        }
-                        Err(e) => {
+                    finish_chrome(
+                        left,
+                        format!("Pages {}–{} of {}", left + 1, right + 1, page_count),
+                    );
+                    if img_settings.needs_processing() {
+                        let box_w = reader_box.width().max(win_w);
+                        let box_h = reader_box.height().max(win_h);
+                        let slot_w = (box_w / 2).max(1) as u32;
+                        let slot_h = box_h.max(1) as u32;
+                        schedule_processed_page(
+                            left,
+                            left_bytes,
+                            picture_left.clone(),
+                            slot_w,
+                            slot_h,
+                            img_settings,
+                            process_cache.clone(),
+                            process_gen.clone(),
+                            my_gen,
+                            state.clone(),
+                            settings.clone(),
+                            process_spinner.clone(),
+                            process_pending.clone(),
+                            toast_overlay.clone(),
+                        );
+                        schedule_processed_page(
+                            right,
+                            right_bytes,
+                            picture_right.clone(),
+                            slot_w,
+                            slot_h,
+                            img_settings,
+                            process_cache.clone(),
+                            process_gen.clone(),
+                            my_gen,
+                            state.clone(),
+                            settings.clone(),
+                            process_spinner.clone(),
+                            process_pending.clone(),
+                            toast_overlay.clone(),
+                        );
+                        picture_right.set_visible(true);
+                        prefetch_neighbors(left, slot_w, slot_h);
+                    } else {
+                        if let Err(e) = apply_raw_bytes(&picture_left, &left_bytes) {
                             toast_overlay.add_toast(adw::Toast::new(&format!(
                                 "Failed to decode page {}: {e}",
-                                right + 1
+                                left + 1
                             )));
                             return;
                         }
+                        match load_texture(&right_bytes) {
+                            Ok(texture) => {
+                                picture_right.set_paintable(Some(&texture));
+                                picture_right.set_visible(true);
+                            }
+                            Err(e) => {
+                                toast_overlay.add_toast(adw::Toast::new(&format!(
+                                    "Failed to decode page {}: {e}",
+                                    right + 1
+                                )));
+                                return;
+                            }
+                        }
                     }
-                    state.borrow_mut().current_page = left;
-                    window_title.set_title(&title);
-                    window_title.set_subtitle(&format!(
-                        "Pages {}–{} of {}",
-                        left + 1,
-                        right + 1,
-                        page_count
-                    ));
-                    window.set_title(Some(&format!("{} — {}", title, APP_TITLE)));
-                    prev_btn.set_sensitive(can_go_prev(left, page_count, two_page));
-                    next_btn.set_sensitive(can_go_next(left, page_count, two_page));
-                    stack.set_visible_child_name("reader");
                 }
             }
         })
@@ -341,6 +638,10 @@ fn build_ui(app: &adw::Application, opener: &Rc<RefCell<Option<OpenFn>>>) {
         let state = state.clone();
         let show_page = show_page.clone();
         let toast_overlay = toast_overlay.clone();
+        let process_cache = process_cache.clone();
+        let process_gen = process_gen.clone();
+        let process_pending = process_pending.clone();
+        let process_spinner = process_spinner.clone();
 
         Rc::new(move |path: PathBuf| {
             {
@@ -358,6 +659,11 @@ fn build_ui(app: &adw::Application, opener: &Rc<RefCell<Option<OpenFn>>>) {
                         archive.title,
                         archive.page_count()
                     );
+                    process_cache.borrow_mut().clear();
+                    process_gen.set(process_gen.get().wrapping_add(1));
+                    process_pending.set(0);
+                    process_spinner.stop();
+                    process_spinner.set_visible(false);
                     state.borrow_mut().archive = Some(archive);
                     show_page(0);
                 }
@@ -439,8 +745,17 @@ fn build_ui(app: &adw::Application, opener: &Rc<RefCell<Option<OpenFn>>>) {
         let settings = settings.clone();
         let show_page = show_page.clone();
         let state = state.clone();
+        let process_cache = process_cache.clone();
+        let process_gen = process_gen.clone();
         move |_| {
-            open_settings_dialog(&window, &settings, &show_page, &state);
+            open_settings_dialog(
+                &window,
+                &settings,
+                &show_page,
+                &state,
+                &process_cache,
+                &process_gen,
+            );
         }
     });
 
@@ -615,6 +930,8 @@ fn open_settings_dialog(
     settings: &Rc<RefCell<AppSettings>>,
     show_page: &Rc<impl Fn(usize) + 'static>,
     state: &Rc<RefCell<AppState>>,
+    process_cache: &Rc<RefCell<ProcessCache>>,
+    process_gen: &Rc<Cell<u64>>,
 ) {
     let dialog = adw::PreferencesDialog::new();
     dialog.set_title("Settings");
@@ -642,6 +959,21 @@ fn open_settings_dialog(
     }
 
     let updating = Rc::new(Cell::new(false));
+
+    let rerender = {
+        let show_page = show_page.clone();
+        let state = state.clone();
+        let process_cache = process_cache.clone();
+        let process_gen = process_gen.clone();
+        move || {
+            process_cache.borrow_mut().clear();
+            process_gen.set(process_gen.get().wrapping_add(1));
+            let page = state.borrow().current_page;
+            if state.borrow().archive.is_some() {
+                show_page(page);
+            }
+        }
+    };
 
     single_row.connect_active_notify({
         let two_row = two_row.clone();
@@ -701,6 +1033,135 @@ fn open_settings_dialog(
     reading_group.add(&single_row);
     reading_group.add(&two_row);
     page.add(&reading_group);
+
+    // --- Image processing (exactly one option; default is Nothing / GTK scale) ---
+    let image_group = adw::PreferencesGroup::new();
+    image_group.set_title("Image processing");
+
+    let nothing_row = adw::SwitchRow::new();
+    nothing_row.set_title("Nothing (default)");
+    nothing_row.set_subtitle("GTK scales the texture");
+
+    let lanczos_row = adw::SwitchRow::new();
+    lanczos_row.set_title("Lanczos3 (experimental)");
+    lanczos_row.set_subtitle("Linear-light Lanczos3 resize to display size");
+
+    let mitchell_row = adw::SwitchRow::new();
+    mitchell_row.set_title("Mitchell-Netravali / Catmull-Rom");
+    mitchell_row.set_subtitle("Coming soon");
+    mitchell_row.set_sensitive(false);
+    // Keep the inactive switch visually off; enabling later is a one-line wiring change.
+    mitchell_row.set_active(false);
+
+    let contrast_row = adw::SwitchRow::new();
+    contrast_row.set_title("Auto contrast");
+    contrast_row.set_subtitle("CLAHE on luminance (tile-based, clip-limited)");
+
+    {
+        let img = settings.borrow().image;
+        // Exactly one exclusive choice: custom scaling XOR auto-contrast XOR nothing.
+        let contrast = img.auto_contrast;
+        nothing_row.set_active(!contrast && img.scaling == ScalingMode::Nothing);
+        lanczos_row.set_active(!contrast && img.scaling == ScalingMode::Lanczos3);
+        // MitchellNetravali stays insensitive / off until implemented.
+        contrast_row.set_active(contrast);
+    }
+
+    let scale_updating = Rc::new(Cell::new(false));
+
+    nothing_row.connect_active_notify({
+        let lanczos_row = lanczos_row.clone();
+        let contrast_row = contrast_row.clone();
+        let settings = settings.clone();
+        let updating = scale_updating.clone();
+        let rerender = rerender.clone();
+        move |row| {
+            if updating.get() {
+                return;
+            }
+            if row.is_active() {
+                updating.set(true);
+                lanczos_row.set_active(false);
+                contrast_row.set_active(false);
+                updating.set(false);
+                {
+                    let mut s = settings.borrow_mut();
+                    s.image.scaling = ScalingMode::Nothing;
+                    s.image.auto_contrast = false;
+                }
+                rerender();
+            } else if !lanczos_row.is_active() && !contrast_row.is_active() {
+                updating.set(true);
+                row.set_active(true);
+                updating.set(false);
+            }
+        }
+    });
+
+    lanczos_row.connect_active_notify({
+        let nothing_row = nothing_row.clone();
+        let contrast_row = contrast_row.clone();
+        let settings = settings.clone();
+        let updating = scale_updating.clone();
+        let rerender = rerender.clone();
+        move |row| {
+            if updating.get() {
+                return;
+            }
+            if row.is_active() {
+                updating.set(true);
+                nothing_row.set_active(false);
+                contrast_row.set_active(false);
+                updating.set(false);
+                {
+                    let mut s = settings.borrow_mut();
+                    s.image.scaling = ScalingMode::Lanczos3;
+                    s.image.auto_contrast = false;
+                }
+                rerender();
+            } else if !nothing_row.is_active() && !contrast_row.is_active() {
+                updating.set(true);
+                row.set_active(true);
+                updating.set(false);
+            }
+        }
+    });
+
+    contrast_row.connect_active_notify({
+        let nothing_row = nothing_row.clone();
+        let lanczos_row = lanczos_row.clone();
+        let settings = settings.clone();
+        let updating = scale_updating.clone();
+        let rerender = rerender.clone();
+        move |row| {
+            if updating.get() {
+                return;
+            }
+            if row.is_active() {
+                updating.set(true);
+                nothing_row.set_active(false);
+                lanczos_row.set_active(false);
+                updating.set(false);
+                {
+                    let mut s = settings.borrow_mut();
+                    s.image.scaling = ScalingMode::Nothing;
+                    s.image.auto_contrast = true;
+                }
+                rerender();
+            } else if !nothing_row.is_active() && !lanczos_row.is_active() {
+                updating.set(true);
+                row.set_active(true);
+                updating.set(false);
+            }
+        }
+    });
+
+    image_group.add(&nothing_row);
+    image_group.add(&lanczos_row);
+    image_group.add(&mitchell_row);
+    image_group.add(&contrast_row);
+    page.add(&image_group);
+
     dialog.add(&page);
     dialog.present(Some(window));
 }
