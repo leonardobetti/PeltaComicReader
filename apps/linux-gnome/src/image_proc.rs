@@ -1,7 +1,8 @@
-//! Opt-in page image processing: linear-light Lanczos3 and CLAHE auto-contrast.
+//! Opt-in page image processing: linear-light Lanczos3 or CLAHE auto-contrast.
 //!
-//! Everything is off by default. When enabled, work runs at display size only,
-//! off the UI thread, with a small bounded cache (CRP-053: no unbounded buffers).
+//! Exactly one mode is active in the UI (Nothing / Lanczos3 / Auto contrast).
+//! When enabled, work runs at display size only, off the UI thread, with a
+//! small bounded cache (CRP-053: no unbounded buffers).
 
 use std::collections::HashMap;
 
@@ -14,8 +15,8 @@ use image::{DynamicImage, RgbaImage};
 
 use crate::settings::{ImageProcessingSettings, ScalingMode};
 
-/// Hard cap on cached processed pages (visible pages + a little headroom).
-const CACHE_CAP: usize = 4;
+/// Hard cap on cached processed pages (visible + neighbors + headroom).
+const CACHE_CAP: usize = 6;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct CacheKey {
@@ -354,10 +355,21 @@ mod tests {
             1200,
             ImageProcessingSettings {
                 scaling: ScalingMode::Lanczos3,
-                auto_contrast: true,
+                auto_contrast: false,
             },
         )
         .expect("after");
+
+        let after_clahe = process_page(
+            &bytes,
+            900,
+            1200,
+            ImageProcessingSettings {
+                scaling: ScalingMode::Nothing,
+                auto_contrast: true,
+            },
+        )
+        .expect("after clahe");
 
         fn crop_center(rgba: &[u8], w: u32, h: u32, cw: u32, ch: u32) -> image::RgbaImage {
             let x0 = w.saturating_sub(cw) / 2;
@@ -391,14 +403,24 @@ mod tests {
             crop_h,
         );
         let after_crop = crop_center(&after.rgba, after.width, after.height, crop_w, crop_h);
+        let clahe_crop = crop_center(
+            &after_clahe.rgba,
+            after_clahe.width,
+            after_clahe.height,
+            crop_w,
+            crop_h,
+        );
         let _ = before; // unused intentionally (display path)
         std::fs::create_dir_all(&out_dir).ok();
         before_crop
             .save(format!("{out_dir}/before-gtk-ish-crop.png"))
             .expect("save before");
         after_crop
-            .save(format!("{out_dir}/after-lanczos3-clahe-crop.png"))
+            .save(format!("{out_dir}/after-lanczos3-crop.png"))
             .expect("save after");
+        clahe_crop
+            .save(format!("{out_dir}/after-clahe-crop.png"))
+            .expect("save clahe");
         eprintln!("Wrote crops to {out_dir}");
     }
 }

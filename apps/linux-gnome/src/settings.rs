@@ -49,7 +49,8 @@ impl ScalingMode {
 #[derive(Debug, Clone, Copy, Default)]
 pub struct ImageProcessingSettings {
     pub scaling: ScalingMode,
-    /// CLAHE on luminance; combines with any scaling option.
+    /// CLAHE on luminance. Mutually exclusive with Lanczos3 / Mitchell in the UI
+    /// (exactly one of Nothing, Lanczos3, Mitchell, or Auto contrast is on).
     pub auto_contrast: bool,
 }
 
@@ -59,14 +60,15 @@ impl ImageProcessingSettings {
         self.scaling.needs_custom_resize() || self.auto_contrast
     }
 
-    /// Optional soak-test overrides: `PELTA_LANCZOS3=1` and/or `PELTA_AUTO_CONTRAST=1`.
-    /// Defaults remain off when unset (production UX unchanged).
+    /// Optional soak-test overrides: `PELTA_LANCZOS3=1` or `PELTA_AUTO_CONTRAST=1`.
+    /// Defaults remain Nothing when unset. Exclusive: Lanczos wins if both set.
     pub fn from_env() -> Self {
         let mut s = Self::default();
         if std::env::var_os("PELTA_LANCZOS3").is_some() {
             s.scaling = ScalingMode::Lanczos3;
-        }
-        if std::env::var_os("PELTA_AUTO_CONTRAST").is_some() {
+            s.auto_contrast = false;
+        } else if std::env::var_os("PELTA_AUTO_CONTRAST").is_some() {
+            s.scaling = ScalingMode::Nothing;
             s.auto_contrast = true;
         }
         s
