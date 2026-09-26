@@ -10,6 +10,12 @@ const data = [
     lightText: true,
   },
   {
+    category: 'Single or double page view. Rotate to landscape for 2page view',
+    title: 'Page care',
+    src: '/page_care.png',
+    lightText: false,
+  },
+  {
     category: 'Lanczos resampling, auto contrast, matte matches border colour',
     title: 'Image processing',
     src: '/image_processing.jpg',
@@ -27,13 +33,6 @@ const data = [
     src: '/zumbies.jpg',
     lightText: true,
   },
-  {
-    category: 'Single or double page view. Rotate to landscape for 2page view',
-    title: 'Page care',
-    src: '/page_care.png',
-    lightText: false,
-  },
-
   {
     category: 'Rust tech on the back end. Yes, runs where you already are',
     title: 'Modern stack',

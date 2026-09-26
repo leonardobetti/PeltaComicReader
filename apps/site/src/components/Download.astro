@@ -2,23 +2,25 @@
 const downloads = [
   {
     platform: 'macOS',
-    filename: 'Pelta_0.1.2_universal.dmg',
-    version: 'v0.1.2',
+    filename: 'peltacbr_0.2.dmg',
+    extension: '.dmg',
+    version: 'v0.2',
   },
   {
     platform: 'Windows',
-    filename: 'Pelta_0.1.2_x64.msi',
-    version: 'v0.1.2',
+    filename: 'peltacbr_0.2.msi',
+    extension: '.msi',
+    version: 'v0.2',
   },
   {
     platform: 'Linux',
-    filename: 'pelta-comic-reader-x86_64.flatpak',
-    version: 'v0.1.6',
+    filename: 'peltacbr_0.2.flatpak',
+    extension: '.flatpak',
+    version: 'v0.2',
   },
   {
     platform: 'Android',
-    filename: 'pelta-comic-reader-0.1.4-capacitor.apk',
-    version: 'v0.1.4',
+    soon: true,
   },
   {
     platform: 'iOS',
@@ -27,12 +29,9 @@ const downloads = [
   {
     platform: 'WebApp (Browser)',
     href: 'https://pelta-comic-web.vercel.app/',
-    version: 'Open now',
+    version: 'v0.2 | Open',
   },
 ] as const;
-
-const releaseBase =
-  'https://github.com/leonardobetti/PeltaComicReader/releases/latest/download';
 ---
 
 <section class="px-6 py-32" id="download">
@@ -42,7 +41,7 @@ const releaseBase =
         Download for free
       </h2>
       <p class="fl-text-lg/xl text-gray-600">
-        Available for macOS, Windows, Linux, and Android
+        Available for macOS, Windows, Linux, and the browser
       </p>
     </div>
 
@@ -55,17 +54,52 @@ const releaseBase =
               <div class="text-sm italic text-gray-400">Coming soon</div>
             </div>
           </div>
-        ) : (
+        ) : 'href' in dl ? (
           <a
-            href={'href' in dl ? dl.href : `${releaseBase}/${'filename' in dl ? dl.filename : ''}`}
-            target={'href' in dl ? '_blank' : undefined}
-            rel={'href' in dl ? 'noopener noreferrer' : undefined}
-            class="block rounded-2xl border border-gray-200 bg-white p-8 text-left transition-all duration-200 hover:border-gray-300 hover:shadow-lg"
+            href={dl.href}
+            target="_blank"
+            rel="noopener noreferrer"
+            class="block rounded-2xl border border-gray-200 bg-white p-8 text-left transition-all duration-200 hover:border-gray-200 hover:shadow-md"
           >
             <div class="space-y-4">
               <div class="fl-text-base/lg font-medium text-gray-900">{dl.platform}</div>
-              <div class="text-sm text-gray-500">{'version' in dl ? dl.version : ''}</div>
+              <div class="text-sm text-gray-500">{dl.version}</div>
             </div>
+          </a>
+        ) : (
+          <a
+            href={`/download/${dl.filename}`}
+            download={dl.filename}
+            class="group flex items-center justify-between gap-4 rounded-2xl border border-gray-200 bg-white p-8 text-left transition-all duration-200 hover:border-gray-300 hover:shadow-lg"
+          >
+            <div class="min-w-0 space-y-2">
+              <div class="flex items-end gap-2">
+                <div class="fl-text-base/lg font-medium text-gray-900">{dl.platform}</div>
+                <span class="rounded-md bg-gray-100 px-2 py-0.5 font-mono text-xs leading-none text-gray-700">
+                  {dl.extension}
+                </span>
+              </div>
+              <div class="text-sm text-gray-500">{dl.version}</div>
+            </div>
+            <span
+              class="download-icon inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-gray-900 text-white"
+              aria-hidden="true"
+            >
+              <svg
+                class="h-5 w-5"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+              >
+                <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+                <polyline points="7 10 12 15 17 10"></polyline>
+                <line x1="12" x2="12" y1="15" y2="3"></line>
+              </svg>
+            </span>
+            <span class="sr-only">Download {dl.filename}</span>
           </a>
         ),
       )}
