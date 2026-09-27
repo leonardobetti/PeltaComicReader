@@ -1,8 +1,8 @@
 name: CI
 
-# Only the landing site runs on GitHub Actions.
-# Tauri, Capacitor, and Flatpak builds run locally via scripts/ci-local.sh
-# (and platform-specific package scripts). See README.md → Local CI.
+# Only the landing site runs on GitHub Actions. Tauri and Capacitor builds run
+# locally via scripts/ci-local.sh (and platform-specific package scripts).
+# The Linux app is built in its own repo: leonardobetti/pelta-cbr-linux.
 
 on:
   push:
@@ -26,3 +26,6 @@ jobs:
 
       - name: Build landing site
         run: bun run build:site
+
+      - name: Lint installer script
+        run: shellcheck -s bash apps/site/public/install.sh

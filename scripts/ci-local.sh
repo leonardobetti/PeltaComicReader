@@ -1,24 +1,22 @@
 #!/usr/bin/env bash
-# Local packaging / quality pipeline for Tauri, linux-gnome Flatpak, and related
-# checks. GitHub Actions only builds the landing site (.github/workflows/ci.yml).
+# Local packaging / quality pipeline for the web reader, landing site and Tauri.
+# GitHub Actions only builds the landing site (.github/workflows/ci.yml).
+# The Linux app lives in its own repo: https://github.com/leonardobetti/pelta-cbr-linux
 #
-# Usage: bash scripts/ci-local.sh [--flatpak] [--lint] [--tauri-check]
-#   --flatpak      also build the linux-gnome Flatpak locally (slow)
+# Usage: bash scripts/ci-local.sh [--lint] [--tauri-check]
 #   --lint         also run Biome lint
 #   --tauri-check  also run `cargo check` on apps/tauri/src-tauri (Linux; needs webkit2gtk-4.1)
-# Env: PELTA_FLATPAK_ARGS  extra flatpak-builder args for --flatpak (e.g. "--install")
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$ROOT"
 
-DO_FLATPAK=0 DO_LINT=0 DO_TAURI=0
+DO_LINT=0 DO_TAURI=0
 for arg in "$@"; do
   case "$arg" in
-    --flatpak) DO_FLATPAK=1 ;;
     --lint) DO_LINT=1 ;;
     --tauri-check) DO_TAURI=1 ;;
-    -h|--help) sed -n '2,11p' "$0"; exit 0 ;;
+    -h|--help) sed -n '2,9p' "$0"; exit 0 ;;
     *) echo "ci-local: unknown option $arg" >&2; exit 2 ;;
   esac
 done
@@ -48,21 +46,16 @@ skip() { # skip <name> <reason>
 # --- installs + web/site (local; Actions only builds the landing site) ------
 step "bun install --frozen-lockfile" bun install --frozen-lockfile
 step "build web reader (bun run build:web)" bun run build:web
-step "build landing site (bun run build:site, incl. astro check)" bun run build:site
+step "build landing site (bun run build:site)" bun run build:site
+
+if command -v shellcheck >/dev/null 2>&1; then
+  step "shellcheck install.sh" shellcheck -s bash apps/site/public/install.sh
+else
+  skip "shellcheck install.sh" "shellcheck not found"
+fi
 
 # --- Tauri desktop (local; not on GitHub Actions) ---------------------------
 skip "desktop: Tauri build" "run on macOS/Windows locally (or pass --tauri-check)"
-
-# --- Linux extras --------------------------------------------------------------
-if [[ -f apps/linux-gnome/packaging/com.pelta.ComicReader.yml ]]; then
-  step "linux-gnome: Flatpak finish-args have no X11" bash scripts/check-flatpak-no-x11.sh
-fi
-
-if command -v cargo >/dev/null 2>&1; then
-  step "linux-gnome: cargo check" cargo check --manifest-path apps/linux-gnome/Cargo.toml
-else
-  skip "linux-gnome: cargo check" "cargo not found"
-fi
 
 if [[ $DO_TAURI == 1 ]]; then
   step "tauri: cargo check (Linux, optional)" cargo check --manifest-path apps/tauri/src-tauri/Cargo.toml
@@ -74,39 +67,6 @@ if [[ $DO_LINT == 1 ]]; then
   step "biome lint (optional)" bun run lint
 else
   skip "biome lint (optional)" "pass --lint"
-fi
-
-flatpak_build() {
-  local builder
-  if command -v flatpak-builder >/dev/null 2>&1; then
-    builder=(flatpak-builder)
-  elif flatpak info org.flatpak.Builder >/dev/null 2>&1; then
-    builder=(flatpak run --filesystem="$ROOT")
-  else
-    echo "Neither flatpak-builder nor org.flatpak.Builder is installed." >&2
-    return 1
-  fi
-  local work
-  work="$(mktemp -d "${TMPDIR:-/tmp}/pelta-flatpak-XXXXXX")"
-  if [[ ${builder[0]} == flatpak ]]; then
-    builder+=(--filesystem="$work" org.flatpak.Builder)
-  fi
-  bun run sync:linux-gnome
-  # Extra flatpak-builder args, e.g. PELTA_FLATPAK_ARGS="--install" to install it (--user).
-  local extra=()
-  read -r -a extra <<< "${PELTA_FLATPAK_ARGS:-}"
-  local rc=0
-  "${builder[@]}" --user --install-deps-from=flathub --force-clean "${extra[@]}" \
-    --state-dir="$work/state" "$work/build-dir" \
-    "$ROOT/apps/linux-gnome/packaging/com.pelta.ComicReader.yml" || rc=$?
-  rm -rf "$work"
-  return $rc
-}
-
-if [[ $DO_FLATPAK == 1 ]]; then
-  step "linux-gnome: Flatpak build (optional)" flatpak_build
-else
-  skip "linux-gnome: Flatpak build (optional)" "pass --flatpak"
 fi
 
 # --- summary -----------------------------------------------------------------
