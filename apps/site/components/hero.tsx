@@ -18,7 +18,7 @@ export function Hero() {
   const openInstallModal = useInstallModal((state) => state.open)
 
   return (
-    <section className="mx-auto max-w-[1100px] px-6 py-24 text-center sm:py-32">
+    <section className="mx-auto max-w-[1100px] px-6 py-20 text-center sm:py-16">
       <motion.div
         initial="hidden"
         whileInView="visible"
@@ -26,7 +26,7 @@ export function Hero() {
         transition={{ duration: 0.35, ease: 'easeOut' }}
         variants={fadeUp}
       >
-        <BrandMark className="motion-preset-focus mx-auto mb-8 h-14 w-18 text-white sm:h-18 sm:w-18" />
+        <BrandMark className="motion-preset-focus mx-auto mb-6 h-10 w-14 text-white sm:h-14 sm:w-14" />
 
         <h1
           className="fl-text-4xl/6xl mx-auto text-balance font-heading text-foreground leading-[1.15]"

@@ -34,8 +34,8 @@ export function KoFi() {
                 Leonardo Betti
               </a>
               , a product designer living in London, UK. Pelta CBR is a hobby project I build in my
-              spare time. If it’s useful, you’re welcome to support it on Ko-fi. Donations help fund
-              an iOS release that isn’t ready yet. Thanks in advance :)
+              spare time. If it is useful, you are welcome to support it on Ko-fi. Donations help
+              fund an iOS release that isn’t ready yet. Thanks in advance :)
             </p>
           </motion.div>
 

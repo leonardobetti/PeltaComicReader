@@ -73,7 +73,7 @@ export function Manifesto() {
           viewport={{ once: true }}
           transition={{ duration: 0.4, ease: 'easeOut', delay: 0.1 }}
           variants={fadeUp}
-          className="mx-auto mt-16 max-w-[880px] rounded-3xl bg-zinc-800 p-8 text-white sm:p-12 dark:bg-[#C84B31] dark:ring-1 dark:ring-white/10"
+          className="mx-auto mt-16 max-w-[880px] rounded-3xl bg-zinc-800 p-8 text-white sm:p-12 dark:bg-mauve-800 dark:ring-1 dark:ring-white/10"
         >
           <h3 className="fl-text-2xl/3xl font-bold font-heading">The Pelta Manifesto</h3>
 

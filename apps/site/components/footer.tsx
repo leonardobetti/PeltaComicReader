@@ -11,7 +11,7 @@ const links = [
 export function Footer() {
   return (
     <footer className="bg-background text-foreground">
-      <div className="mx-auto flex max-w-[1100px] flex-col gap-8 px-8 py-12 sm:flex-row sm:items-center sm:justify-between">
+      <div className="mx-auto flex max-w-[1100px] flex-col gap-8 px-8 py-12 sm:flex-row sm:items-end sm:justify-between">
         <div>
           <a
             href="/"
@@ -27,7 +27,7 @@ export function Footer() {
 
         <nav
           aria-label="Footer"
-          className="fl-text-sm/base flex flex-wrap items-center gap-x-6 gap-y-3 font-semibold"
+          className="fl-text-sm/base flex flex-wrap items-center gap-x-6 gap-y-3 font-semibold sm:items-end"
         >
           {links.map((link) => (
             <a
