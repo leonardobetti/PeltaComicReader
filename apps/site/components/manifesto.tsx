@@ -97,7 +97,7 @@ export function Manifesto() {
             ))}
           </ol>
 
-          <p className="fl-text-base/lg mt-10 text-pretty border-white/25 border-t pt-6 text-white/85 leading-7">
+          <p className="fl-text-sm/base mt-10 text-pretty border-white/25 border-t pt-6 text-white/85 leading-7">
             These principles are heavily inspired by{' '}
             <a
               href="https://hylki.hyprlab.co/"
@@ -115,8 +115,7 @@ export function Manifesto() {
               className="font-semibold text-white underline underline-offset-4 hover:decoration-2"
             >
               Calm Products for a Chaotic World
-            </a>{' '}
-            by Scott Riley.
+            </a>.
           </p>
         </motion.div>
       </div>

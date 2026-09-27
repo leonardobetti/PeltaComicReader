@@ -32,7 +32,7 @@ const features = [
     icon: IconDevices,
     title: 'Cross-platform',
     description:
-      'A Tauri-based build takes Pelta CBR past Linux too, with the same reading experience in the browser, and on macOS, Android, and Windows.',
+      'A Tauri-based build takes Pelta CBR past Linux too, with the same reading experience in the browser, plus macOS and Windows.',
   },
   {
     icon: IconCloudOff,
@@ -44,13 +44,13 @@ const features = [
     icon: IconDragDrop2,
     title: 'Behaves like a file opener',
     description:
-      'Drag a .cbr, .cbz or .pdf into the window and it opens. No data hoarding also no metadata scraping.',
+      'Drag a .cbr, .cbz or .pdf into the window and it opens. No data hoarding, no metadata scraping.',
   },
   {
     icon: IconSparkles,
     title: 'Image processing',
     description:
-      'Lanczos resampling for smart upscaling, auto-contrast for readable art in any lighting, and a matte that matches the border to your screen.',
+      'Lanczos resampling for smart upscaling and a matte that matches the border to your screen.',
   },
 ]
 
@@ -69,7 +69,7 @@ export function Features() {
           Product features
         </motion.h2>
 
-        <ul className="mt-16 grid gap-x-16 gap-y-12 sm:grid-cols-2">
+        <ul className="mt-16 grid items-start gap-x-16 gap-y-12 sm:grid-cols-2">
           {features.map((feature, index) => (
             <motion.li
               key={feature.title}
@@ -78,10 +78,10 @@ export function Features() {
               viewport={{ once: true }}
               transition={{ duration: 0.35, ease: 'easeOut', delay: index * 0.05 }}
               variants={fadeUp}
-              className="grid grid-cols-[2.5rem_1fr] items-start gap-x-3"
+              className="grid grid-cols-[2.5rem_1fr] content-start items-center gap-x-3"
             >
               <feature.icon className="h-8 w-8 text-[#ff5216]" stroke={2} aria-hidden="true" />
-              <h3 className="fl-text-xl/2xl self-center font-bold font-heading">{feature.title}</h3>
+              <h3 className="fl-text-xl/2xl font-bold font-heading">{feature.title}</h3>
 
               <div aria-hidden="true" />
               <p className="fl-text-lg/xl text-pretty pt-1 text-neutral-600 leading-8 dark:text-zinc-400">

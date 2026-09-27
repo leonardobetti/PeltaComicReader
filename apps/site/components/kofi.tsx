@@ -23,7 +23,8 @@ export function KoFi() {
             variants={fadeUp}
             className="md:flex-1"
           >
-            <p className="fl-text-lg/xl max-w-[520px] text-pretty text-left text-neutral-600 leading-8 dark:text-zinc-400">
+            <h2 className="fl-text-xl/[2.6rem] text-balance font-bold font-heading">Whoami</h2>
+            <p className="fl-text-lg/xl mt-2 max-w-[520px] text-balance text-left text-neutral-600 leading-8 dark:text-zinc-400">
               I am{' '}
               <a
                 href="https://leonardobetti.co.uk/"
@@ -35,7 +36,7 @@ export function KoFi() {
               </a>
               , a product designer living in London, UK. Pelta CBR is a hobby project I build in my
               spare time. If it is useful, you are welcome to support it on Ko-fi. Donations help
-              fund an iOS release that isn’t ready yet. Thanks in advance :)
+              fund an iOS release that isn’t ready yet.
             </p>
           </motion.div>
 
