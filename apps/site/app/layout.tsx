@@ -9,7 +9,7 @@ const inter = Inter({ subsets: ['latin'], variable: '--font-inter' })
 
 export const metadata: Metadata = {
   metadataBase: new URL(SITE_URL),
-  title: 'Pelta CBR — A comic reader built for the Linux desktop',
+  title: 'Pelta CBR: a comic reader built for the Linux desktop',
   description:
     'Pelta CBR is a fast, GTK-native comic reader with a distraction-free full-screen view, sharp image upscaling, and offline .cbr and .cbz support.',
 }
