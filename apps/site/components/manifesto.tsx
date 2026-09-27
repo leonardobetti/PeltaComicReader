@@ -101,7 +101,7 @@ export function Manifesto() {
           </ol>
 
           <p className="mt-10 text-pretty border-white/25 border-t pt-6 text-base text-white/85 leading-7">
-            These principles are highly inspired by{' '}
+            These principles are heavily inspired by{' '}
             <a
               href="https://hylki.hyprlab.co/"
               target="_blank"

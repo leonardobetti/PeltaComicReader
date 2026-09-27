@@ -36,9 +36,7 @@ export function Hero() {
         </h1>
 
         <p className="mx-auto mt-6 max-w-[640px] text-pretty text-base text-foreground/80 leading-relaxed sm:text-lg">
-          Pelta CBR is a fast, GTK-native comic reader with a distraction-free full-screen view,
-          sharp image upscaling, and offline .cbr and .cbz support. Fast to open, effortless to
-          read, and private by default.
+          Pelta is a lightweight, GTK-native comic reader with sharp image upscaling, drag-and-drop .cbr and .cbz support, and no library to build. Fast to open, effortless to read, and private by default.
         </p>
 
         <div className="mt-8 flex flex-wrap items-center justify-center gap-4">
