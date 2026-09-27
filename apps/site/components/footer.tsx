@@ -15,19 +15,19 @@ export function Footer() {
         <div>
           <a
             href="/"
-            className="inline-flex items-center gap-2 font-black font-heading text-xl tracking-tight"
+            className="fl-text-lg/xl inline-flex items-center gap-2 font-black font-heading tracking-tight"
           >
             <BrandMark className="h-6 w-6" />
             Pelta CBR
           </a>
-          <p className="mt-2 text-foreground/75 text-sm">
+          <p className="fl-text-sm/base mt-2 text-foreground/75">
             © {new Date().getFullYear()} Pelta CBR · Free and open source under the GNU AGPLv3.
           </p>
         </div>
 
         <nav
           aria-label="Footer"
-          className="flex flex-wrap items-center gap-x-6 gap-y-3 font-semibold text-sm"
+          className="fl-text-sm/base flex flex-wrap items-center gap-x-6 gap-y-3 font-semibold"
         >
           {links.map((link) => (
             <a

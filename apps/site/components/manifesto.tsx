@@ -50,20 +50,17 @@ export function Manifesto() {
           className="text-center"
         >
           <GithubIcon className="mx-auto h-14 w-14 text-neutral-900 dark:text-white" />
-          <h2
-            className="mt-6 text-balance font-bold font-heading"
-            style={{ fontSize: 'clamp(1.8rem, 4vw, 2.6rem)' }}
-          >
+          <h2 className="fl-text-3xl/[2.6rem] mt-6 text-balance font-bold font-heading">
             Free &amp; open source, forever
           </h2>
-          <p className="mt-4 text-lg text-neutral-600 dark:text-zinc-400">
+          <p className="fl-text-lg/xl mt-4 text-neutral-600 dark:text-zinc-400">
             Pelta CBR is released under the {LICENSE}.
           </p>
           <a
             href={REPO_URL}
             target="_blank"
             rel="noreferrer"
-            className="mt-8 inline-flex items-center gap-2 rounded-full bg-neutral-900 px-6 py-3 font-semibold text-sm text-white shadow-sm transition-colors hover:bg-neutral-700 dark:bg-white dark:text-neutral-900 dark:hover:bg-zinc-200"
+            className="fl-text-sm/base mt-8 inline-flex items-center gap-2 rounded-full bg-neutral-900 px-6 py-3 font-semibold text-white shadow-sm transition-colors hover:bg-neutral-700 dark:bg-white dark:text-neutral-900 dark:hover:bg-zinc-200"
           >
             <GithubIcon className="h-4 w-4" />
             View on GitHub
@@ -78,9 +75,9 @@ export function Manifesto() {
           variants={fadeUp}
           className="mx-auto mt-16 max-w-[880px] rounded-3xl bg-zinc-800 p-8 text-white sm:p-12 dark:bg-[#C84B31] dark:ring-1 dark:ring-white/10"
         >
-          <h3 className="font-bold font-heading text-3xl">The Pelta Manifesto</h3>
+          <h3 className="fl-text-2xl/3xl font-bold font-heading">The Pelta Manifesto</h3>
 
-          <p className="mt-4 text-lg text-white/90 leading-8">
+          <p className="fl-text-lg/xl mt-4 text-white/90 leading-8">
             The project has the following foundational values that guide its development:
           </p>
 
@@ -88,19 +85,19 @@ export function Manifesto() {
             {values.map((value, index) => (
               <li key={value.lead} className="grid grid-cols-[2.5rem_1fr] items-start gap-x-3">
                 <span
-                  className="flex h-8 w-8 items-center justify-center rounded-full bg-white font-bold text-black text-sm"
+                  className="fl-text-sm/base flex h-8 w-8 items-center justify-center rounded-full bg-white font-bold text-black"
                   aria-hidden="true"
                 >
                   {index + 1}
                 </span>
-                <p className="text-pretty text-lg text-white/90 leading-8">
+                <p className="fl-text-lg/xl text-pretty text-white/90 leading-8">
                   <strong className="font-semibold text-white">{value.lead}</strong> {value.body}
                 </p>
               </li>
             ))}
           </ol>
 
-          <p className="mt-10 text-pretty border-white/25 border-t pt-6 text-base text-white/85 leading-7">
+          <p className="fl-text-base/lg mt-10 text-pretty border-white/25 border-t pt-6 text-white/85 leading-7">
             These principles are heavily inspired by{' '}
             <a
               href="https://hylki.hyprlab.co/"

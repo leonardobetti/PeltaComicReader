@@ -13,7 +13,7 @@ export function Header() {
       <div className="mx-auto mt-6 flex h-16 max-w-[1100px] items-center justify-between px-6">
         <a
           href="/"
-          className="motion-preset-focus font-black font-heading text-2xl text-white tracking-tight"
+          className="motion-preset-focus fl-text-xl/2xl font-black font-heading text-white tracking-tight"
         >
           Pelta CBR
         </a>
@@ -34,7 +34,7 @@ export function Header() {
           <button
             type="button"
             onClick={openInstallModal}
-            className="motion-preset-shake inline-flex items-center rounded-full bg-accent px-5 py-2 font-semibold text-accent-foreground text-sm shadow-sm transition-transform hover:bg-yellow-300 dark:bg-[#ff5216] dark:text-white dark:hover:bg-yellow-300 dark:hover:text-accent-foreground"
+            className="motion-preset-shake fl-text-sm/base inline-flex items-center rounded-full bg-accent px-5 py-2 font-semibold text-accent-foreground shadow-sm transition-transform hover:bg-yellow-300 dark:bg-[#ff5216] dark:text-white dark:hover:bg-yellow-300 dark:hover:text-accent-foreground"
           >
             Get Pelta
           </button>

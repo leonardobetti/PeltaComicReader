@@ -89,9 +89,9 @@ function assetKeyFor(platform: DesktopPlatform, arch: Arch): AssetKey {
 const stepTransition = { duration: 0.2, ease: 'easeOut' } as const
 
 const primaryButton =
-  'flex w-full items-center justify-center gap-2 rounded-full bg-accent px-6 py-3.5 text-base font-semibold text-accent-foreground shadow-sm transition hover:bg-yellow-300 hover:shadow-lg'
+  'flex w-full items-center justify-center gap-2 rounded-full bg-accent px-6 py-3.5 fl-text-base/lg font-semibold text-accent-foreground shadow-sm transition hover:bg-yellow-300 hover:shadow-lg'
 
-const stepLabel = 'text-xs font-semibold uppercase tracking-wider text-foreground/75'
+const stepLabel = 'fl-text-xs/sm font-semibold uppercase tracking-wider text-foreground/75'
 
 function detectPlatform(): Platform {
   if (typeof navigator === 'undefined') return 'linux'
@@ -166,7 +166,7 @@ export function InstallModal({ downloads }: { downloads: Downloads }) {
 
                   <div className="flex items-center gap-3 pr-10">
                     <BrandMark className="h-9 w-9 text-white" />
-                    <Dialog.Title className="font-bold font-heading text-2xl">
+                    <Dialog.Title className="fl-text-xl/2xl font-bold font-heading">
                       Install Pelta CBR
                     </Dialog.Title>
                   </div>
@@ -194,7 +194,7 @@ export function InstallModal({ downloads }: { downloads: Downloads }) {
                           >
                             <item.icon className="h-6 w-6" stroke={1.75} aria-hidden="true" />
                             <span className="font-semibold">{item.label}</span>
-                            <span className="text-foreground/75 text-xs leading-snug">
+                            <span className="fl-text-xs/sm text-foreground/75 leading-snug">
                               {item.subtitle}
                             </span>
                           </button>
@@ -260,7 +260,9 @@ function DesktopStep({
           <IconPackage className="mt-0.5 h-6 w-6 shrink-0" stroke={1.75} aria-hidden="true" />
           <div>
             <p className="font-semibold">{install.option.label}</p>
-            <p className="mt-0.5 text-foreground/80 text-sm">{install.option.description}</p>
+            <p className="fl-text-sm/base mt-0.5 text-foreground/80">
+              {install.option.description}
+            </p>
           </div>
         </div>
       )}
@@ -276,7 +278,7 @@ function DesktopStep({
                 aria-pressed={option.id === arch}
                 onClick={() => onArchChange(option.id)}
                 className={cn(
-                  'rounded-full border px-4 py-1.5 font-semibold text-sm transition-colors',
+                  'fl-text-sm/base rounded-full border px-4 py-1.5 font-semibold transition-colors',
                   option.id === arch
                     ? 'border-accent bg-accent/15'
                     : 'border-foreground/25 hover:border-foreground/50 hover:bg-foreground/5',
@@ -295,7 +297,7 @@ function DesktopStep({
             <Download className="h-5 w-5" aria-hidden="true" />
             Download {version} ({install.extension})
           </a>
-          <p className="mt-3 text-pretty text-center text-foreground/80 text-sm">
+          <p className="fl-text-sm/base mt-3 text-pretty text-center text-foreground/80">
             {install.helper}
           </p>
         </>
@@ -319,7 +321,7 @@ function DesktopStep({
       <TerminalInstall command={install.command} note={install.commandNote} />
 
       {isLinux && (
-        <p className="mt-8 text-pretty text-center text-foreground/75 text-xs">
+        <p className="fl-text-xs/sm mt-8 text-pretty text-center text-foreground/75">
           Every option installs the same app. Older versions and the changelog are on{' '}
           <a
             href={RELEASES_URL}
@@ -361,7 +363,7 @@ function TerminalInstall({ command, note }: { command: string; note: string }) {
         aria-expanded={open}
         aria-controls={panelId}
         onClick={() => setOpen((value) => !value)}
-        className="inline-flex items-center gap-1.5 font-semibold text-foreground/90 text-sm transition-colors hover:text-foreground"
+        className="fl-text-sm/base inline-flex items-center gap-1.5 font-semibold text-foreground/90 transition-colors hover:text-foreground"
       >
         <ChevronRight
           className={cn('h-4 w-4 transition-transform duration-200', open && 'rotate-90')}
@@ -381,12 +383,12 @@ function TerminalInstall({ command, note }: { command: string; note: string }) {
             className="overflow-hidden"
           >
             <div className="mt-3 flex items-center gap-2 rounded-xl bg-zinc-950 py-2 pr-2 pl-4">
-              <pre className="min-w-0 flex-1 overflow-x-auto py-2 font-mono text-[13px] text-zinc-100 leading-6">
+              <pre className="fl-text-[13px]/[14px] min-w-0 flex-1 overflow-x-auto py-2 font-mono text-zinc-100 leading-6">
                 <code>{command}</code>
               </pre>
               <CopyButton text={command} />
             </div>
-            <p className="mt-2 text-foreground/75 text-xs">{note}</p>
+            <p className="fl-text-xs/sm mt-2 text-foreground/75">{note}</p>
           </motion.div>
         )}
       </AnimatePresence>
@@ -415,7 +417,7 @@ function CopyButton({ text }: { text: string }) {
     <button
       type="button"
       onClick={copy}
-      className="inline-flex shrink-0 items-center gap-1.5 rounded-lg px-3 py-2 font-semibold text-xs text-zinc-300 transition-colors hover:bg-white/10 hover:text-white"
+      className="fl-text-xs/sm inline-flex shrink-0 items-center gap-1.5 rounded-lg px-3 py-2 font-semibold text-zinc-300 transition-colors hover:bg-white/10 hover:text-white"
     >
       {copied ? (
         <Check className="h-4 w-4" aria-hidden="true" />

@@ -48,7 +48,7 @@ export function AiNoticeModal({ className }: { className?: string }) {
                     <X className="h-5 w-5" aria-hidden="true" />
                   </Dialog.Close>
 
-                  <Dialog.Title className="pr-10 font-bold font-heading text-2xl">
+                  <Dialog.Title className="fl-text-xl/2xl pr-10 font-bold font-heading">
                     AI notice
                   </Dialog.Title>
 
@@ -57,7 +57,7 @@ export function AiNoticeModal({ className }: { className?: string }) {
                       {paragraphs.map((paragraph) => (
                         <p
                           key={paragraph}
-                          className="text-pretty text-base text-neutral-600 leading-7 dark:text-zinc-400"
+                          className="fl-text-base/lg text-pretty text-neutral-600 leading-7 dark:text-zinc-400"
                         >
                           {paragraph}
                         </p>

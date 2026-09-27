@@ -60,25 +60,25 @@ export const MagazineCoverCard = forwardRef<HTMLAnchorElement, MagazineCoverCard
         <div className="absolute inset-0 bg-linear-to-t from-black/80 via-black/20 to-transparent" />
 
         <div className="absolute top-4 left-4">
-          <span className="inline-block rounded-full border border-white/20 bg-white/15 px-2.5 pt-1 pb-0.5 font-medium text-[10px] text-white uppercase tracking-widest backdrop-blur-md">
+          <span className="fl-text-[10px]/[12px] inline-block rounded-full border border-white/20 bg-white/15 px-2.5 pt-1 pb-0.5 font-medium text-white uppercase tracking-widest backdrop-blur-md">
             {badge}
           </span>
         </div>
 
         <div className="absolute right-0 bottom-0 left-0 p-5 text-left">
           {(issue || category) && (
-            <p className="mb-2 font-mono text-[10px] text-white/60 uppercase tracking-[0.25em]">
+            <p className="fl-text-[10px]/[12px] mb-2 font-mono text-white/60 uppercase tracking-[0.25em]">
               {[issue, category].filter(Boolean).join(' · ')}
             </p>
           )}
 
           <div className="flex items-center justify-between gap-3">
             <div className="min-w-0">
-              <h3 className="font-light text-white text-xl leading-tight tracking-tight">
+              <h3 className="fl-text-lg/xl font-light text-white leading-tight tracking-tight">
                 {title} {subtitle && <span className="font-semibold">{subtitle}</span>}
               </h3>
               {(author || readTime) && (
-                <p className="mt-1 text-white/50 text-xs">
+                <p className="fl-text-xs/sm mt-1 text-white/50">
                   {[author && `By ${author}`, readTime].filter(Boolean).join(' · ')}
                 </p>
               )}

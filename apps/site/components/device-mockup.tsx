@@ -40,7 +40,7 @@ export function DeviceMockup() {
         </motion.div>
       </div>
 
-      <p className="bg-white px-6 pt-4 text-center text-neutral-500 text-xs dark:bg-zinc-950 dark:text-zinc-400">
+      <p className="fl-text-xs/sm bg-white px-6 pt-4 text-center text-neutral-500 dark:bg-zinc-950 dark:text-zinc-400">
         <a
           href="https://www.sssscomic.com/"
           target="_blank"

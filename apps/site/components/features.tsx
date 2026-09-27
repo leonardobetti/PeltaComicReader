@@ -64,8 +64,7 @@ export function Features() {
           viewport={{ once: true }}
           transition={{ duration: 0.35, ease: 'easeOut' }}
           variants={fadeUp}
-          className="text-balance text-center font-bold font-heading"
-          style={{ fontSize: 'clamp(1.8rem, 4vw, 2.6rem)' }}
+          className="fl-text-3xl/[2.6rem] text-balance text-center font-bold font-heading"
         >
           Product features
         </motion.h2>
@@ -82,10 +81,10 @@ export function Features() {
               className="grid grid-cols-[2.5rem_1fr] items-start gap-x-3"
             >
               <feature.icon className="h-8 w-8 text-[#ff5216]" stroke={2} aria-hidden="true" />
-              <h3 className="self-center font-bold font-heading text-2xl">{feature.title}</h3>
+              <h3 className="fl-text-xl/2xl self-center font-bold font-heading">{feature.title}</h3>
 
               <div aria-hidden="true" />
-              <p className="text-pretty pt-1 text-lg text-neutral-600 leading-8 dark:text-zinc-400">
+              <p className="fl-text-lg/xl text-pretty pt-1 text-neutral-600 leading-8 dark:text-zinc-400">
                 {feature.description}
               </p>
             </motion.li>

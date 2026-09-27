@@ -29,14 +29,16 @@ export function Hero() {
         <BrandMark className="motion-preset-focus mx-auto mb-8 h-14 w-18 text-white sm:h-18 sm:w-18" />
 
         <h1
-          className="mx-auto text-balance font-heading text-foreground"
-          style={{ fontSize: 'clamp(2.2rem, 5.4vw, 3.6rem)', marginBottom: 18, color: '#fff' }}
+          className="fl-text-4xl/6xl mx-auto text-balance font-heading text-foreground leading-[1.15]"
+          style={{ marginBottom: 18, color: '#fff' }}
         >
           A comic reader built for the Linux desktop
         </h1>
 
-        <p className="mx-auto mt-6 max-w-[640px] text-pretty text-base text-foreground/80 leading-relaxed sm:text-lg">
-          Pelta is a lightweight, GTK-native comic reader with sharp image upscaling, drag-and-drop .cbr and .cbz support, and no library to build. Fast to open, effortless to read, and private by default.
+        <p className="fl-text-base/lg mx-auto mt-6 max-w-[640px] text-pretty text-foreground/80 leading-relaxed">
+          Pelta is a lightweight, GTK-native comic reader with sharp image upscaling, drag-and-drop
+          .cbr and .cbz support, and no library to build. Fast to open, effortless to read, and
+          private by default.
         </p>
 
         <div className="mt-8 flex flex-wrap items-center justify-center gap-4">
@@ -44,7 +46,7 @@ export function Hero() {
             type="button"
             onClick={openInstallModal}
             transition={{ duration: 0.2, ease: 'easeOut' }}
-            className="inline-flex items-center gap-2 rounded-full bg-accent px-6 py-3 font-semibold text-accent-foreground text-sm shadow-sm hover:bg-yellow-300 hover:shadow-lg dark:bg-[#ff5216] dark:text-white dark:hover:bg-yellow-300 dark:hover:text-accent-foreground"
+            className="fl-text-sm/base inline-flex items-center gap-2 rounded-full bg-accent px-6 py-3 font-semibold text-accent-foreground shadow-sm hover:bg-yellow-300 hover:shadow-lg dark:bg-[#ff5216] dark:text-white dark:hover:bg-yellow-300 dark:hover:text-accent-foreground"
           >
             <Download className="h-4 w-4" aria-hidden="true" />
             Download
@@ -54,14 +56,14 @@ export function Hero() {
             href={REPO_URL}
             target="_blank"
             rel="noreferrer"
-            className="inline-flex items-center gap-2 rounded-full border border-foreground/35 bg-transparent px-6 py-3 font-semibold text-foreground text-sm transition-colors duration-200 ease-out hover:bg-foreground/10"
+            className="fl-text-sm/base inline-flex items-center gap-2 rounded-full border border-foreground/35 bg-transparent px-6 py-3 font-semibold text-foreground transition-colors duration-200 ease-out hover:bg-foreground/10"
           >
             <GithubIcon className="h-4 w-4" />
             View on GitHub
           </a>
         </div>
 
-        <ul className="mt-8 flex flex-wrap items-center justify-center gap-x-6 gap-y-2 text-foreground/90 text-sm">
+        <ul className="fl-text-sm/base mt-8 flex flex-wrap items-center justify-center gap-x-6 gap-y-2 text-foreground/90">
           {tags.map((tag) => (
             <li key={tag} className="flex items-center gap-2">
               <span className="h-1.5 w-1.5 rounded-full bg-yellow-300" aria-hidden="true" />

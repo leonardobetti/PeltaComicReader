@@ -23,7 +23,7 @@ export function KoFi() {
             variants={fadeUp}
             className="md:flex-1"
           >
-            <p className="max-w-[520px] text-pretty text-left text-lg text-neutral-600 leading-8 dark:text-zinc-400">
+            <p className="fl-text-lg/xl max-w-[520px] text-pretty text-left text-neutral-600 leading-8 dark:text-zinc-400">
               I am{' '}
               <a
                 href="https://leonardobetti.co.uk/"
