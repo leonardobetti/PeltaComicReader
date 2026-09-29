@@ -2,8 +2,10 @@
 
 import { Download } from 'lucide-react'
 import { motion } from 'motion/react'
+import { useRef } from 'react'
 import { BrandMark } from '@/components/brand-mark'
 import { GithubIcon } from '@/components/github-icon'
+import { HeroFluid } from '@/components/hero-fluid'
 import { useInstallModal } from '@/lib/install-modal-store'
 import { REPO_URL } from '@/lib/site'
 
@@ -16,10 +18,13 @@ const tags = ['Open source · AGPLv3', 'Zero telemetry', 'GNOME-native Flatpak']
 
 export function Hero() {
   const openInstallModal = useInstallModal((state) => state.open)
+  const sectionRef = useRef<HTMLElement>(null)
 
   return (
-    <section className="mx-auto max-w-[1100px] px-6 py-20 text-center sm:py-16">
+    <section ref={sectionRef} className="relative isolate overflow-hidden">
+      <HeroFluid pointerTarget={sectionRef} className="absolute inset-0 -z-10" />
       <motion.div
+        className="mx-auto max-w-[1100px] px-6 py-20 text-center sm:py-16"
         initial="hidden"
         whileInView="visible"
         viewport={{ once: true }}
