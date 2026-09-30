@@ -40,6 +40,7 @@ const installs: Record<
   {
     extension: string
     helper: string
+    note?: string
     command: string
     commandNote: string
     archs?: { id: Arch; label: string; short: string }[]
@@ -69,6 +70,7 @@ const installs: Record<
       { id: 'x64', label: 'Intel', short: 'Intel' },
     ],
     helper: 'Open the downloaded .dmg and drag Pelta CBR into Applications.',
+    note: 'Pelta CBR is not notarized by Apple yet. The first time you open it, macOS says it can’t verify the app. Close that message, then within an hour open System Settings › Privacy & Security and click Open Anyway. macOS remembers your choice.',
     command: installScriptCommand,
     commandNote: 'Picks the right build for your Mac and copies Pelta CBR into Applications.',
   },
@@ -300,6 +302,11 @@ function DesktopStep({
           <p className="fl-text-sm/base mt-3 text-pretty text-center text-foreground/80">
             {install.helper}
           </p>
+          {install.note && (
+            <p className="fl-text-sm/base mt-3 text-pretty text-center text-foreground/80">
+              {install.note}
+            </p>
+          )}
           {!isLinux && (
             <p className="fl-text-xs/sm mt-2 text-center text-foreground/75">
               <a
