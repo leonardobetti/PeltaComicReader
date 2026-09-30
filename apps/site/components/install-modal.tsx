@@ -12,7 +12,7 @@ import { Check, ChevronRight, Copy, Download, ExternalLink, X } from 'lucide-rea
 import { AnimatePresence, motion } from 'motion/react'
 import { useEffect, useId, useRef, useState } from 'react'
 import { BrandMark } from '@/components/brand-mark'
-import { type AssetKey, DOWNLOAD_FILES, type Downloads } from '@/lib/downloads'
+import { type AssetKey, DESKTOP_CHECKSUMS, DOWNLOAD_FILES, type Downloads } from '@/lib/downloads'
 import { useInstallModal } from '@/lib/install-modal-store'
 import { DOWNLOAD_URL, INSTALL_SCRIPT_URL, RELEASES_URL, WEB_APP_URL } from '@/lib/site'
 import { cn } from '@/lib/utils'
@@ -300,6 +300,16 @@ function DesktopStep({
           <p className="fl-text-sm/base mt-3 text-pretty text-center text-foreground/80">
             {install.helper}
           </p>
+          {!isLinux && (
+            <p className="fl-text-xs/sm mt-2 text-center text-foreground/75">
+              <a
+                href={DESKTOP_CHECKSUMS}
+                className="font-semibold underline underline-offset-2 hover:text-foreground"
+              >
+                SHA-256 checksums
+              </a>
+            </p>
+          )}
         </>
       ) : (
         <a

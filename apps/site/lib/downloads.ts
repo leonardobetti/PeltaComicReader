@@ -10,7 +10,7 @@ export type Downloads = {
 }
 
 // macOS and Windows builds are hosted with the site in public/download/<version>/.
-// To ship a new version, add the three files there and bump this.
+// To ship a new version, add the three installers and SHA256SUMS.txt there and bump this.
 export const DESKTOP_VERSION = 'v0.1.6'
 
 export const DESKTOP_ASSETS: Record<DesktopAsset, string> = {
@@ -18,6 +18,8 @@ export const DESKTOP_ASSETS: Record<DesktopAsset, string> = {
   'macos-x64': `/download/${DESKTOP_VERSION}/pelta-macos-x64.dmg`,
   'windows-x64': `/download/${DESKTOP_VERSION}/pelta-windows-x64.msi`,
 }
+
+export const DESKTOP_CHECKSUMS = `/download/${DESKTOP_VERSION}/SHA256SUMS.txt`
 
 export function isDesktopAsset(key: AssetKey): key is DesktopAsset {
   return key in DESKTOP_ASSETS
