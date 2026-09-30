@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Local packaging / quality pipeline for the web reader, landing site and Tauri.
-# GitHub Actions only builds the landing site (.github/workflows/ci.yml).
+# GitHub Actions builds the landing site (ci.yml) and the Tauri desktop apps (desktop.yml).
 # The Linux app lives in its own repo: https://github.com/leonardobetti/pelta-cbr-linux
 #
 # Usage: bash scripts/ci-local.sh [--lint] [--tauri-check]
@@ -43,7 +43,7 @@ skip() { # skip <name> <reason>
   record "$1" "SKIP ($2)"
 }
 
-# --- installs + web/site (local; Actions only builds the landing site) ------
+# --- installs + web/site ------------------------------------------------------
 step "bun install --frozen-lockfile" bun install --frozen-lockfile
 step "build web reader (bun run build:web)" bun run build:web
 step "build landing site (bun run build:site)" bun run build:site
@@ -54,8 +54,8 @@ else
   skip "shellcheck install.sh" "shellcheck not found"
 fi
 
-# --- Tauri desktop (local; not on GitHub Actions) ---------------------------
-skip "desktop: Tauri build" "run on macOS/Windows locally (or pass --tauri-check)"
+# --- Tauri desktop (packaged on GitHub Actions: desktop.yml) ----------------
+skip "desktop: Tauri build" "built and verified by desktop.yml (or pass --tauri-check)"
 
 if [[ $DO_TAURI == 1 ]]; then
   step "tauri: cargo check (Linux, optional)" cargo check --manifest-path apps/tauri/src-tauri/Cargo.toml
