@@ -1,0 +1,30 @@
+name: Desktop
+
+on:
+  pull_request:
+    paths:
+      - apps/tauri/**
+      - scripts/verify-macos-dmg.sh
+      - .github/workflows/desktop.yml
+  workflow_dispatch:
+
+jobs:
+  verify-published-macos:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - file: pelta-macos-arm64.dmg
+            arch: arm64
+          - file: pelta-macos-x64.dmg
+            arch: x86_64
+    runs-on: macos-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v5
+
+      - name: Download the DMG the landing page serves
+        run: curl -fsSL -o "$RUNNER_TEMP/${{ matrix.file }}" "https://peltacbr.vercel.app/download/${{ matrix.file }}"
+
+      - name: Verify
+        run: scripts/verify-macos-dmg.sh "$RUNNER_TEMP/${{ matrix.file }}" ${{ matrix.arch }} adhoc

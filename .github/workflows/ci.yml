@@ -27,5 +27,5 @@ jobs:
       - name: Build landing site
         run: bun run build:site
 
-      - name: Lint installer script
-        run: shellcheck -s bash apps/site/public/install.sh
+      - name: Lint shell scripts
+        run: shellcheck -s bash apps/site/public/install.sh scripts/verify-macos-dmg.sh
