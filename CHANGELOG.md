@@ -18,6 +18,11 @@ Releases under **0.x** are **beta**.
 ### Added
 
 - `install.sh` one-line installer for Linux (Flatpak) and macOS: `curl -fsSL https://peltacbr.vercel.app/install.sh | bash`
+- `SHA256SUMS.txt` next to the desktop installers, linked from the install dialog
+
+### Fixed
+
+- macOS v0.1.6 DMGs on the site are re-sealed with an ad-hoc signature. macOS reported the unsigned originals as damaged; it now asks for approval once in System Settings › Privacy & Security
 
 ### Removed
 
