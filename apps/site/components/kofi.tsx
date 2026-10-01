@@ -13,17 +13,17 @@ export function KoFi() {
   return (
     <section id="support" className="bg-white text-neutral-900 dark:bg-zinc-950 dark:text-zinc-50">
       <div className="mx-auto max-w-[1100px] px-8 pb-24 sm:pb-32">
-        <hr className="mx-auto mb-16 max-w-[880px] border-neutral-200 sm:mb-20 dark:border-white/10" />
-        <div className="mx-auto flex max-w-[880px] flex-col gap-10 md:flex-row md:items-center md:justify-between">
+        <hr className="mb-16 border-neutral-200 sm:mb-20 sm:ml-13 dark:border-white/10" />
+        <div className="flex flex-col gap-10 md:flex-row md:items-center md:justify-between">
           <motion.div
             initial="hidden"
             whileInView="visible"
             viewport={{ once: true }}
             transition={{ duration: 0.35, ease: 'easeOut' }}
             variants={fadeUp}
-            className="md:flex-1"
+            className="sm:pl-13 md:flex-1"
           >
-            <h2 className="fl-text-xl/[2.6rem] text-balance font-bold font-heading">Whoami</h2>
+            <h2 className="fl-text-2xl/[2.6rem] text-balance font-bold font-heading">Whoami</h2>
             <p className="fl-text-lg/xl mt-2 max-w-[520px] text-balance text-left text-neutral-600 leading-8 dark:text-zinc-400">
               I am{' '}
               <a
@@ -49,7 +49,7 @@ export function KoFi() {
             className="w-full shrink-0 md:w-auto"
           >
             <MagazineCoverCard
-              className="aspect-square h-auto w-full md:h-72 md:w-72"
+              className="aspect-square h-auto w-full md:aspect-auto md:h-72 md:w-108"
               href={KOFI_URL}
               target="_blank"
               rel="noreferrer"

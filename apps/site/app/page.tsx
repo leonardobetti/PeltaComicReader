@@ -6,6 +6,7 @@ import { Hero } from '@/components/hero'
 import { InstallModal } from '@/components/install-modal'
 import { KoFi } from '@/components/kofi'
 import { Manifesto } from '@/components/manifesto'
+import { WebApp } from '@/components/web-app'
 import { getDownloads } from '@/lib/releases'
 
 export default async function Page() {
@@ -17,6 +18,7 @@ export default async function Page() {
       <Hero />
       <DeviceMockup />
       <Features />
+      <WebApp />
       <Manifesto />
       <KoFi />
       <Footer />

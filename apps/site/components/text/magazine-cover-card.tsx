@@ -53,7 +53,7 @@ export const MagazineCoverCard = forwardRef<HTMLAnchorElement, MagazineCoverCard
           src={image}
           alt={imageAlt}
           fill
-          sizes="288px"
+          sizes="(min-width: 768px) 432px, 100vw"
           className="object-cover transition-transform duration-700 group-hover:scale-105"
         />
 
