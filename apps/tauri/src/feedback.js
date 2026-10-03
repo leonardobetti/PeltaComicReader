@@ -1,6 +1,6 @@
 /**
- * Light tactile / visual feedback for page turns.
- * Uses Tauri haptics on iOS/Android; falls back to vibrate API + UI pulse on desktop.
+ * Light haptic feedback for page turns.
+ * Uses Tauri haptics on iOS/Android and falls back to the vibrate API.
  */
 
 let hapticsModule = null
@@ -18,21 +18,7 @@ async function loadHaptics() {
 /**
  * @param {"prev" | "next" | "neutral"} [side]
  */
-export async function pageTurnFeedback(side = "neutral") {
-  const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches
-
-  // Visual pulse on the matching hotspot
-  if (!reduce && side !== "neutral") {
-    const el = document.getElementById(side === "next" ? "tapNext" : "tapPrev")
-    if (el) {
-      el.classList.remove("hotspot-pulse")
-      // force reflow so animation can replay
-      void el.offsetWidth
-      el.classList.add("hotspot-pulse")
-      window.setTimeout(() => el.classList.remove("hotspot-pulse"), 320)
-    }
-  }
-
+export async function pageTurnFeedback(_side = "neutral") {
   try {
     const haptics = await loadHaptics()
     if (haptics?.impactFeedback) {

@@ -1,32 +1,32 @@
 /**
  * Swipe gesture handler for page turning with visual feedback and peek preview.
- * 
+ *
  * SCOPE: Web (browser) builds, including touch devices.
  * This module is NOT used on desktop (Tauri) or Linux (GNOME) builds.
- * 
+ *
  * BEHAVIOR:
  * - User swipes left/right → page follows finger with CSS transform
  * - Destination page peeks behind current page (physical page-turn feel)
  * - If swipe exceeds threshold (distance OR velocity) → complete page turn
  * - Otherwise → snap back to original position with smooth transition
- * 
+ *
  * PEEK BEHAVIOR:
  * - Swipe left → next page peeks behind on the right
  * - Swipe right → previous page peeks behind on the left
  * - Uses existing prefetch/blob cache when available
  * - Shows placeholder if page not ready (non-blocking)
  * - Peek element positioned behind current page (lower z-index)
- * 
+ *
  * THRESHOLDS:
  * - Distance: 40% of viewport width (configurable)
  * - Velocity: 0.5 pixels/ms minimum for fast swipe completion
  * - Max vertical drift: 80px (reject if too vertical)
- * 
+ *
  * INTEGRATION:
  * - Hooks into existing nextPage/prevPage functions
  * - Does not replace tap hotspot navigation (tap zones remain unchanged)
  * - Respects zoom state (disabled when zoomed in)
- * 
+ *
  * PERFORMANCE:
  * - CSS transform only (GPU-accelerated)
  * - will-change optimization during active gesture
@@ -208,14 +208,9 @@ export function createSwipePageTurn(options: SwipePageTurnOptions): () => void {
     }
   }
 
-  // ============================================================================
-  // Hotspot suppression (swipe only — taps keep blue feedback)
-  // ============================================================================
-
   /**
-   * Disable hotspot hit targets + blue overlay while swiping.
-   * Uses .is-swiping on the stage (not :active hacks) so sticky mobile
-   * :active can't leave the blue gradient stuck after the gesture.
+   * Disable hotspot hit targets while a swipe is in progress.
+   * Drops sticky :active before taps are re-enabled.
    */
   function setHotspotsDisabled(disabled: boolean) {
     if (hotspotRestoreTimer) {
@@ -228,15 +223,12 @@ export function createSwipePageTurn(options: SwipePageTurnOptions): () => void {
     if (disabled) {
       touchTarget.classList.add("is-swiping")
       hotspots.forEach((hotspot) => {
-        hotspot.classList.remove("hotspot-pulse")
         hotspot.blur()
       })
       return
     }
 
-    // Drop sticky :active before re-enabling taps (common mobile WebKit/Chromium bug)
     hotspots.forEach((hotspot) => {
-      hotspot.classList.remove("hotspot-pulse")
       hotspot.style.pointerEvents = "none"
     })
     touchTarget.classList.remove("is-swiping")
@@ -336,7 +328,6 @@ export function createSwipePageTurn(options: SwipePageTurnOptions): () => void {
     state.currentY = touch.clientY
     state.startTime = Date.now()
     state.direction = null
-    // Do NOT disable hotspots yet — taps still get blue :active feedback
   }
 
   function handleTouchMove(e: TouchEvent) {
@@ -353,7 +344,6 @@ export function createSwipePageTurn(options: SwipePageTurnOptions): () => void {
     if (Math.abs(deltaX) > Math.abs(deltaY) && Math.abs(deltaX) >= swipeEngagePx) {
       if (!state.swiping) {
         state.swiping = true
-        // Confirmed swipe → kill hotspot overlay (sticky :active / pulse)
         setHotspotsDisabled(true)
       }
 
@@ -405,7 +395,6 @@ export function createSwipePageTurn(options: SwipePageTurnOptions): () => void {
         onPrevPage()
       }
 
-      // Keep hotspots off briefly so pageTurnFeedback pulse + sticky :active stay hidden
       restoreHotspotsSoon(450)
 
       // Notify that gesture completed (suppress click events)
@@ -453,7 +442,6 @@ export function createSwipePageTurn(options: SwipePageTurnOptions): () => void {
     transformTarget.style.willChange = "auto"
     // Remove peek element
     removePeek()
-    // Restore hotspot overlay
     setHotspotsDisabled(false)
   }
 }
