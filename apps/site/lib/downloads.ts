@@ -11,7 +11,7 @@ export type Downloads = {
 
 // macOS and Windows builds are hosted with the site in public/download/<version>/.
 // To ship a new version, add the three installers and SHA256SUMS.txt there and bump this.
-export const DESKTOP_VERSION = 'v0.1.6'
+export const DESKTOP_VERSION = 'v0.1.7'
 
 export const DESKTOP_ASSETS: Record<DesktopAsset, string> = {
   'macos-arm64': `/download/${DESKTOP_VERSION}/pelta-macos-arm64.dmg`,

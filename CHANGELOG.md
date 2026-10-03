@@ -13,6 +13,7 @@ Releases under **0.x** are **beta**.
 
 ### Changed
 
+- Landing page download buttons serve the v0.1.7 macOS and Windows installers
 - The Linux app (`apps/linux-gnome`) moved to its own public repository, [leonardobetti/pelta-cbr-linux](https://github.com/leonardobetti/pelta-cbr-linux), licensed under the GNU AGPL v3 or later. Its CI builds x86_64 and aarch64 Flatpak bundles for each release
 - Landing site (`apps/site`) rebuilt with Next.js, React and Tailwind CSS, replacing the Astro site. Install dialog offers Apple silicon/Intel and x86_64/ARM64 builds
 - macOS and Windows installers are hosted on the site (`/download/<version>/`); Linux bundles come from the latest pelta-cbr-linux release. Old `/download/peltacbr_0.2.*` links redirect to the current builds
