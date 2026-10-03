@@ -9,6 +9,8 @@ Releases under **0.x** are **beta**.
 
 ## [Unreleased]
 
+## [0.1.7] - 2026-10-03
+
 ### Changed
 
 - The Linux app (`apps/linux-gnome`) moved to its own public repository, [leonardobetti/pelta-cbr-linux](https://github.com/leonardobetti/pelta-cbr-linux), licensed under the GNU AGPL v3 or later. Its CI builds x86_64 and aarch64 Flatpak bundles for each release
@@ -22,6 +24,7 @@ Releases under **0.x** are **beta**.
 
 ### Fixed
 
+- Page turns no longer paint a blue translucent layer over the page. Tap zones, swipe, buttons, and the page slider stay as they were
 - macOS v0.1.6 DMGs on the site are re-sealed with an ad-hoc signature. macOS reported the unsigned originals as damaged; it now asks for approval once in System Settings › Privacy & Security
 
 ### Removed
