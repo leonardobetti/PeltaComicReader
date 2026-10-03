@@ -570,27 +570,6 @@ body.home {
   display: none;
 }
 
-.hotspot.hotspot-pulse {
-  background: linear-gradient(to top, rgba(37, 99, 235, 0.28), transparent 72%);
-  animation: hotspotPulse 0.32s var(--ease-out);
-}
-
-.hotspot.hotspot-pulse .hotspot-hint {
-  opacity: 0.95;
-}
-
-@keyframes hotspotPulse {
-  0% {
-    background: linear-gradient(to top, rgba(37, 99, 235, 0.08), transparent 60%);
-  }
-  40% {
-    background: linear-gradient(to top, rgba(37, 99, 235, 0.32), transparent 75%);
-  }
-  100% {
-    background: transparent;
-  }
-}
-
 .nav-arrow {
   position: absolute;
   top: 50%;
@@ -640,7 +619,6 @@ body.home {
   display: flex;
   align-items: flex-end;
   justify-content: center;
-  transition: background 0.2s var(--ease-out);
 }
 
 .hotspot-hint {
@@ -654,28 +632,18 @@ body.home {
   pointer-events: none;
 }
 
-.hotspot:active {
-  background: linear-gradient(to top, rgba(37, 99, 235, 0.24), transparent 70%);
-}
-
 .hotspot:active .hotspot-hint {
   opacity: 0.9;
 }
 
-/* Swipe navigation: hide hotspot overlay (taps keep :active / pulse) */
 .stage.is-swiping .hotspot,
-.stage.is-swiping .hotspot:active,
-.stage.is-swiping .hotspot.hotspot-pulse {
+.stage.is-swiping .hotspot:active {
   pointer-events: none;
-  background: transparent !important;
-  transition: none;
-  animation: none !important;
 }
 
 .stage.is-swiping .hotspot-hint,
-.stage.is-swiping .hotspot:active .hotspot-hint,
-.stage.is-swiping .hotspot.hotspot-pulse .hotspot-hint {
-  opacity: 0 !important;
+.stage.is-swiping .hotspot:active .hotspot-hint {
+  opacity: 0;
 }
 
 .hotspot-prev {
