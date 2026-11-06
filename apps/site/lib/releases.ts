@@ -21,11 +21,17 @@ const linuxAssetPatterns: Record<LinuxAsset, RegExp> = {
   'linux-aarch64': /aarch64\.flatpak$/i,
 }
 
-// ISR cache for the GitHub releases lookup. Redeploying the site clears it.
+// ISR cache for the GitHub releases lookup. Vercel's Data Cache survives redeploys;
+// bump CACHE_BUST after publishing a Linux release if /download still points at the old tag.
 const REVALIDATE_SECONDS = 60 * 60
+const CACHE_BUST = 'v0.1.9'
 
 export async function getLatestLinuxRelease(): Promise<LinuxRelease | null> {
-  const headers: HeadersInit = { Accept: 'application/vnd.github+json' }
+  const headers: HeadersInit = {
+    Accept: 'application/vnd.github+json',
+    // Included so Next.js treats this as a new fetch cache entry.
+    'X-Pelta-Release-Cache': CACHE_BUST,
+  }
   if (process.env.GITHUB_TOKEN) headers.Authorization = `Bearer ${process.env.GITHUB_TOKEN}`
 
   let releases: GitHubRelease[]
