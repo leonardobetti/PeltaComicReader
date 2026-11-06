@@ -21,6 +21,7 @@ const linuxAssetPatterns: Record<LinuxAsset, RegExp> = {
   'linux-aarch64': /aarch64\.flatpak$/i,
 }
 
+// ISR cache for the GitHub releases lookup. Redeploying the site clears it.
 const REVALIDATE_SECONDS = 60 * 60
 
 export async function getLatestLinuxRelease(): Promise<LinuxRelease | null> {
