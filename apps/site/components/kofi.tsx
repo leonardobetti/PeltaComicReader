@@ -12,8 +12,7 @@ const fadeUp = {
 export function KoFi() {
   return (
     <section id="support" className="bg-white text-neutral-900 dark:bg-zinc-950 dark:text-zinc-50">
-      <div className="mx-auto max-w-[1100px] px-8 pb-24 sm:pb-32">
-        <hr className="mb-16 border-neutral-200 sm:mb-20 sm:ml-13 dark:border-white/10" />
+      <div className="mx-auto max-w-[1100px] px-8 py-24 sm:py-32">
         <div className="flex flex-col gap-10 md:flex-row md:items-center md:justify-between">
           <motion.div
             initial="hidden"

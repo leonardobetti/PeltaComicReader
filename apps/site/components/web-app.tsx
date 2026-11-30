@@ -1,56 +1,53 @@
 'use client'
 
-import { ArrowUpRightIcon, type ArrowUpRightIconHandle } from '@animateicons/react/lucide'
+import { ArrowUpRight } from 'lucide-react'
 import { motion } from 'motion/react'
 import Image from 'next/image'
-import { useRef } from 'react'
-import { LaptopMockupCard } from '@/components/mockups/laptop-mockup-card'
+import { WEB_APP_URL } from '@/lib/site'
 
-const WEB_APP_URL = 'https://pelta-comic-web.vercel.app/'
 const fadeUp = {
-  hidden: { opacity: 0, y: 16 },
+  hidden: { opacity: 0, y: 14 },
   visible: { opacity: 1, y: 0 },
 }
 
-export function WebApp() {
-  const arrowRef = useRef<ArrowUpRightIconHandle>(null)
+const transition = { duration: 0.35, ease: [0.22, 1, 0.36, 1] as const }
 
+export function WebApp() {
   return (
     <section id="web" className="bg-white text-neutral-900 dark:bg-zinc-950 dark:text-zinc-50">
       <div className="mx-auto max-w-[1100px] px-8 pb-24 sm:pb-32">
-        <div className="flex flex-col gap-10 md:flex-row md:items-center md:justify-between">
+        <hr className="mb-16 border-neutral-200 sm:mb-20 sm:ml-13 dark:border-white/10" />
+
+        <div className="grid items-center gap-12 sm:pl-13 md:grid-cols-12 md:gap-10">
           <motion.div
             initial="hidden"
             whileInView="visible"
             viewport={{ once: true }}
-            transition={{ duration: 0.35, ease: 'easeOut' }}
+            transition={transition}
             variants={fadeUp}
-            className="sm:pl-13 md:flex-1"
+            className="md:col-span-5"
           >
             <h2 className="fl-text-2xl/[2.6rem] text-balance font-bold font-heading">
               Open in your browser
             </h2>
-            <p className="fl-text-lg/xl mt-2 max-w-[520px] text-left text-neutral-600 leading-8 dark:text-zinc-400">
-              Pelta CBR also runs in the browser. Drop in a .cbr or .cbz file and start reading.
+            <p className="fl-text-base/lg mt-4 max-w-[44ch] text-pretty text-neutral-600 leading-relaxed dark:text-zinc-400">
+              No install needed when you just want to read. Drop a .cbr, .cbz, or .pdf into the web
+              reader and flip straight in.
             </p>
-            <p className="fl-text-lg/xl mt-4 max-w-[520px] text-left text-neutral-600 leading-8 dark:text-zinc-400">
-              The webapp decompresses the images into a cache on your device, and your files stay
-              there.
+            <p className="fl-text-base/lg mt-3 max-w-[44ch] text-pretty text-neutral-600 leading-relaxed dark:text-zinc-400">
+              Archives unpack into a local cache on your device. Nothing is uploaded, and your files
+              never leave the browser.
             </p>
+
             <a
               href={WEB_APP_URL}
               target="_blank"
               rel="noreferrer"
-              onMouseEnter={() => arrowRef.current?.startAnimation()}
-              onMouseLeave={() => arrowRef.current?.stopAnimation()}
-              className="fl-text-lg/xl mt-4 inline-flex items-center gap-1 font-semibold text-neutral-900 leading-8 hover:decoration-2 dark:text-white"
+              className="group fl-text-base/lg mt-7 inline-flex items-center gap-1.5 font-semibold text-neutral-900 transition-colors duration-200 hover:text-[#ff5216] dark:text-white dark:hover:text-[#ff5216]"
             >
-              Open the page
-              <ArrowUpRightIcon
-                ref={arrowRef}
-                size={20}
-                duration={1}
-                className="text-rose-700 dark:text-amber-300"
+              <span>Open web reader</span>
+              <ArrowUpRight
+                className="h-4.5 w-4.5 text-[#ff5216] transition-transform duration-200 group-hover:translate-x-0.5 group-hover:-translate-y-0.5"
                 aria-hidden="true"
               />
             </a>
@@ -60,23 +57,39 @@ export function WebApp() {
             href={WEB_APP_URL}
             target="_blank"
             rel="noreferrer"
-            aria-label="Open Pelta in your browser"
+            aria-label="Open Pelta CBR in your browser"
             initial="hidden"
             whileInView="visible"
             viewport={{ once: true }}
-            transition={{ duration: 0.35, ease: 'easeOut', delay: 0.1 }}
+            transition={{ ...transition, delay: 0.08 }}
             variants={fadeUp}
-            className="shrink-0 self-center"
+            className="group block md:col-span-7"
           >
-            <LaptopMockupCard variant="titanium">
-              <Image
-                src="/pelta-web.jpg"
-                alt="The Pelta web app, ready for a .cbr, .cbz or .pdf file to be dropped in"
-                fill
-                sizes="(min-width: 768px) 372px, 268px"
-                className="object-cover object-top"
-              />
-            </LaptopMockupCard>
+            <div className="overflow-hidden rounded-2xl border border-neutral-200 bg-neutral-50 shadow-[0_1px_2px_rgba(0,0,0,0.04),0_12px_32px_rgba(0,0,0,0.06)] transition-transform duration-300 ease-out group-hover:-translate-y-1 dark:border-white/10 dark:bg-zinc-900 dark:shadow-[0_16px_40px_rgba(0,0,0,0.45)]">
+              <div className="flex items-center justify-between border-neutral-200/80 border-b px-4 py-2.5 dark:border-white/10">
+                <div className="flex items-center gap-1.5" aria-hidden="true">
+                  <span className="h-2.5 w-2.5 rounded-full bg-neutral-300 dark:bg-zinc-700" />
+                  <span className="h-2.5 w-2.5 rounded-full bg-neutral-300 dark:bg-zinc-700" />
+                  <span className="h-2.5 w-2.5 rounded-full bg-neutral-300 dark:bg-zinc-700" />
+                </div>
+                <span className="text-neutral-500 text-xs tabular-nums dark:text-zinc-400">
+                  pelta-comic-web.vercel.app
+                </span>
+                <ArrowUpRight
+                  className="h-3.5 w-3.5 text-neutral-400 transition-colors duration-200 group-hover:text-[#ff5216] dark:text-zinc-500"
+                  aria-hidden="true"
+                />
+              </div>
+              <div className="relative aspect-[16/10] w-full bg-white">
+                <Image
+                  src="/pelta-web.jpg"
+                  alt="The Pelta web app, ready for a .cbr, .cbz or .pdf file to be dropped in"
+                  fill
+                  sizes="(min-width: 768px) 580px, 100vw"
+                  className="object-cover object-center transition-transform duration-500 ease-out group-hover:scale-[1.015]"
+                />
+              </div>
+            </div>
           </motion.a>
         </div>
       </div>
