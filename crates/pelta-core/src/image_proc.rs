@@ -419,6 +419,7 @@ mod tests {
             scaling,
             auto_contrast,
             auto_levels,
+            auto_matte: true,
         }
     }
 
@@ -533,6 +534,7 @@ mod tests {
                 scaling: ScalingMode::Nothing,
                 auto_contrast: false,
                 auto_levels: false,
+                auto_matte: true,
             },
         )
         .expect("before");
@@ -546,6 +548,7 @@ mod tests {
                 scaling: ScalingMode::Lanczos3,
                 auto_contrast: false,
                 auto_levels: false,
+                auto_matte: true,
             },
         )
         .expect("after");
@@ -558,6 +561,7 @@ mod tests {
                 scaling: ScalingMode::MitchellNetravali,
                 auto_contrast: false,
                 auto_levels: false,
+                auto_matte: true,
             },
         )
         .expect("after mitchell");
@@ -570,6 +574,7 @@ mod tests {
                 scaling: ScalingMode::Nothing,
                 auto_contrast: true,
                 auto_levels: false,
+                auto_matte: true,
             },
         )
         .expect("after clahe");
@@ -658,6 +663,7 @@ mod tests {
                 scaling: ScalingMode::MitchellNetravali,
                 auto_contrast: false,
                 auto_levels: false,
+                auto_matte: true,
             },
         )
         .expect("mitchell");

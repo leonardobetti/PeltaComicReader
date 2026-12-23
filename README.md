@@ -59,7 +59,7 @@ Marketing site built with Next.js, React, Tailwind CSS and Tabler icons, deploye
 ## Prerequisites
 
 - [Bun](https://bun.sh/) (required for the web reader and landing site)
-- [Rust](https://rustup.rs/) 1.92 or newer (`pelta-core`; host `libarchive` until PR-2)
+- [Rust](https://rustup.rs/) 1.92 or newer (`pelta-core`; a C++ toolchain is required to build vendored UnRAR)
 
 ## Develop
 

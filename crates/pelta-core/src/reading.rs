@@ -1,6 +1,22 @@
 //! Page / spread navigation for single-page and two-page reading modes.
 
+use serde::{Deserialize, Serialize};
+
 use crate::settings::ReadingMode;
+
+/// Reading order for Western comics versus manga.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default, Serialize, Deserialize)]
+#[expect(
+    clippy::exhaustive_enums,
+    reason = "LeftToRight and RightToLeft are the complete reading-direction set"
+)]
+pub enum ReadingDirection {
+    /// Cover on the left; Right advances (default, Western comics).
+    #[default]
+    LeftToRight,
+    /// Cover on the right; Left advances (manga / anime).
+    RightToLeft,
+}
 
 /// What is currently shown in the reader viewport.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -11,12 +27,12 @@ use crate::settings::ReadingMode;
 pub enum PageView {
     /// One page alone (cover, back cover, or leftover middle page).
     Single(usize),
-    /// Two facing pages (left, right), 0-based indices.
+    /// Two facing pages in logical reading order `(first, second)`, 0-based.
     Spread(usize, usize),
 }
 
 impl PageView {
-    /// Leftmost (or only) page index, used as the navigation anchor.
+    /// First logical page index of this view, used as the navigation anchor.
     #[must_use]
     pub fn anchor(self) -> usize {
         match self {
@@ -28,8 +44,9 @@ impl PageView {
 /// Resolve which view should display `page` given total `count`.
 ///
 /// Two-page rule: page 0 (cover) and page `count-1` (back cover) are always
-/// alone. Middle pages are paired left-to-right; an odd leftover middle page
-/// is shown alone before the back cover.
+/// alone. Middle pages are paired in logical order; an odd leftover middle
+/// page is shown alone before the back cover. Use [`display_pages`] to swap
+/// spread order for right-to-left reading.
 #[must_use]
 pub fn view_for_page(page: usize, count: usize, mode: ReadingMode) -> Option<PageView> {
     if count == 0 || page >= count {
@@ -59,7 +76,19 @@ pub fn view_for_page(page: usize, count: usize, mode: ReadingMode) -> Option<Pag
     }
 }
 
-/// Next navigation step (one page or one spread).
+/// Pages as they appear left-to-right on screen.
+///
+/// Interior spreads keep `[a, b]` in LTR and swap to `[b, a]` in RTL. Covers
+/// and lone leftover pages stay single.
+#[must_use]
+pub fn display_pages(view: PageView, direction: ReadingDirection) -> PageView {
+    match (view, direction) {
+        (PageView::Spread(a, b), ReadingDirection::RightToLeft) => PageView::Spread(b, a),
+        (view, _) => view,
+    }
+}
+
+/// Next navigation step (one page or one spread) in logical reading order.
 #[must_use]
 pub fn next_anchor(current: usize, count: usize, mode: ReadingMode) -> Option<usize> {
     let view = view_for_page(current, count, mode)?;
@@ -74,7 +103,7 @@ pub fn next_anchor(current: usize, count: usize, mode: ReadingMode) -> Option<us
     }
 }
 
-/// Previous navigation step (one page or one spread).
+/// Previous navigation step (one page or one spread) in logical reading order.
 #[must_use]
 pub fn prev_anchor(current: usize, count: usize, mode: ReadingMode) -> Option<usize> {
     let view = view_for_page(current, count, mode)?;
@@ -97,12 +126,46 @@ pub fn can_go_next(current: usize, count: usize, mode: ReadingMode) -> bool {
     next_anchor(current, count, mode).is_some()
 }
 
+/// Hotspot / arrow on the visual left of the viewport.
+///
+/// LTR: go back. RTL: advance.
+#[must_use]
+pub fn step_visual_left(
+    current: usize,
+    count: usize,
+    mode: ReadingMode,
+    direction: ReadingDirection,
+) -> Option<usize> {
+    match direction {
+        ReadingDirection::LeftToRight => prev_anchor(current, count, mode),
+        ReadingDirection::RightToLeft => next_anchor(current, count, mode),
+    }
+}
+
+/// Hotspot / arrow on the visual right of the viewport.
+///
+/// LTR: advance. RTL: go back.
+#[must_use]
+pub fn step_visual_right(
+    current: usize,
+    count: usize,
+    mode: ReadingMode,
+    direction: ReadingDirection,
+) -> Option<usize> {
+    match direction {
+        ReadingDirection::LeftToRight => next_anchor(current, count, mode),
+        ReadingDirection::RightToLeft => prev_anchor(current, count, mode),
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
 
     const TWO: ReadingMode = ReadingMode::TwoPageSpreads;
     const ONE: ReadingMode = ReadingMode::SinglePage;
+    const LTR: ReadingDirection = ReadingDirection::LeftToRight;
+    const RTL: ReadingDirection = ReadingDirection::RightToLeft;
 
     #[test]
     fn cover_and_back_alone() {
@@ -139,5 +202,44 @@ mod tests {
     fn single_mode_steps_one() {
         assert_eq!(next_anchor(2, 10, ONE), Some(3));
         assert_eq!(prev_anchor(2, 10, ONE), Some(1));
+    }
+
+    #[test]
+    fn rtl_spreads_swap_display_order() {
+        let spread = view_for_page(1, 6, TWO).expect("spread");
+        assert_eq!(display_pages(spread, LTR), PageView::Spread(1, 2));
+        assert_eq!(display_pages(spread, RTL), PageView::Spread(2, 1));
+        assert_eq!(display_pages(PageView::Single(0), RTL), PageView::Single(0));
+        assert_eq!(display_pages(PageView::Single(5), RTL), PageView::Single(5));
+        let leftover = view_for_page(3, 5, TWO).expect("leftover");
+        assert_eq!(display_pages(leftover, RTL), PageView::Single(3));
+    }
+
+    #[test]
+    fn visual_hotspots_follow_direction_single_page() {
+        assert_eq!(step_visual_right(2, 10, ONE, LTR), Some(3));
+        assert_eq!(step_visual_left(2, 10, ONE, LTR), Some(1));
+        assert_eq!(step_visual_right(2, 10, ONE, RTL), Some(1));
+        assert_eq!(step_visual_left(2, 10, ONE, RTL), Some(3));
+        assert_eq!(step_visual_left(0, 10, ONE, LTR), None);
+        assert_eq!(step_visual_right(0, 10, ONE, RTL), None);
+        assert_eq!(step_visual_right(9, 10, ONE, LTR), None);
+        assert_eq!(step_visual_left(9, 10, ONE, RTL), None);
+    }
+
+    #[test]
+    fn visual_hotspots_follow_direction_spreads_and_covers() {
+        // 6 pages: 0 | 1-2 | 3-4 | 5
+        assert_eq!(step_visual_right(0, 6, TWO, LTR), Some(1));
+        assert_eq!(step_visual_left(0, 6, TWO, RTL), Some(1));
+        assert_eq!(step_visual_right(1, 6, TWO, LTR), Some(3));
+        assert_eq!(step_visual_left(1, 6, TWO, RTL), Some(3));
+        assert_eq!(step_visual_left(1, 6, TWO, LTR), Some(0));
+        assert_eq!(step_visual_right(1, 6, TWO, RTL), Some(0));
+        assert_eq!(step_visual_right(3, 6, TWO, LTR), Some(5));
+        assert_eq!(step_visual_left(5, 6, TWO, LTR), Some(3));
+        assert_eq!(step_visual_right(5, 6, TWO, RTL), Some(3));
+        assert!(!can_go_next(5, 6, TWO), "last spread cannot go next");
+        assert!(!can_go_prev(0, 6, TWO), "cover cannot go prev");
     }
 }

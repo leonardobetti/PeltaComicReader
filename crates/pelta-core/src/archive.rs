@@ -1,11 +1,19 @@
-//! Comic archive listing and on-demand page reads via libarchive.
+//! Comic archive listing and on-demand page reads.
+//!
+//! Format is detected from magic bytes so a misnamed `.cbz` still opens.
+//! ZIP keeps a random-access handle; TAR and RAR are read in one sequential
+//! pass through [`ComicArchive::read_pages`].
 
 use std::cmp::Ordering;
-use std::ffi::{CStr, CString};
-use std::os::raw::{c_char, c_int, c_void};
-use std::os::unix::ffi::OsStrExt;
+use std::collections::HashMap;
+use std::fmt;
+use std::fs::File;
+use std::io::Read;
 use std::path::{Path, PathBuf};
-use std::ptr::NonNull;
+use std::sync::Mutex;
+
+use tar::Archive as TarArchive;
+use zip::ZipArchive;
 
 /// Largest encoded page accepted from an archive. Comic pages are typically a
 /// few megabytes; this is a zip-bomb ceiling, not a quality target.
@@ -14,9 +22,8 @@ pub const MAX_PAGE_BYTES: usize = 64 * 1024 * 1024;
 /// Largest number of image entries listed from one archive.
 pub const MAX_PAGES: usize = 10_000;
 
-const ARCHIVE_OK: c_int = 0;
-const BLOCK_SIZE: usize = 10_240;
-const IMAGE_EXTS: &[&str] = &["jpg", "jpeg", "png", "gif", "webp", "bmp", "avif", "jxl"];
+const IMAGE_EXTS: &[&str] = &["jpg", "jpeg", "png", "gif", "webp", "bmp"];
+const SNIFF_LEN: usize = 512;
 
 /// Failure while opening an archive or reading a page.
 #[derive(Debug, thiserror::Error)]
@@ -25,22 +32,22 @@ pub enum ArchiveError {
     /// Path is not a regular file.
     #[error("file does not exist: {0}")]
     MissingFile(PathBuf),
-    /// Path contained an interior NUL byte.
-    #[error("invalid path: {0}")]
-    InvalidPath(#[from] std::ffi::NulError),
-    /// `archive_read_new` returned null.
-    #[error("failed to create libarchive reader")]
-    ReaderCreate,
-    /// libarchive reported a failure.
-    #[error("{0}")]
-    Libarchive(String),
+    /// Magic bytes are not ZIP, TAR, or RAR. PDF is reported explicitly.
+    #[error("unsupported archive format: {0}")]
+    UnsupportedFormat(String),
+    /// Archive or a listed page is encrypted / password-protected.
+    #[error("archive is encrypted or password-protected")]
+    Encrypted,
+    /// Archive bytes could not be parsed.
+    #[error("corrupt archive: {0}")]
+    Corrupt(String),
     /// Archive opened but contained no supported page images.
     #[error("no supported comic pages found in archive")]
     NoPages,
     /// Requested page index is past the listed pages.
     #[error("page index out of bounds: {0}")]
     PageOutOfBounds(usize),
-    /// Listed page name was not found on a second pass through the archive.
+    /// Listed page name was not found on a later pass through the archive.
     #[error("page not found in archive: {0}")]
     PageMissing(String),
     /// Encoded page is larger than [`MAX_PAGE_BYTES`].
@@ -55,160 +62,47 @@ pub enum ArchiveError {
         /// Configured ceiling, in pages.
         max: usize,
     },
+    /// Filesystem error while opening or reading the archive file.
+    #[error("I/O error: {0}")]
+    Io(#[from] std::io::Error),
 }
 
-#[repr(C)]
-struct ArchiveOpaque {
-    _private: [u8; 0],
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Format {
+    Zip,
+    Tar,
+    Rar,
 }
 
-#[repr(C)]
-struct ArchiveEntryOpaque {
-    _private: [u8; 0],
+enum Backend {
+    Zip(Mutex<ZipArchive<File>>),
+    Tar,
+    Rar,
 }
 
-extern "C" {
-    fn archive_read_new() -> *mut ArchiveOpaque;
-    fn archive_read_support_filter_all(a: *mut ArchiveOpaque) -> c_int;
-    fn archive_read_support_format_all(a: *mut ArchiveOpaque) -> c_int;
-    fn archive_read_open_filename(
-        a: *mut ArchiveOpaque,
-        filename: *const c_char,
-        block_size: usize,
-    ) -> c_int;
-    fn archive_read_next_header(
-        a: *mut ArchiveOpaque,
-        entry: *mut *mut ArchiveEntryOpaque,
-    ) -> c_int;
-    fn archive_entry_pathname(entry: *mut ArchiveEntryOpaque) -> *const c_char;
-    fn archive_entry_size(entry: *mut ArchiveEntryOpaque) -> i64;
-    fn archive_read_data(a: *mut ArchiveOpaque, buff: *mut c_void, len: usize) -> isize;
-    fn archive_read_free(a: *mut ArchiveOpaque) -> c_int;
-    fn archive_error_string(a: *mut ArchiveOpaque) -> *const c_char;
+/// An opened comic archive: listed page names plus the file they came from.
+pub struct ComicArchive {
+    path: PathBuf,
+    title: String,
+    pages: Vec<String>,
+    backend: Backend,
 }
 
-/// Owned libarchive reader. `Drop` always calls `archive_read_free`.
-struct ArchiveReader {
-    ptr: NonNull<ArchiveOpaque>,
-}
-
-impl ArchiveReader {
-    fn open(path: &Path) -> Result<Self, ArchiveError> {
-        let c_path = CString::new(path.as_os_str().as_bytes())?;
-        // SAFETY: archive_read_new allocates a new reader or returns null.
-        let raw = unsafe { archive_read_new() };
-        let ptr = NonNull::new(raw).ok_or(ArchiveError::ReaderCreate)?;
-        let reader = Self { ptr };
-
-        // SAFETY: `ptr` is a live reader from archive_read_new, exclusively owned.
-        let _ = unsafe { archive_read_support_filter_all(reader.as_ptr()) };
-        // SAFETY: same as above; enabling all formats is the documented setup.
-        let _ = unsafe { archive_read_support_format_all(reader.as_ptr()) };
-        // SAFETY: `c_path` is a valid C string that lives for this call; `ptr` is live.
-        let ret =
-            unsafe { archive_read_open_filename(reader.as_ptr(), c_path.as_ptr(), BLOCK_SIZE) };
-        if ret != ARCHIVE_OK {
-            return Err(reader.libarchive_error("failed to open archive"));
-        }
-        Ok(reader)
-    }
-
-    fn as_ptr(&self) -> *mut ArchiveOpaque {
-        self.ptr.as_ptr()
-    }
-
-    fn libarchive_error(&self, fallback: &str) -> ArchiveError {
-        ArchiveError::Libarchive(self.error_string().unwrap_or_else(|| fallback.to_owned()))
-    }
-
-    fn error_string(&self) -> Option<String> {
-        // SAFETY: `ptr` is a live reader; a null error string means "no message".
-        let err_ptr = unsafe { archive_error_string(self.as_ptr()) };
-        if err_ptr.is_null() {
-            return None;
-        }
-        // SAFETY: libarchive documents a non-null error string as a NUL-terminated C string
-        // owned by the reader, valid until the next libarchive call on this handle.
-        Some(
-            unsafe { CStr::from_ptr(err_ptr) }
-                .to_string_lossy()
-                .into_owned(),
-        )
-    }
-
-    fn next_header(&mut self) -> Option<NonNull<ArchiveEntryOpaque>> {
-        let mut entry: *mut ArchiveEntryOpaque = std::ptr::null_mut();
-        // SAFETY: `ptr` is a live open reader; `entry` is a valid out-pointer.
-        let ret = unsafe { archive_read_next_header(self.as_ptr(), &raw mut entry) };
-        if ret != ARCHIVE_OK {
-            return None;
-        }
-        NonNull::new(entry)
-    }
-
-    fn pathname(entry: NonNull<ArchiveEntryOpaque>) -> Option<String> {
-        // SAFETY: `entry` came from archive_read_next_header on this reader.
-        let path_ptr = unsafe { archive_entry_pathname(entry.as_ptr()) };
-        if path_ptr.is_null() {
-            return None;
-        }
-        // SAFETY: non-null pathname is a NUL-terminated C string owned by the entry,
-        // valid until the next header is read.
-        Some(
-            unsafe { CStr::from_ptr(path_ptr) }
-                .to_string_lossy()
-                .into_owned(),
-        )
-    }
-
-    fn read_current_file(
-        &mut self,
-        entry: NonNull<ArchiveEntryOpaque>,
-    ) -> Result<Vec<u8>, ArchiveError> {
-        // SAFETY: `entry` is the current header of this reader.
-        let size = unsafe { archive_entry_size(entry.as_ptr()) };
-        if size > i64::try_from(MAX_PAGE_BYTES).unwrap_or(i64::MAX) {
-            return Err(ArchiveError::PageTooLarge {
-                max: MAX_PAGE_BYTES,
-            });
-        }
-        let mut buf = if size > 0 {
-            Vec::with_capacity(usize::try_from(size).unwrap_or(0))
-        } else {
-            Vec::new()
-        };
-        let mut chunk = [0u8; 16_384];
-        loop {
-            // SAFETY: `chunk` is a valid writable buffer; `ptr` is the live reader.
-            let n = unsafe {
-                archive_read_data(
-                    self.as_ptr(),
-                    chunk.as_mut_ptr().cast::<c_void>(),
-                    chunk.len(),
-                )
-            };
-            if n < 0 {
-                return Err(self.libarchive_error("error reading page data"));
-            }
-            if n == 0 {
-                break;
-            }
-            let n = usize::try_from(n).unwrap_or(0);
-            if buf.len().saturating_add(n) > MAX_PAGE_BYTES {
-                return Err(ArchiveError::PageTooLarge {
-                    max: MAX_PAGE_BYTES,
-                });
-            }
-            buf.extend_from_slice(&chunk[..n]);
-        }
-        Ok(buf)
-    }
-}
-
-impl Drop for ArchiveReader {
-    fn drop(&mut self) {
-        // SAFETY: `ptr` is exclusively owned and has not been freed yet.
-        let _ = unsafe { archive_read_free(self.as_ptr()) };
+impl fmt::Debug for ComicArchive {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("ComicArchive")
+            .field("path", &self.path)
+            .field("title", &self.title)
+            .field("pages", &self.pages)
+            .field(
+                "format",
+                &match self.backend {
+                    Backend::Zip(_) => Format::Zip,
+                    Backend::Tar => Format::Tar,
+                    Backend::Rar => Format::Rar,
+                },
+            )
+            .finish()
     }
 }
 
@@ -217,7 +111,7 @@ fn is_junk(name: &str) -> bool {
     if lower.contains("__macosx") || lower.contains("thumbs.db") || lower.contains(".ds_store") {
         return true;
     }
-    for part in lower.split('/') {
+    for part in lower.split(['/', '\\']) {
         if part.starts_with('.') {
             return true;
         }
@@ -226,11 +120,15 @@ fn is_junk(name: &str) -> bool {
 }
 
 fn is_image(name: &str) -> bool {
-    if is_junk(name) || name.ends_with('/') {
+    if is_junk(name) || name.ends_with('/') || name.ends_with('\\') {
         return false;
     }
     let ext = name.rsplit('.').next().unwrap_or("").to_ascii_lowercase();
     IMAGE_EXTS.contains(&ext.as_str())
+}
+
+fn normalize_name(name: &str) -> String {
+    name.replace('\\', "/")
 }
 
 /// Case-insensitive natural order so page_2 comes before page_10.
@@ -288,45 +186,379 @@ pub fn natural_cmp(a: &str, b: &str) -> Ordering {
     }
 }
 
-/// An opened comic archive: listed page names plus the file they came from.
-#[derive(Clone, Debug)]
-pub struct ComicArchive {
-    path: PathBuf,
-    title: String,
-    pages: Vec<String>,
+fn tar_checksum_matches(header: &[u8]) -> bool {
+    if header.len() < SNIFF_LEN {
+        return false;
+    }
+    let stored = parse_tar_octal(&header[148..156]);
+    let Some(stored) = stored else {
+        return false;
+    };
+    let mut sum = 0_u32;
+    for (i, byte) in header[..SNIFF_LEN].iter().enumerate() {
+        if (148..156).contains(&i) {
+            sum = sum.saturating_add(u32::from(b' '));
+        } else {
+            sum = sum.saturating_add(u32::from(*byte));
+        }
+    }
+    stored == sum
+}
+
+fn parse_tar_octal(field: &[u8]) -> Option<u32> {
+    let text = std::str::from_utf8(field).ok()?;
+    let trimmed = text.trim_matches(|c: char| c == '\0' || c.is_ascii_whitespace());
+    if trimmed.is_empty() {
+        return None;
+    }
+    u32::from_str_radix(trimmed, 8).ok()
+}
+
+fn sniff_format(path: &Path) -> Result<Format, ArchiveError> {
+    let mut file = File::open(path)?;
+    let mut buf = [0_u8; SNIFF_LEN];
+    let n = file.read(&mut buf)?;
+    let head = &buf[..n];
+
+    if head.starts_with(b"%PDF-") {
+        return Err(ArchiveError::UnsupportedFormat(
+            "PDF comics are not supported".to_owned(),
+        ));
+    }
+    if head.starts_with(b"PK\x03\x04")
+        || head.starts_with(b"PK\x05\x06")
+        || head.starts_with(b"PK\x07\x08")
+    {
+        return Ok(Format::Zip);
+    }
+    if head.starts_with(b"Rar!\x1a\x07\x01\x00") || head.starts_with(b"Rar!\x1a\x07\x00") {
+        return Ok(Format::Rar);
+    }
+    if n >= 262 && head[257..262] == *b"ustar" {
+        return Ok(Format::Tar);
+    }
+    if tar_checksum_matches(head) {
+        return Ok(Format::Tar);
+    }
+    Err(ArchiveError::UnsupportedFormat(
+        "file is not a ZIP, TAR, or RAR comic archive".to_owned(),
+    ))
+}
+
+fn push_page(pages: &mut Vec<String>, name: String) -> Result<(), ArchiveError> {
+    if pages.len() >= MAX_PAGES {
+        return Err(ArchiveError::TooManyPages { max: MAX_PAGES });
+    }
+    pages.push(name);
+    Ok(())
+}
+
+fn declared_too_large(size: u64) -> bool {
+    size > u64::try_from(MAX_PAGE_BYTES).unwrap_or(u64::MAX)
+}
+
+fn read_limited(reader: impl Read) -> Result<Vec<u8>, ArchiveError> {
+    let limit = u64::try_from(MAX_PAGE_BYTES)
+        .unwrap_or(u64::MAX)
+        .saturating_add(1);
+    let mut buf = Vec::new();
+    reader.take(limit).read_to_end(&mut buf)?;
+    if buf.len() > MAX_PAGE_BYTES {
+        return Err(ArchiveError::PageTooLarge {
+            max: MAX_PAGE_BYTES,
+        });
+    }
+    Ok(buf)
+}
+
+fn zip_error(err: zip::result::ZipError) -> ArchiveError {
+    match err {
+        zip::result::ZipError::Io(io) => ArchiveError::Io(io),
+        zip::result::ZipError::InvalidPassword => ArchiveError::Encrypted,
+        zip::result::ZipError::UnsupportedArchive(msg)
+            if msg.to_ascii_lowercase().contains("encrypt")
+                || msg.to_ascii_lowercase().contains("password") =>
+        {
+            ArchiveError::Encrypted
+        }
+        other => ArchiveError::Corrupt(other.to_string()),
+    }
+}
+
+fn rar_error(err: &unrar_ng::error::UnrarError) -> ArchiveError {
+    let text = err.to_string();
+    let lower = text.to_ascii_lowercase();
+    if lower.contains("password") || lower.contains("encrypt") || lower.contains("bad password") {
+        ArchiveError::Encrypted
+    } else {
+        ArchiveError::Corrupt(text)
+    }
+}
+
+fn list_zip(archive: &mut ZipArchive<File>) -> Result<Vec<String>, ArchiveError> {
+    let mut pages = Vec::new();
+    for i in 0..archive.len() {
+        let entry = archive.by_index(i).map_err(zip_error)?;
+        if entry.encrypted() {
+            return Err(ArchiveError::Encrypted);
+        }
+        if entry.is_dir() {
+            continue;
+        }
+        let name = normalize_name(entry.name());
+        if is_image(&name) {
+            if declared_too_large(entry.size()) {
+                return Err(ArchiveError::PageTooLarge {
+                    max: MAX_PAGE_BYTES,
+                });
+            }
+            push_page(&mut pages, name)?;
+        }
+    }
+    Ok(pages)
+}
+
+fn list_tar(path: &Path) -> Result<Vec<String>, ArchiveError> {
+    let file = File::open(path)?;
+    let mut archive = TarArchive::new(file);
+    let mut pages = Vec::new();
+    let entries = archive
+        .entries()
+        .map_err(|e| ArchiveError::Corrupt(e.to_string()))?;
+    for entry in entries {
+        let entry = entry.map_err(|e| ArchiveError::Corrupt(e.to_string()))?;
+        if !entry.header().entry_type().is_file() {
+            continue;
+        }
+        let name = normalize_name(
+            &entry
+                .path()
+                .map_err(|e| ArchiveError::Corrupt(e.to_string()))?
+                .to_string_lossy(),
+        );
+        if is_image(&name) {
+            let size = entry
+                .header()
+                .size()
+                .map_err(|e| ArchiveError::Corrupt(e.to_string()))?;
+            if declared_too_large(size) {
+                return Err(ArchiveError::PageTooLarge {
+                    max: MAX_PAGE_BYTES,
+                });
+            }
+            push_page(&mut pages, name)?;
+        }
+    }
+    Ok(pages)
+}
+
+fn list_rar(path: &Path) -> Result<Vec<String>, ArchiveError> {
+    let archive = unrar_ng::Archive::new(path)
+        .open_for_listing()
+        .map_err(|e| rar_error(&e))?;
+    let mut pages = Vec::new();
+    for result in archive {
+        let header = result.map_err(|e| rar_error(&e))?;
+        if header.is_encrypted() {
+            return Err(ArchiveError::Encrypted);
+        }
+        if header.is_directory() {
+            continue;
+        }
+        let name = normalize_name(&header.filename.to_string_lossy());
+        if is_image(&name) {
+            if declared_too_large(header.unpacked_size) {
+                return Err(ArchiveError::PageTooLarge {
+                    max: MAX_PAGE_BYTES,
+                });
+            }
+            push_page(&mut pages, name)?;
+        }
+    }
+    Ok(pages)
+}
+
+fn collect_wanted(
+    pages: &[String],
+    indices: &[usize],
+) -> Result<Vec<(usize, String)>, ArchiveError> {
+    let mut wanted = Vec::with_capacity(indices.len());
+    for &index in indices {
+        let name = pages
+            .get(index)
+            .ok_or(ArchiveError::PageOutOfBounds(index))?;
+        wanted.push((index, name.clone()));
+    }
+    Ok(wanted)
+}
+
+fn read_zip_pages(
+    archive: &Mutex<ZipArchive<File>>,
+    wanted: &[(usize, String)],
+) -> Result<Vec<(usize, Vec<u8>)>, ArchiveError> {
+    let mut zip = archive
+        .lock()
+        .map_err(|_| ArchiveError::Corrupt("zip handle lock poisoned".to_owned()))?;
+    let mut out = Vec::with_capacity(wanted.len());
+    for (index, name) in wanted {
+        let entry = zip.by_name(name).map_err(|err| match err {
+            zip::result::ZipError::FileNotFound => ArchiveError::PageMissing(name.clone()),
+            other => zip_error(other),
+        })?;
+        if entry.encrypted() {
+            return Err(ArchiveError::Encrypted);
+        }
+        if declared_too_large(entry.size()) {
+            return Err(ArchiveError::PageTooLarge {
+                max: MAX_PAGE_BYTES,
+            });
+        }
+        out.push((*index, read_limited(entry)?));
+    }
+    Ok(out)
+}
+
+fn read_tar_pages(
+    path: &Path,
+    wanted: &[(usize, String)],
+) -> Result<Vec<(usize, Vec<u8>)>, ArchiveError> {
+    let mut remaining: HashMap<&str, Vec<usize>> = HashMap::new();
+    for (index, name) in wanted {
+        remaining.entry(name.as_str()).or_default().push(*index);
+    }
+    let file = File::open(path)?;
+    let mut archive = TarArchive::new(file);
+    let mut found: HashMap<usize, Vec<u8>> = HashMap::new();
+    let entries = archive
+        .entries()
+        .map_err(|e| ArchiveError::Corrupt(e.to_string()))?;
+    for entry in entries {
+        if remaining.is_empty() {
+            break;
+        }
+        let mut entry = entry.map_err(|e| ArchiveError::Corrupt(e.to_string()))?;
+        let name = normalize_name(
+            &entry
+                .path()
+                .map_err(|e| ArchiveError::Corrupt(e.to_string()))?
+                .to_string_lossy(),
+        );
+        if let Some(indices) = remaining.remove(name.as_str()) {
+            let size = entry
+                .header()
+                .size()
+                .map_err(|e| ArchiveError::Corrupt(e.to_string()))?;
+            if declared_too_large(size) {
+                return Err(ArchiveError::PageTooLarge {
+                    max: MAX_PAGE_BYTES,
+                });
+            }
+            let bytes = read_limited(&mut entry)?;
+            for index in indices {
+                found.insert(index, bytes.clone());
+            }
+        }
+    }
+    finish_wanted(wanted, found)
+}
+
+fn read_rar_pages(
+    path: &Path,
+    wanted: &[(usize, String)],
+) -> Result<Vec<(usize, Vec<u8>)>, ArchiveError> {
+    let mut remaining: HashMap<String, Vec<usize>> = HashMap::new();
+    for (index, name) in wanted {
+        remaining.entry(name.clone()).or_default().push(*index);
+    }
+    let mut archive = unrar_ng::Archive::new(path)
+        .open_for_processing()
+        .map_err(|e| rar_error(&e))?;
+    let mut found: HashMap<usize, Vec<u8>> = HashMap::new();
+
+    loop {
+        if remaining.is_empty() {
+            break;
+        }
+        let header = match archive.read_header() {
+            Ok(Some(header)) => header,
+            Ok(None) => break,
+            Err(err) => return Err(rar_error(&err)),
+        };
+        if header.entry().is_encrypted() {
+            return Err(ArchiveError::Encrypted);
+        }
+        let name = normalize_name(&header.entry().filename.to_string_lossy());
+        if let Some(indices) = remaining.remove(&name) {
+            if declared_too_large(header.entry().unpacked_size) {
+                return Err(ArchiveError::PageTooLarge {
+                    max: MAX_PAGE_BYTES,
+                });
+            }
+            let (data, rest) = header.read().map_err(|e| rar_error(&e))?;
+            if data.len() > MAX_PAGE_BYTES {
+                return Err(ArchiveError::PageTooLarge {
+                    max: MAX_PAGE_BYTES,
+                });
+            }
+            for index in indices {
+                found.insert(index, data.clone());
+            }
+            archive = rest;
+        } else {
+            archive = header.skip().map_err(|e| rar_error(&e))?;
+        }
+    }
+    finish_wanted(wanted, found)
+}
+
+fn finish_wanted(
+    wanted: &[(usize, String)],
+    mut found: HashMap<usize, Vec<u8>>,
+) -> Result<Vec<(usize, Vec<u8>)>, ArchiveError> {
+    let mut out = Vec::with_capacity(wanted.len());
+    for (index, name) in wanted {
+        let bytes = found
+            .remove(index)
+            .ok_or_else(|| ArchiveError::PageMissing(name.clone()))?;
+        out.push((*index, bytes));
+    }
+    Ok(out)
 }
 
 impl ComicArchive {
     /// Lists image entries in `path` (CBR / CBZ / CBT / ZIP / RAR / TAR).
     ///
+    /// Format is sniffed from magic bytes, so a TAR renamed to `.cbz` still
+    /// opens. PDF files return [`ArchiveError::UnsupportedFormat`].
+    ///
     /// # Errors
     ///
-    /// Returns [`ArchiveError`] if the file is missing, libarchive cannot open
-    /// it, no supported pages are found, or the page list exceeds [`MAX_PAGES`].
+    /// Returns [`ArchiveError`] if the file is missing, the format is
+    /// unsupported, the archive is encrypted or corrupt, no supported pages
+    /// are found, a page exceeds [`MAX_PAGE_BYTES`], or the page list exceeds
+    /// [`MAX_PAGES`].
     pub fn open(path: impl AsRef<Path>) -> Result<Self, ArchiveError> {
         let path = path.as_ref();
         if !path.is_file() {
             return Err(ArchiveError::MissingFile(path.to_path_buf()));
         }
 
-        let mut reader = ArchiveReader::open(path)?;
-        let mut pages = Vec::new();
-        while let Some(entry) = reader.next_header() {
-            let Some(name) = ArchiveReader::pathname(entry) else {
-                continue;
-            };
-            if is_image(&name) {
-                if pages.len() >= MAX_PAGES {
-                    return Err(ArchiveError::TooManyPages { max: MAX_PAGES });
-                }
-                pages.push(name);
+        let format = sniff_format(path)?;
+        let (pages, backend) = match format {
+            Format::Zip => {
+                let file = File::open(path)?;
+                let mut archive = ZipArchive::new(file).map_err(zip_error)?;
+                let pages = list_zip(&mut archive)?;
+                (pages, Backend::Zip(Mutex::new(archive)))
             }
-        }
+            Format::Tar => (list_tar(path)?, Backend::Tar),
+            Format::Rar => (list_rar(path)?, Backend::Rar),
+        };
 
+        let mut pages = pages;
         if pages.is_empty() {
             return Err(ArchiveError::NoPages);
         }
-
         pages.sort_by(|a, b| natural_cmp(a, b));
 
         let title = path
@@ -339,6 +571,7 @@ impl ComicArchive {
             path: path.to_path_buf(),
             title,
             pages,
+            backend,
         })
     }
 
@@ -368,39 +601,64 @@ impl ComicArchive {
 
     /// Reads the encoded bytes of page `index`.
     ///
-    /// Re-opens the archive and scans until the listed name is found. Encoded
-    /// size is capped at [`MAX_PAGE_BYTES`].
+    /// Encoded size is capped at [`MAX_PAGE_BYTES`].
     ///
     /// # Errors
     ///
-    /// Returns [`ArchiveError`] if the index is out of range, the archive
-    /// cannot be reopened, the page is missing, or the encoded page is larger
-    /// than [`MAX_PAGE_BYTES`].
+    /// Returns [`ArchiveError`] if the index is out of range, the page is
+    /// missing, encrypted, or larger than [`MAX_PAGE_BYTES`].
     pub fn read_page(&self, index: usize) -> Result<Vec<u8>, ArchiveError> {
-        let target = self
-            .pages
-            .get(index)
-            .ok_or(ArchiveError::PageOutOfBounds(index))?;
+        let mut pages = self.read_pages(&[index])?;
+        pages
+            .pop()
+            .map(|(_, bytes)| bytes)
+            .ok_or(ArchiveError::PageOutOfBounds(index))
+    }
 
-        let mut reader = ArchiveReader::open(&self.path)?;
-        while let Some(entry) = reader.next_header() {
-            let Some(name) = ArchiveReader::pathname(entry) else {
-                continue;
-            };
-            if name == *target {
-                return reader.read_current_file(entry);
-            }
+    /// Reads several pages, returning `(index, bytes)` in the requested order.
+    ///
+    /// ZIP uses the open random-access handle. TAR and RAR walk the archive
+    /// once, which is the prefetch-friendly path for sequential formats.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`ArchiveError`] if any index is out of range, a page is
+    /// missing, encrypted, or larger than [`MAX_PAGE_BYTES`].
+    pub fn read_pages(&self, indices: &[usize]) -> Result<Vec<(usize, Vec<u8>)>, ArchiveError> {
+        if indices.is_empty() {
+            return Ok(Vec::new());
         }
-        Err(ArchiveError::PageMissing(target.clone()))
+        let wanted = collect_wanted(&self.pages, indices)?;
+        match &self.backend {
+            Backend::Zip(archive) => read_zip_pages(archive, &wanted),
+            Backend::Tar => read_tar_pages(&self.path, &wanted),
+            Backend::Rar => read_rar_pages(&self.path, &wanted),
+        }
     }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::fs;
+    use std::io::Write;
+    use std::time::{SystemTime, UNIX_EPOCH};
 
-    fn fixture_cbz() -> PathBuf {
-        PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../tests/fixtures/archive/tiny.cbz")
+    fn fixture(name: &str) -> PathBuf {
+        PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+            .join("../../tests/fixtures/archive")
+            .join(name)
+    }
+
+    fn temp_path(suffix: &str) -> PathBuf {
+        let nanos = SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .expect("clock")
+            .as_nanos();
+        std::env::temp_dir().join(format!(
+            "pelta-archive-{}-{nanos}-{suffix}",
+            std::process::id()
+        ))
     }
 
     #[test]
@@ -426,7 +684,7 @@ mod tests {
 
     #[test]
     fn open_fixture_filters_junk_and_sorts_naturally() {
-        let comic = ComicArchive::open(fixture_cbz()).expect("open tiny.cbz");
+        let comic = ComicArchive::open(fixture("tiny.cbz")).expect("open tiny.cbz");
         assert_eq!(comic.page_count(), 2);
         assert_eq!(comic.pages(), ["page_2.png", "page_10.png"]);
         assert_eq!(comic.title(), "tiny");
@@ -441,5 +699,120 @@ mod tests {
 
         let err = comic.read_page(99).unwrap_err();
         assert!(matches!(err, ArchiveError::PageOutOfBounds(99)), "{err}");
+    }
+
+    #[test]
+    fn read_pages_returns_requested_order() {
+        let comic = ComicArchive::open(fixture("tiny.cbz")).expect("open tiny.cbz");
+        let pages = comic.read_pages(&[1, 0]).expect("read_pages");
+        assert_eq!(pages.len(), 2);
+        assert_eq!(pages[0].0, 1);
+        assert_eq!(pages[1].0, 0);
+        assert_eq!(pages[0].1, comic.read_page(1).unwrap());
+        assert_eq!(pages[1].1, comic.read_page(0).unwrap());
+    }
+
+    #[test]
+    fn cbt_and_misnamed_tar_cbz_open() {
+        let cbt = ComicArchive::open(fixture("tiny.cbt")).expect("open tiny.cbt");
+        assert_eq!(cbt.pages(), ["page_2.png", "page_10.png"]);
+        let misnamed = ComicArchive::open(fixture("misnamed-tar.cbz")).expect("misnamed tar");
+        assert_eq!(misnamed.page_count(), 2);
+        let bytes = misnamed.read_page(0).expect("read misnamed");
+        assert_eq!(&bytes[..8], b"\x89PNG\r\n\x1a\n");
+    }
+
+    #[test]
+    fn nested_natural_sort_skips_junk() {
+        let comic = ComicArchive::open(fixture("nested.cbz")).expect("nested");
+        assert_eq!(
+            comic.pages(),
+            [
+                "chapter2/page_2.png",
+                "chapter2/page_10.png",
+                "chapter10/page_1.png"
+            ]
+        );
+    }
+
+    #[test]
+    fn pdf_stub_is_unsupported() {
+        let err = ComicArchive::open(fixture("stub.pdf")).unwrap_err();
+        assert!(matches!(err, ArchiveError::UnsupportedFormat(_)), "{err}");
+        assert!(err.to_string().contains("PDF"), "{err}");
+    }
+
+    #[test]
+    fn corrupt_archive_is_an_error() {
+        let err = ComicArchive::open(fixture("corrupt.cbz")).unwrap_err();
+        assert!(matches!(err, ArchiveError::Corrupt(_)), "{err}");
+    }
+
+    #[test]
+    fn rar3_and_rar5_cbr_read_pages() {
+        for name in ["tiny-rar3.cbr", "tiny-rar5.cbr"] {
+            let comic = ComicArchive::open(fixture(name)).unwrap_or_else(|e| panic!("{name}: {e}"));
+            assert!(comic.page_count() >= 2, "{name} pages {:?}", comic.pages());
+            let pages = comic
+                .read_pages(&[0, 1])
+                .unwrap_or_else(|e| panic!("{name} read: {e}"));
+            assert_eq!(pages.len(), 2);
+            assert!(!pages[0].1.is_empty(), "{name} page 0");
+            assert!(!pages[1].1.is_empty(), "{name} page 1");
+        }
+    }
+
+    #[test]
+    fn rar_magic_without_rar_cli_is_detected() {
+        let rar3 = fs::read(fixture("tiny-rar3.cbr")).expect("rar3");
+        let rar5 = fs::read(fixture("tiny-rar5.cbr")).expect("rar5");
+        assert!(rar3.starts_with(b"Rar!\x1a\x07\x00"), "rar3 magic");
+        assert!(rar5.starts_with(b"Rar!\x1a\x07\x01\x00"), "rar5 magic");
+    }
+
+    #[test]
+    fn encrypted_zip_is_rejected() {
+        let path = temp_path("secret.cbz");
+        {
+            let file = File::create(&path).expect("create");
+            let mut zip = zip::ZipWriter::new(file);
+            let opts = zip::write::SimpleFileOptions::default()
+                .compression_method(zip::CompressionMethod::Stored)
+                .with_aes_encryption(zip::AesMode::Aes256, "hunter2");
+            zip.start_file("page_1.png", opts).expect("start");
+            zip.write_all(b"\x89PNG\r\n\x1a\n").expect("write");
+            zip.finish().expect("finish");
+        }
+        let err = ComicArchive::open(&path).unwrap_err();
+        let _ = fs::remove_file(&path);
+        assert!(matches!(err, ArchiveError::Encrypted), "{err}");
+    }
+
+    #[test]
+    fn page_too_large_is_rejected() {
+        let path = temp_path("huge.cbz");
+        {
+            let file = File::create(&path).expect("create");
+            let mut zip = zip::ZipWriter::new(file);
+            let opts = zip::write::SimpleFileOptions::default()
+                .compression_method(zip::CompressionMethod::Stored);
+            zip.start_file("page_1.png", opts).expect("start");
+            let chunk = vec![0_u8; 1024 * 1024];
+            for _ in 0..=64 {
+                zip.write_all(&chunk).expect("write chunk");
+            }
+            zip.finish().expect("finish");
+        }
+        let err = ComicArchive::open(&path).unwrap_err();
+        let _ = fs::remove_file(&path);
+        assert!(
+            matches!(
+                err,
+                ArchiveError::PageTooLarge {
+                    max: MAX_PAGE_BYTES
+                }
+            ),
+            "{err}"
+        );
     }
 }

@@ -1,7 +1,7 @@
-//! Shared comic-archive and image-processing core for Pelta.
+//! Shared comic-archive, reading, settings, and image-processing core for Pelta.
 //!
-//! This crate has no GTK dependency. The Linux GNOME shell lives in the
-//! `pelta-linux-gnome` binary.
+//! This crate has no UI toolkit dependency. Desktop, mobile, and other shells
+//! consume the archive, reading-order, settings, and image pipeline APIs.
 
 #![doc(html_no_source)]
 
@@ -17,7 +17,11 @@ pub use image_proc::{
     decode_rgba, process_page, CacheKey, ProcessCache, ProcessError, ProcessedPage,
 };
 pub use matte::{detect_page, detect_spread, Detection, Rgb};
-pub use reading::{can_go_next, can_go_prev, next_anchor, prev_anchor, view_for_page, PageView};
+pub use reading::{
+    can_go_next, can_go_prev, display_pages, next_anchor, prev_anchor, step_visual_left,
+    step_visual_right, view_for_page, PageView, ReadingDirection,
+};
 pub use settings::{
-    AppSettings, ImageProcessingSettings, ReadingMode, ReadingSettings, ScalingMode,
+    AppSettings, FitMode, ImageProcessingSettings, ReadingMode, ReadingSettings, ScalingMode,
+    SettingsError,
 };
