@@ -3856,6 +3856,7 @@ dependencies = [
  "directories",
  "gpui",
  "gpui_platform",
+ "image",
  "pelta-core",
  "serde",
  "serde_json",

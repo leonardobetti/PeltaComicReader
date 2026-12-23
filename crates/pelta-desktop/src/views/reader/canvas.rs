@@ -1,0 +1,136 @@
+//! Edge-to-edge comic canvas: matte, fit/zoom/pan, hotspots, and error view.
+
+use std::sync::Arc;
+
+use gpui::{
+    div, img, prelude::*, px, rgb, Context, FontWeight, InteractiveElement, IntoElement,
+    MouseButton, MouseDownEvent, ObjectFit, ParentElement, ScrollEvent,
+    StatefulInteractiveElement, Styled,
+};
+
+use super::{
+    canvas_background, fit_page, handle_mouse_down, handle_scroll, u32_to_f32, DisplayPage,
+};
+use crate::app::PeltaApp;
+use crate::i18n::{t, Key};
+use crate::theme::ThemePalette;
+
+/// Paint the current page or spread, or a loading placeholder.
+pub(crate) fn render(
+    app: &PeltaApp,
+    palette: ThemePalette,
+    viewport: (f32, f32),
+    cx: &mut Context<'_, PeltaApp>,
+) -> impl IntoElement {
+    let Some(session) = app.reader.as_ref() else {
+        return div().size_full().into_any_element();
+    };
+    let bg = canvas_background(session.matte_color, palette);
+    let zoom = session.state.zoom;
+    let pan = session.state.pan_offset;
+    let fit = app.settings.reading.fit;
+    let mode = app.settings.reading.mode;
+    let content = session.content_size(fit, mode);
+    let scaled = (content.0 * zoom, content.1 * zoom);
+    let left = (viewport.0 - scaled.0) * 0.5 + pan.0;
+    let top = (viewport.1 - scaled.1) * 0.5 + pan.1;
+
+    let mut pages_row = div().flex().flex_row().items_center().justify_center();
+    for page in &session.pages {
+        pages_row = pages_row.child(page_image(page, viewport, fit, mode, zoom));
+    }
+
+    div()
+        .id("reader-canvas")
+        .absolute()
+        .top(px(0.0))
+        .left(px(0.0))
+        .size_full()
+        .bg(rgb(bg))
+        .overflow_hidden()
+        .on_mouse_down(
+            MouseButton::Left,
+            cx.listener(move |this, event: &MouseDownEvent, _, cx| {
+                handle_mouse_down(this, event, viewport, cx);
+            }),
+        )
+        .on_scroll(cx.listener(move |this, event: &ScrollEvent, _, cx| {
+            handle_scroll(this, event, viewport, cx);
+        }))
+        .child(
+            div()
+                .absolute()
+                .left(px(left))
+                .top(px(top))
+                .child(pages_row),
+        )
+        .into_any_element()
+}
+
+fn page_image(
+    page: &DisplayPage,
+    viewport: (f32, f32),
+    fit: pelta_core::FitMode,
+    mode: pelta_core::ReadingMode,
+    zoom: f32,
+) -> impl IntoElement {
+    let slot_w = if mode.is_two_page() {
+        viewport.0 * 0.5
+    } else {
+        viewport.0
+    };
+    let (w, h) = fit_page(
+        u32_to_f32(page.width),
+        u32_to_f32(page.height),
+        slot_w,
+        viewport.1,
+        fit,
+    );
+    img(Arc::clone(&page.image))
+        .w(px(w * zoom))
+        .h(px(h * zoom))
+        .object_fit(ObjectFit::Fill)
+}
+
+/// Archive-open failure with a Back to Library action.
+pub(crate) fn error_view(
+    app: &PeltaApp,
+    palette: ThemePalette,
+    message: &str,
+    cx: &mut Context<'_, PeltaApp>,
+) -> impl IntoElement {
+    let lang = app.prefs.language;
+    div()
+        .id("reader-error")
+        .size_full()
+        .flex()
+        .flex_col()
+        .items_center()
+        .justify_center()
+        .gap(px(16.0))
+        .bg(rgb(palette.bg))
+        .text_color(rgb(palette.text))
+        .child(
+            div()
+                .text_xl()
+                .font_weight(FontWeight::SEMIBOLD)
+                .child(t(lang, Key::ReaderOpenFailed)),
+        )
+        .child(
+            div()
+                .text_color(rgb(palette.text_muted))
+                .child(message.to_owned()),
+        )
+        .child(
+            div()
+                .id("reader-error-back")
+                .cursor_pointer()
+                .px(px(16.0))
+                .py(px(8.0))
+                .rounded(px(8.0))
+                .bg(rgb(palette.accent))
+                .text_color(rgb(palette.accent_fg))
+                .on_click(cx.listener(|this, _, _, cx| this.close_reader(cx)))
+                .child(t(lang, Key::ReaderBack)),
+        )
+}

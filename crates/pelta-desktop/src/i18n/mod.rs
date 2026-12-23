@@ -129,12 +129,50 @@ pub(crate) enum Key {
     LibraryNoMatches,
     /// Dropped files were not comics.
     LibraryNoSupportedFiles,
-    /// Reader placeholder title.
+    /// Reader title fallback.
     ReaderTitle,
-    /// Reader placeholder body.
-    ReaderPlaceholder,
     /// Reader back to library.
     ReaderBack,
+    /// Reader loading status.
+    ReaderLoading,
+    /// Reader failed to open the archive.
+    ReaderOpenFailed,
+    /// Previous page / spread.
+    ReaderPrev,
+    /// Next page / spread.
+    ReaderNext,
+    /// Single-page mode label.
+    ReaderSinglePage,
+    /// Two-page spread mode label.
+    ReaderTwoPage,
+    /// Left-to-right reading.
+    ReaderLtr,
+    /// Right-to-left reading.
+    ReaderRtl,
+    /// Fit height.
+    ReaderFitHeight,
+    /// Fit width.
+    ReaderFitWidth,
+    /// Original size.
+    ReaderOriginal,
+    /// Reader controls popover.
+    ReaderControls,
+    /// Enter fullscreen.
+    ReaderFullscreen,
+    /// Exit fullscreen.
+    ReaderExitFullscreen,
+    /// Auto-levels toggle.
+    ReaderAutoLevels,
+    /// Auto-contrast toggle.
+    ReaderAutoContrast,
+    /// Auto-matte toggle.
+    ReaderAutoMatte,
+    /// No custom resampler.
+    ReaderScalingNothing,
+    /// Lanczos3 resampler.
+    ReaderScalingLanczos,
+    /// Mitchell–Netravali resampler.
+    ReaderScalingMitchell,
     /// Settings placeholder title.
     SettingsTitle,
     /// Settings placeholder body.
@@ -219,8 +257,27 @@ const ALL_KEYS: &[Key] = &[
     Key::LibraryNoMatches,
     Key::LibraryNoSupportedFiles,
     Key::ReaderTitle,
-    Key::ReaderPlaceholder,
     Key::ReaderBack,
+    Key::ReaderLoading,
+    Key::ReaderOpenFailed,
+    Key::ReaderPrev,
+    Key::ReaderNext,
+    Key::ReaderSinglePage,
+    Key::ReaderTwoPage,
+    Key::ReaderLtr,
+    Key::ReaderRtl,
+    Key::ReaderFitHeight,
+    Key::ReaderFitWidth,
+    Key::ReaderOriginal,
+    Key::ReaderControls,
+    Key::ReaderFullscreen,
+    Key::ReaderExitFullscreen,
+    Key::ReaderAutoLevels,
+    Key::ReaderAutoContrast,
+    Key::ReaderAutoMatte,
+    Key::ReaderScalingNothing,
+    Key::ReaderScalingLanczos,
+    Key::ReaderScalingMitchell,
     Key::SettingsTitle,
     Key::SettingsPlaceholder,
     Key::SettingsGeneral,
@@ -306,8 +363,27 @@ fn en(key: Key) -> &'static str {
         Key::LibraryNoMatches => "No comics match this search.",
         Key::LibraryNoSupportedFiles => "Drop CBZ, CBR, or CBT files to add them.",
         Key::ReaderTitle => "Reader",
-        Key::ReaderPlaceholder => "The immersive reader lands in the next reader slice.",
         Key::ReaderBack => "Back to Library",
+        Key::ReaderLoading => "Opening comic…",
+        Key::ReaderOpenFailed => "Could not open this comic",
+        Key::ReaderPrev => "Previous",
+        Key::ReaderNext => "Next",
+        Key::ReaderSinglePage => "1 page",
+        Key::ReaderTwoPage => "2 pages",
+        Key::ReaderLtr => "LTR",
+        Key::ReaderRtl => "RTL",
+        Key::ReaderFitHeight => "Fit height",
+        Key::ReaderFitWidth => "Fit width",
+        Key::ReaderOriginal => "Original",
+        Key::ReaderControls => "Controls",
+        Key::ReaderFullscreen => "Fullscreen",
+        Key::ReaderExitFullscreen => "Exit fullscreen",
+        Key::ReaderAutoLevels => "Auto-Levels",
+        Key::ReaderAutoContrast => "Auto-Contrast",
+        Key::ReaderAutoMatte => "Auto-Matte",
+        Key::ReaderScalingNothing => "Scale: GPU",
+        Key::ReaderScalingLanczos => "Scale: Lanczos3",
+        Key::ReaderScalingMitchell => "Scale: Mitchell",
         Key::SettingsTitle => "App settings",
         Key::SettingsPlaceholder => "Theme, language, and reading options land in Settings.",
         Key::SettingsGeneral => "General",
@@ -386,8 +462,27 @@ fn pt_br(key: Key) -> &'static str {
         Key::LibraryNoMatches => "Nenhum quadrinho corresponde a esta busca.",
         Key::LibraryNoSupportedFiles => "Solte arquivos CBZ, CBR ou CBT para adicioná-los.",
         Key::ReaderTitle => "Leitor",
-        Key::ReaderPlaceholder => "O leitor imersivo chega na próxima etapa do leitor.",
         Key::ReaderBack => "Voltar à biblioteca",
+        Key::ReaderLoading => "Abrindo quadrinho…",
+        Key::ReaderOpenFailed => "Não foi possível abrir este quadrinho",
+        Key::ReaderPrev => "Anterior",
+        Key::ReaderNext => "Próxima",
+        Key::ReaderSinglePage => "1 página",
+        Key::ReaderTwoPage => "2 páginas",
+        Key::ReaderLtr => "Esq→Dir",
+        Key::ReaderRtl => "Dir→Esq",
+        Key::ReaderFitHeight => "Ajustar altura",
+        Key::ReaderFitWidth => "Ajustar largura",
+        Key::ReaderOriginal => "Original",
+        Key::ReaderControls => "Controles",
+        Key::ReaderFullscreen => "Tela cheia",
+        Key::ReaderExitFullscreen => "Sair da tela cheia",
+        Key::ReaderAutoLevels => "Níveis auto",
+        Key::ReaderAutoContrast => "Contraste auto",
+        Key::ReaderAutoMatte => "Matte auto",
+        Key::ReaderScalingNothing => "Escala: GPU",
+        Key::ReaderScalingLanczos => "Escala: Lanczos3",
+        Key::ReaderScalingMitchell => "Escala: Mitchell",
         Key::SettingsTitle => "Ajustes do app",
         Key::SettingsPlaceholder => "Tema, idioma e leitura chegam em Configurações.",
         Key::SettingsGeneral => "Geral",
@@ -466,8 +561,27 @@ fn es(key: Key) -> &'static str {
         Key::LibraryNoMatches => "Ningún cómic coincide con esta búsqueda.",
         Key::LibraryNoSupportedFiles => "Suelta archivos CBZ, CBR o CBT para añadirlos.",
         Key::ReaderTitle => "Lector",
-        Key::ReaderPlaceholder => "El lector inmersivo llega en el siguiente corte.",
         Key::ReaderBack => "Volver a la biblioteca",
+        Key::ReaderLoading => "Abriendo cómic…",
+        Key::ReaderOpenFailed => "No se pudo abrir este cómic",
+        Key::ReaderPrev => "Anterior",
+        Key::ReaderNext => "Siguiente",
+        Key::ReaderSinglePage => "1 página",
+        Key::ReaderTwoPage => "2 páginas",
+        Key::ReaderLtr => "Izq→Der",
+        Key::ReaderRtl => "Der→Izq",
+        Key::ReaderFitHeight => "Ajustar alto",
+        Key::ReaderFitWidth => "Ajustar ancho",
+        Key::ReaderOriginal => "Original",
+        Key::ReaderControls => "Controles",
+        Key::ReaderFullscreen => "Pantalla completa",
+        Key::ReaderExitFullscreen => "Salir de pantalla completa",
+        Key::ReaderAutoLevels => "Niveles auto",
+        Key::ReaderAutoContrast => "Contraste auto",
+        Key::ReaderAutoMatte => "Mate auto",
+        Key::ReaderScalingNothing => "Escala: GPU",
+        Key::ReaderScalingLanczos => "Escala: Lanczos3",
+        Key::ReaderScalingMitchell => "Escala: Mitchell",
         Key::SettingsTitle => "Ajustes de la app",
         Key::SettingsPlaceholder => "Tema, idioma y lectura llegan en Ajustes.",
         Key::SettingsGeneral => "General",
@@ -494,6 +608,6 @@ mod tests {
                 );
             }
         }
-        assert_eq!(ALL_KEYS.len(), 73);
+        assert_eq!(ALL_KEYS.len(), 92);
     }
 }

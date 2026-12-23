@@ -25,6 +25,10 @@ use crate::views::library::{
     collect_sidebar_folders, disk_child_folders, merge_folder_nodes, move_folder_choices,
     supported_comic_paths, BrowsePill, InputTarget, LibraryDialog, LibraryViewState,
 };
+use crate::views::reader::{
+    self, render_image_from_rgba, ControlsPopover, DisplayPage, HudVisibility, LoadStatus,
+    ReaderSession,
+};
 use crate::views::{library, onboarding, sidebar};
 
 /// When a folder picker result should reopen the library store.
@@ -59,6 +63,14 @@ pub(crate) struct PeltaApp {
     search_focus: Option<FocusHandle>,
     dialog_focus: Option<FocusHandle>,
     scan_generation: u64,
+    /// Active reader session, if the Reader route is open.
+    pub(crate) reader: Option<ReaderSession>,
+    reader_focus: Option<FocusHandle>,
+    reader_generation: u64,
+    /// Core settings file path.
+    settings_path: Option<PathBuf>,
+    /// Token used to cancel stale HUD hide timers.
+    pub(crate) hud_hide_generation: u64,
 }
 
 impl PeltaApp {
@@ -67,6 +79,7 @@ impl PeltaApp {
         settings: AppSettings,
         route: AppRoute,
         prefs_path: Option<PathBuf>,
+        settings_path: Option<PathBuf>,
     ) -> Self {
         let mut app = Self {
             prefs,
@@ -81,6 +94,11 @@ impl PeltaApp {
             search_focus: None,
             dialog_focus: None,
             scan_generation: 0,
+            reader: None,
+            reader_focus: None,
+            reader_generation: 0,
+            settings_path,
+            hud_hide_generation: 0,
         };
         app.open_library_handle();
         app
@@ -120,6 +138,16 @@ impl PeltaApp {
         if self.dialog_focus.is_none() {
             self.dialog_focus = Some(cx.focus_handle());
         }
+        if self.reader_focus.is_none() {
+            self.reader_focus = Some(cx.focus_handle());
+        }
+    }
+
+    /// Focus handle for the immersive reader.
+    pub(crate) fn reader_focus_handle(&self, cx: &mut Context<'_, Self>) -> FocusHandle {
+        self.reader_focus
+            .clone()
+            .unwrap_or_else(|| cx.focus_handle())
     }
 
     /// Focus handle for the toolbar search box.
@@ -231,10 +259,26 @@ impl PeltaApp {
     }
 
     pub(crate) fn show_library(&mut self, cx: &mut Context<'_, Self>) {
+        let pending = self.take_progress_write();
+        self.reader = None;
         self.route = AppRoute::Library { folder: None };
         self.show_continue = false;
         self.library_view.folder_rel_path.clear();
-        self.reload_listing();
+        if let Some(write) = pending {
+            cx.spawn(async move |this, cx| {
+                cx.background_spawn(async move { write.commit() }).await;
+                this.update(cx, |app, cx| {
+                    if matches!(app.route, AppRoute::Library { .. }) {
+                        app.reload_listing();
+                        cx.notify();
+                    }
+                })
+                .ok();
+            })
+            .detach();
+        } else {
+            self.reload_listing();
+        }
         cx.notify();
     }
 
@@ -756,6 +800,491 @@ impl PeltaApp {
     fn palette(&self, cx: &App) -> ThemePalette {
         palette_for(&self.prefs, cx.window_appearance())
     }
+
+    fn persist_settings(&mut self) {
+        let Some(path) = &self.settings_path else {
+            return;
+        };
+        if let Err(err) = self.settings.save_to_path(path) {
+            self.status = Some(err.to_string());
+        }
+    }
+
+    fn progress_library(&self) -> Option<Arc<Library>> {
+        if let Some(library) = &self.library {
+            return Some(Arc::clone(library));
+        }
+        let root = self
+            .prefs
+            .library_root
+            .clone()
+            .unwrap_or_else(default_library_suggestion);
+        LibraryConfig::new(root)
+            .and_then(Library::open)
+            .ok()
+            .map(Arc::new)
+    }
+
+    fn resume_page(&self, source: &ComicSource) -> usize {
+        let Some(library) = self.progress_library() else {
+            return 0;
+        };
+        match source {
+            ComicSource::Library { comic_id, .. } => library
+                .get_comic(*comic_id)
+                .ok()
+                .flatten()
+                .map_or(0, |comic| usize::try_from(comic.current_page).unwrap_or(0)),
+            ComicSource::Standalone(path) => library
+                .get_standalone_progress(path)
+                .ok()
+                .flatten()
+                .map_or(0, |progress| {
+                    usize::try_from(progress.current_page).unwrap_or(0)
+                }),
+        }
+    }
+
+    fn ensure_reader(&mut self, source: ComicSource, window: &mut Window, cx: &mut Context<'_, Self>) {
+        let viewport = window.viewport_size();
+        let viewport_size = (f32::from(viewport.width), f32::from(viewport.height));
+        let needs_open = self
+            .reader
+            .as_ref()
+            .is_none_or(|session| session.source != source);
+        if needs_open {
+            self.start_reader(source, viewport_size, cx);
+        } else if let Some(session) = self.reader.as_mut() {
+            let changed = (session.viewport.0 - viewport_size.0).abs() > 1.0
+                || (session.viewport.1 - viewport_size.1).abs() > 1.0;
+            session.viewport = viewport_size;
+            if changed && session.status == LoadStatus::Ready {
+                self.reload_reader_view(cx);
+            }
+        }
+        if let Some(handle) = self.reader_focus.clone() {
+            window.focus(&handle, cx);
+        }
+    }
+
+    fn start_reader(&mut self, source: ComicSource, viewport: (f32, f32), cx: &mut Context<'_, Self>) {
+        self.reader_generation = self.reader_generation.saturating_add(1);
+        let generation = self.reader_generation;
+        let resume = self.resume_page(&source);
+        let path = match &source {
+            ComicSource::Library { path, .. } | ComicSource::Standalone(path) => path.clone(),
+        };
+        let settings = self.settings.clone();
+        let mut session = ReaderSession::loading(source, generation);
+        session.viewport = viewport;
+        self.reader = Some(session);
+        cx.notify();
+        cx.spawn(async move |this, cx| {
+            let result = cx
+                .background_spawn(async move { reader::load_comic(&path, resume, &settings, viewport) })
+                .await;
+            this.update(cx, |app, cx| {
+                app.apply_loaded_comic(generation, result, cx);
+            })
+            .ok();
+        })
+        .detach();
+    }
+
+    fn apply_loaded_comic(
+        &mut self,
+        generation: u64,
+        result: Result<reader::LoadedComic, String>,
+        cx: &mut Context<'_, Self>,
+    ) {
+        let Some(session) = self.reader.as_mut() else {
+            return;
+        };
+        if session.generation != generation {
+            return;
+        }
+        match result {
+            Ok(loaded) => {
+                session.archive = Some(Arc::clone(&loaded.archive));
+                session.title = loaded.archive.title().to_owned();
+                session.state = reader::ReaderState::new(loaded.archive.page_count(), loaded.anchor);
+                session.encoded = loaded.encoded;
+                session.matte_color = loaded.matte;
+                session.process_cache.clear();
+                for (key, page) in loaded.cached {
+                    session.process_cache.insert(key, page);
+                }
+                session.pages = display_pages_from(loaded.processed);
+                session.status = LoadStatus::Ready;
+                session.state.show_hud();
+            }
+            Err(err) => {
+                session.status = LoadStatus::Failed(err);
+            }
+        }
+        cx.notify();
+        if self
+            .reader
+            .as_ref()
+            .is_some_and(|session| session.status == LoadStatus::Ready)
+        {
+            self.persist_reader_progress(cx);
+            reader::schedule_hud_hide(self, cx);
+        }
+    }
+
+    fn reload_reader_view(&mut self, cx: &mut Context<'_, Self>) {
+        let Some(session) = self.reader.as_ref() else {
+            return;
+        };
+        let Some(archive) = session.archive.clone() else {
+            return;
+        };
+        let encoded = session.encoded.clone();
+        let anchor = session.state.anchor_page;
+        let viewport = session.viewport;
+        let generation = session.generation;
+        let settings = self.settings.clone();
+        let Some(session) = self.reader.as_mut() else {
+            return;
+        };
+        session.reload_generation = session.reload_generation.saturating_add(1);
+        let reload_generation = session.reload_generation;
+        cx.spawn(async move |this, cx| {
+            let result = cx
+                .background_spawn(async move {
+                    reader::reload_view(&archive, &encoded, anchor, &settings, viewport)
+                })
+                .await;
+            this.update(cx, |app, cx| {
+                app.apply_reloaded_view(generation, reload_generation, result, cx);
+            })
+            .ok();
+        })
+        .detach();
+    }
+
+    fn apply_reloaded_view(
+        &mut self,
+        generation: u64,
+        reload_generation: u64,
+        result: Result<reader::ReloadedView, String>,
+        cx: &mut Context<'_, Self>,
+    ) {
+        let Some(session) = self.reader.as_mut() else {
+            return;
+        };
+        if session.generation != generation || session.reload_generation != reload_generation {
+            return;
+        }
+        match result {
+            Ok((encoded, (processed, cached, matte))) => {
+                session.encoded = encoded;
+                session.matte_color = matte;
+                session.process_cache.clear();
+                for (key, page) in cached {
+                    session.process_cache.insert(key, page);
+                }
+                session.pages = display_pages_from(processed);
+                session.status = LoadStatus::Ready;
+            }
+            Err(err) => session.status = LoadStatus::Failed(err),
+        }
+        cx.notify();
+    }
+
+    fn take_progress_write(&self) -> Option<ProgressWrite> {
+        let session = self.reader.as_ref()?;
+        if session.state.page_count == 0 {
+            return None;
+        }
+        Some(ProgressWrite {
+            library: self.progress_library()?,
+            source: session.source.clone(),
+            payload: session.state.progress_payload(),
+        })
+    }
+
+    fn persist_reader_progress(&self, cx: &mut Context<'_, Self>) {
+        let Some(write) = self.take_progress_write() else {
+            return;
+        };
+        cx.spawn(async move |_, cx| {
+            cx.background_spawn(async move { write.commit() }).await;
+        })
+        .detach();
+    }
+
+    /// Leave the reader, persist progress, and refresh the library listing.
+    pub(crate) fn close_reader(&mut self, cx: &mut Context<'_, Self>) {
+        self.show_library(cx);
+    }
+
+    /// Keyboard handler bound to the reader focus handle.
+    pub(crate) fn on_reader_key(
+        &mut self,
+        event: &KeyDownEvent,
+        window: &mut Window,
+        cx: &mut Context<'_, Self>,
+    ) {
+        reader::handle_key(self, event, window, cx);
+    }
+
+    pub(crate) fn on_reader_mouse_move(
+        &mut self,
+        event: &gpui::MouseMoveEvent,
+        viewport: (f32, f32),
+        cx: &mut Context<'_, Self>,
+    ) {
+        if let Some(session) = self.reader.as_mut() {
+            session.state.show_hud();
+            if let Some(drag) = session.drag {
+                let x = f32::from(event.position.x);
+                let y = f32::from(event.position.y);
+                let dx = x - drag.last.0;
+                let dy = y - drag.last.1;
+                session.drag = Some(reader::PanDrag { last: (x, y) });
+                let content = session.content_size(self.settings.reading.fit, self.settings.reading.mode);
+                session.state.pan_by(dx, dy, viewport, content);
+            }
+        }
+        reader::schedule_hud_hide(self, cx);
+        cx.notify();
+    }
+
+    pub(crate) fn end_reader_drag(&mut self, cx: &mut Context<'_, Self>) {
+        if let Some(session) = self.reader.as_mut() {
+            session.drag = None;
+        }
+        cx.notify();
+    }
+
+    pub(crate) fn toggle_reader_hud(&mut self, cx: &mut Context<'_, Self>) {
+        if let Some(session) = self.reader.as_mut() {
+            session.state.toggle_hud();
+        }
+        cx.notify();
+    }
+
+    pub(crate) fn toggle_reader_controls(&mut self, cx: &mut Context<'_, Self>) {
+        if let Some(session) = self.reader.as_mut() {
+            session.state.controls = match session.state.controls {
+                ControlsPopover::Closed => ControlsPopover::Open,
+                ControlsPopover::Open => ControlsPopover::Closed,
+            };
+            session.state.hud = HudVisibility::Visible;
+        }
+        cx.notify();
+    }
+
+    pub(crate) fn reader_step_visual_left(&mut self, cx: &mut Context<'_, Self>) {
+        let mode = self.settings.reading.mode;
+        let direction = self.settings.reading.direction;
+        let next = self
+            .reader
+            .as_ref()
+            .and_then(|session| session.state.step_visual_left(mode, direction));
+        if let Some(page) = next {
+            self.reader_go_to(page, cx);
+        }
+    }
+
+    pub(crate) fn reader_step_visual_right(&mut self, cx: &mut Context<'_, Self>) {
+        let mode = self.settings.reading.mode;
+        let direction = self.settings.reading.direction;
+        let next = self
+            .reader
+            .as_ref()
+            .and_then(|session| session.state.step_visual_right(mode, direction));
+        if let Some(page) = next {
+            self.reader_go_to(page, cx);
+        }
+    }
+
+    pub(crate) fn reader_next(&mut self, cx: &mut Context<'_, Self>) {
+        let mode = self.settings.reading.mode;
+        let next = self
+            .reader
+            .as_ref()
+            .and_then(|session| session.state.next_page(mode));
+        if let Some(page) = next {
+            self.reader_go_to(page, cx);
+        }
+    }
+
+    pub(crate) fn reader_prev(&mut self, cx: &mut Context<'_, Self>) {
+        let mode = self.settings.reading.mode;
+        let next = self
+            .reader
+            .as_ref()
+            .and_then(|session| session.state.prev_page(mode));
+        if let Some(page) = next {
+            self.reader_go_to(page, cx);
+        }
+    }
+
+    pub(crate) fn reader_first(&mut self, cx: &mut Context<'_, Self>) {
+        let first = self
+            .reader
+            .as_ref()
+            .map_or(0, |_| reader::ReaderState::first_page());
+        self.reader_go_to(first, cx);
+    }
+
+    pub(crate) fn reader_last(&mut self, cx: &mut Context<'_, Self>) {
+        let last = self
+            .reader
+            .as_ref()
+            .map_or(0, |session| session.state.last_page());
+        self.reader_go_to(last, cx);
+    }
+
+    pub(crate) fn reader_go_to(&mut self, page: usize, cx: &mut Context<'_, Self>) {
+        if let Some(session) = self.reader.as_mut() {
+            session.state.go_to(page);
+            session.state.show_hud();
+        }
+        self.persist_reader_progress(cx);
+        self.reload_reader_view(cx);
+        reader::schedule_hud_hide(self, cx);
+    }
+
+    pub(crate) fn reader_zoom_by(&mut self, delta: f32, cx: &mut Context<'_, Self>) {
+        if let Some(session) = self.reader.as_mut() {
+            let viewport = session.viewport;
+            let content =
+                session.content_size(self.settings.reading.fit, self.settings.reading.mode);
+            session.state.zoom_by(delta, viewport, content);
+        }
+        cx.notify();
+    }
+
+    pub(crate) fn reader_reset_zoom(&mut self, cx: &mut Context<'_, Self>) {
+        if let Some(session) = self.reader.as_mut() {
+            session.state.reset_zoom();
+        }
+        cx.notify();
+    }
+
+    pub(crate) fn reader_pan_by(
+        &mut self,
+        dx: f32,
+        dy: f32,
+        viewport: (f32, f32),
+        cx: &mut Context<'_, Self>,
+    ) {
+        if let Some(session) = self.reader.as_mut() {
+            let content =
+                session.content_size(self.settings.reading.fit, self.settings.reading.mode);
+            session.state.pan_by(dx, dy, viewport, content);
+        }
+        cx.notify();
+    }
+
+    pub(crate) fn set_reader_mode(
+        &mut self,
+        mode: pelta_core::ReadingMode,
+        cx: &mut Context<'_, Self>,
+    ) {
+        self.settings.reading.mode = mode;
+        self.persist_settings();
+        self.reload_reader_view(cx);
+    }
+
+    pub(crate) fn set_reader_direction(
+        &mut self,
+        direction: pelta_core::ReadingDirection,
+        cx: &mut Context<'_, Self>,
+    ) {
+        self.settings.reading.direction = direction;
+        self.persist_settings();
+        self.reload_reader_view(cx);
+    }
+
+    pub(crate) fn set_reader_fit(
+        &mut self,
+        fit: pelta_core::FitMode,
+        cx: &mut Context<'_, Self>,
+    ) {
+        self.settings.reading.fit = fit;
+        self.persist_settings();
+        cx.notify();
+    }
+
+    pub(crate) fn set_reader_scaling(
+        &mut self,
+        scaling: pelta_core::ScalingMode,
+        cx: &mut Context<'_, Self>,
+    ) {
+        self.settings.image.scaling = scaling;
+        self.persist_settings();
+        self.reload_reader_view(cx);
+    }
+
+    pub(crate) fn toggle_reader_auto_levels(&mut self, cx: &mut Context<'_, Self>) {
+        self.settings.image.auto_levels = !self.settings.image.auto_levels;
+        self.persist_settings();
+        self.reload_reader_view(cx);
+    }
+
+    pub(crate) fn toggle_reader_auto_contrast(&mut self, cx: &mut Context<'_, Self>) {
+        self.settings.image.auto_contrast = !self.settings.image.auto_contrast;
+        self.persist_settings();
+        self.reload_reader_view(cx);
+    }
+
+    pub(crate) fn toggle_reader_auto_matte(&mut self, cx: &mut Context<'_, Self>) {
+        self.settings.image.auto_matte = !self.settings.image.auto_matte;
+        if !self.settings.image.auto_matte {
+            if let Some(session) = self.reader.as_mut() {
+                session.matte_color = None;
+            }
+        }
+        self.persist_settings();
+        self.reload_reader_view(cx);
+    }
+}
+
+struct ProgressWrite {
+    library: Arc<Library>,
+    source: ComicSource,
+    payload: reader::ProgressPayload,
+}
+
+impl ProgressWrite {
+    fn commit(self) {
+        match self.source {
+            ComicSource::Library { comic_id, .. } => {
+                let _ = self.library.update_progress(
+                    comic_id,
+                    self.payload.current_page,
+                    self.payload.page_count,
+                );
+            }
+            ComicSource::Standalone(path) => {
+                let _ = self.library.update_standalone_progress(
+                    &path,
+                    self.payload.current_page,
+                    self.payload.page_count,
+                );
+            }
+        }
+    }
+}
+
+fn display_pages_from(processed: Vec<(usize, pelta_core::ProcessedPage)>) -> Vec<DisplayPage> {
+    processed
+        .into_iter()
+        .filter_map(|(index, page)| {
+            let image = render_image_from_rgba(&page)?;
+            Some(DisplayPage {
+                index,
+                width: page.width,
+                height: page.height,
+                image,
+            })
+        })
+        .collect()
 }
 
 impl EntityInputHandler for PeltaApp {
@@ -874,7 +1403,7 @@ fn byte_to_utf16(text: &str, byte_idx: usize) -> usize {
 }
 
 impl Render for PeltaApp {
-    fn render(&mut self, _window: &mut Window, cx: &mut Context<'_, Self>) -> impl IntoElement {
+    fn render(&mut self, window: &mut Window, cx: &mut Context<'_, Self>) -> impl IntoElement {
         self.ensure_focus_handles(cx);
         if self.library.is_some() && !self.library_view.listed && !self.library_view.is_scanning {
             self.start_library_refresh(cx);
@@ -883,6 +1412,9 @@ impl Render for PeltaApp {
         let lang = self.prefs.language;
         let route = self.route.clone();
         let show_sidebar = sidebar_visible(&route);
+        if let AppRoute::Reader(source) = &route {
+            self.ensure_reader(source.clone(), window, cx);
+        }
 
         div()
             .id("pelta-root")
@@ -896,57 +1428,12 @@ impl Render for PeltaApp {
             .child(div().flex_1().h_full().child(match route {
                 AppRoute::Onboarding => onboarding::render(self, palette, cx).into_any_element(),
                 AppRoute::Library { .. } => library::render(self, palette, cx).into_any_element(),
-                AppRoute::Reader(source) => {
-                    reader_panel(self, palette, lang, &source, cx).into_any_element()
-                }
+                AppRoute::Reader(_) => reader::render(self, palette, window, cx).into_any_element(),
                 AppRoute::Settings(section) => {
                     settings_panel(self, palette, lang, section, cx).into_any_element()
                 }
             }))
     }
-}
-
-fn reader_panel(
-    app: &PeltaApp,
-    palette: ThemePalette,
-    lang: crate::prefs::Language,
-    source: &ComicSource,
-    cx: &mut Context<'_, PeltaApp>,
-) -> impl IntoElement {
-    let path = match source {
-        ComicSource::Library { path, .. } | ComicSource::Standalone(path) => {
-            path.display().to_string()
-        }
-    };
-    div()
-        .size_full()
-        .flex()
-        .flex_col()
-        .p(px(32.0))
-        .gap(px(16.0))
-        .child(
-            div()
-                .id("reader-back")
-                .cursor_pointer()
-                .text_color(rgb(palette.accent))
-                .on_click(cx.listener(|this, _, _, cx| this.show_library(cx)))
-                .child(t(lang, Key::ReaderBack)),
-        )
-        .child(
-            div()
-                .text_2xl()
-                .font_weight(FontWeight::SEMIBOLD)
-                .child(t(lang, Key::ReaderTitle)),
-        )
-        .child(
-            div()
-                .text_color(rgb(palette.text_muted))
-                .child(t(lang, Key::ReaderPlaceholder)),
-        )
-        .child(div().child(path))
-        .when_some(app.status.clone(), |el, status| {
-            el.child(div().text_color(rgb(palette.danger)).child(status))
-        })
 }
 
 fn settings_panel(
@@ -1030,6 +1517,7 @@ fn settings_panel(
 pub(crate) fn run(prefs: DesktopPrefs, settings: AppSettings, cli: &CliArgs) {
     let route = crate::nav::initial_route(&prefs, cli);
     let prefs_path = DesktopPrefs::default_prefs_path();
+    let settings_path = AppSettings::default_config_path();
     application()
         .with_quit_mode(QuitMode::LastWindowClosed)
         .run(move |cx: &mut App| {
@@ -1050,6 +1538,7 @@ pub(crate) fn run(prefs: DesktopPrefs, settings: AppSettings, cli: &CliArgs) {
                             settings.clone(),
                             route.clone(),
                             prefs_path.clone(),
+                            settings_path.clone(),
                         )
                     })
                 },
@@ -1088,6 +1577,7 @@ mod tests {
             crate::prefs::DesktopPrefs::default(),
             settings,
             crate::nav::AppRoute::Library { folder: None },
+            None,
             None,
         );
         assert_eq!(
