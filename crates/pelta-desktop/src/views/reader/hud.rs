@@ -120,7 +120,7 @@ pub(crate) fn top_bar(
             fullscreen_label,
             palette,
             cx,
-            |_, window, _| window.toggle_fullscreen(),
+            crate::app::PeltaApp::toggle_reader_fullscreen,
         ))
 }
 

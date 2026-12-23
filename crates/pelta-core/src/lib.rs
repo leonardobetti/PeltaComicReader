@@ -15,7 +15,8 @@ pub mod settings;
 
 pub use archive::{ArchiveError, ComicArchive};
 pub use image_proc::{
-    decode_rgba, process_page, CacheKey, ProcessCache, ProcessError, ProcessedPage,
+    decode_rgba, process_decoded_rgba, process_page, CacheKey, ProcessCache, ProcessError,
+    ProcessedPage,
 };
 pub use library::{
     ComicRecord, FolderSummary, Library, LibraryConfig, LibraryError, LibraryFilter, LibraryNode,

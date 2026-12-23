@@ -4,6 +4,7 @@ use std::fs;
 use std::ops::Range;
 use std::path::PathBuf;
 use std::sync::Arc;
+use std::time::Duration;
 
 use gpui::{
     div, prelude::*, px, rgb, size, App, Bounds, Context, EntityInputHandler, FocusHandle,
@@ -89,6 +90,8 @@ pub(crate) struct PeltaApp {
     pub(crate) reader: Option<ReaderSession>,
     reader_focus: Option<FocusHandle>,
     reader_generation: u64,
+    /// Token for debounced viewport / zoom raster reloads.
+    reader_raster_generation: u64,
     /// Core settings file path.
     settings_path: Option<PathBuf>,
     /// Token used to cancel stale HUD hide timers.
@@ -129,6 +132,7 @@ impl PeltaApp {
             reader: None,
             reader_focus: None,
             reader_generation: 0,
+            reader_raster_generation: 0,
             settings_path,
             hud_hide_generation: 0,
             update_status: UpdateStatus::Idle,
@@ -890,18 +894,26 @@ impl PeltaApp {
     ) {
         let viewport = window.viewport_size();
         let viewport_size = (f32::from(viewport.width), f32::from(viewport.height));
+        let scale_factor = window.scale_factor();
         let needs_open = self
             .reader
             .as_ref()
             .is_none_or(|session| session.source != source);
         if needs_open {
-            self.start_reader(source, viewport_size, cx);
-        } else if let Some(session) = self.reader.as_mut() {
-            let changed = (session.viewport.0 - viewport_size.0).abs() > 1.0
-                || (session.viewport.1 - viewport_size.1).abs() > 1.0;
-            session.viewport = viewport_size;
-            if changed && session.status == LoadStatus::Ready {
-                self.reload_reader_view(cx);
+            self.start_reader(source, viewport_size, scale_factor, cx);
+        } else {
+            let mut needs_raster = false;
+            if let Some(session) = self.reader.as_mut() {
+                let viewport_changed = (session.viewport.0 - viewport_size.0).abs() > 1.0
+                    || (session.viewport.1 - viewport_size.1).abs() > 1.0;
+                let scale_changed = (session.scale_factor - scale_factor).abs() > 0.01;
+                session.viewport = viewport_size;
+                session.scale_factor = scale_factor;
+                needs_raster =
+                    (viewport_changed || scale_changed) && session.status == LoadStatus::Ready;
+            }
+            if needs_raster {
+                self.debounce_reader_raster(cx);
             }
         }
         if let Some(handle) = self.reader_focus.clone() {
@@ -913,6 +925,7 @@ impl PeltaApp {
         &mut self,
         source: ComicSource,
         viewport: (f32, f32),
+        scale_factor: f32,
         cx: &mut Context<'_, Self>,
     ) {
         self.reader_generation = self.reader_generation.saturating_add(1);
@@ -924,13 +937,18 @@ impl PeltaApp {
         let settings = self.settings.clone();
         let mut session = ReaderSession::loading(source, generation);
         session.viewport = viewport;
+        session.scale_factor = scale_factor;
+        let raster = reader::RasterParams {
+            viewport,
+            fit: settings.reading.fit,
+            zoom: session.state.zoom,
+            scale_factor,
+        };
         self.reader = Some(session);
         cx.notify();
         cx.spawn(async move |this, cx| {
             let result = cx
-                .background_spawn(
-                    async move { reader::load_comic(&path, resume, &settings, viewport) },
-                )
+                .background_spawn(async move { reader::load_comic(&path, resume, &settings, raster) })
                 .await;
             this.update(cx, |app, cx| {
                 app.apply_loaded_comic(generation, result, cx);
@@ -946,6 +964,7 @@ impl PeltaApp {
         result: Result<reader::LoadedComic, String>,
         cx: &mut Context<'_, Self>,
     ) {
+        let settings = self.settings.clone();
         let Some(session) = self.reader.as_mut() else {
             return;
         };
@@ -961,6 +980,35 @@ impl PeltaApp {
                 session.encoded = loaded.encoded;
                 session.matte_color = loaded.matte;
                 session.process_cache.clear();
+                let raster = reader::RasterParams {
+                    viewport: session.viewport,
+                    fit: settings.reading.fit,
+                    zoom: session.state.zoom,
+                    scale_factor: session.scale_factor,
+                };
+                let slot_w = raster.slot_width(settings.reading.mode);
+                for (index, page) in &loaded.processed {
+                    let target = reader::physical_target(
+                        page.natural_width,
+                        page.natural_height,
+                        slot_w,
+                        raster.viewport.1,
+                        raster.fit,
+                        raster.zoom,
+                        raster.scale_factor,
+                    );
+                    session.process_cache.insert(
+                        pelta_core::CacheKey {
+                            page: *index,
+                            width: target.0,
+                            height: target.1,
+                            scaling: settings.image.scaling,
+                            auto_contrast: settings.image.auto_contrast,
+                            auto_levels: settings.image.auto_levels,
+                        },
+                        page.clone(),
+                    );
+                }
                 for (key, page) in loaded.cached {
                     session.process_cache.insert(key, page);
                 }
@@ -983,18 +1031,50 @@ impl PeltaApp {
         }
     }
 
+    fn debounce_reader_raster(&mut self, cx: &mut Context<'_, Self>) {
+        self.reader_raster_generation = self.reader_raster_generation.saturating_add(1);
+        let generation = self.reader_raster_generation;
+        cx.spawn(async move |this, cx| {
+            cx.background_executor()
+                .timer(Duration::from_millis(120))
+                .await;
+            this.update(cx, |app, cx| {
+                if app.reader_raster_generation != generation {
+                    return;
+                }
+                app.reload_reader_view(cx);
+            })
+            .ok();
+        })
+        .detach();
+    }
+
     fn reload_reader_view(&mut self, cx: &mut Context<'_, Self>) {
+        let settings = self.settings.clone();
         let Some(session) = self.reader.as_ref() else {
             return;
         };
+        let raster = reader::RasterParams {
+            viewport: session.viewport,
+            fit: settings.reading.fit,
+            zoom: session.state.zoom,
+            scale_factor: session.scale_factor,
+        };
+        if let Some(processed) = reader::current_view_cached(session, &settings, raster) {
+            if let Some(session) = self.reader.as_mut() {
+                session.pages = display_pages_from(processed);
+                session.status = LoadStatus::Ready;
+            }
+            cx.notify();
+            return;
+        }
         let Some(archive) = session.archive.clone() else {
             return;
         };
         let encoded = session.encoded.clone();
         let anchor = session.state.anchor_page;
-        let viewport = session.viewport;
         let generation = session.generation;
-        let settings = self.settings.clone();
+        let process_cache = session.process_cache.clone();
         let Some(session) = self.reader.as_mut() else {
             return;
         };
@@ -1003,7 +1083,14 @@ impl PeltaApp {
         cx.spawn(async move |this, cx| {
             let result = cx
                 .background_spawn(async move {
-                    reader::reload_view(&archive, &encoded, anchor, &settings, viewport)
+                    reader::reload_view(
+                        &archive,
+                        &encoded,
+                        anchor,
+                        &settings,
+                        raster,
+                        &process_cache,
+                    )
                 })
                 .await;
             this.update(cx, |app, cx| {
@@ -1028,13 +1115,10 @@ impl PeltaApp {
             return;
         }
         match result {
-            Ok((encoded, (processed, cached, matte))) => {
+            Ok((encoded, (processed, _cached, matte), cache)) => {
                 session.encoded = encoded;
                 session.matte_color = matte;
-                session.process_cache.clear();
-                for (key, page) in cached {
-                    session.process_cache.insert(key, page);
-                }
+                session.process_cache = cache;
                 session.pages = display_pages_from(processed);
                 session.status = LoadStatus::Ready;
             }
@@ -1196,6 +1280,7 @@ impl PeltaApp {
             session.state.show_hud();
         }
         self.persist_reader_progress(cx);
+        self.reader_raster_generation = self.reader_raster_generation.saturating_add(1);
         self.reload_reader_view(cx);
         reader::schedule_hud_hide(self, cx);
     }
@@ -1207,6 +1292,7 @@ impl PeltaApp {
                 session.content_size(self.settings.reading.fit, self.settings.reading.mode);
             session.state.zoom_by(delta, viewport, content);
         }
+        self.debounce_reader_raster(cx);
         cx.notify();
     }
 
@@ -1214,7 +1300,19 @@ impl PeltaApp {
         if let Some(session) = self.reader.as_mut() {
             session.state.reset_zoom();
         }
+        self.debounce_reader_raster(cx);
         cx.notify();
+    }
+
+    /// Toggle fullscreen and re-rasterize immediately at the new viewport.
+    pub(crate) fn toggle_reader_fullscreen(
+        &mut self,
+        window: &mut Window,
+        cx: &mut Context<'_, Self>,
+    ) {
+        window.toggle_fullscreen();
+        self.reader_raster_generation = self.reader_raster_generation.saturating_add(1);
+        self.reload_reader_view(cx);
     }
 
     pub(crate) fn reader_pan_by(
@@ -1255,6 +1353,8 @@ impl PeltaApp {
     pub(crate) fn set_reader_fit(&mut self, fit: pelta_core::FitMode, cx: &mut Context<'_, Self>) {
         self.settings.reading.fit = fit;
         self.persist_settings();
+        self.reader_raster_generation = self.reader_raster_generation.saturating_add(1);
+        self.reload_reader_view(cx);
         cx.notify();
     }
 
@@ -1475,6 +1575,8 @@ fn display_pages_from(processed: Vec<(usize, pelta_core::ProcessedPage)>) -> Vec
             let image = render_image_from_rgba(&page)?;
             Some(DisplayPage {
                 index,
+                natural_width: page.natural_width,
+                natural_height: page.natural_height,
                 width: page.width,
                 height: page.height,
                 image,
@@ -1638,6 +1740,7 @@ pub(crate) fn run(prefs: DesktopPrefs, settings: AppSettings, cli: &CliArgs) {
     let prefs_path = DesktopPrefs::default_prefs_path();
     let settings_path = AppSettings::default_config_path();
     application()
+        .with_assets(gpui_kit::assets::Assets)
         .with_quit_mode(QuitMode::LastWindowClosed)
         .run(move |cx: &mut App| {
             let bounds = Bounds::centered(None, size(px(1100.0), px(720.0)), cx);
@@ -1775,5 +1878,20 @@ mod tests {
         let bytes = utf16_to_byte(text, 4);
         assert_eq!(bytes, text.len());
         assert_eq!(byte_to_utf16(text, text.len()), 4);
+    }
+
+    #[test]
+    fn lucide_search_icon_asset_loads() {
+        use gpui::AssetSource;
+        let path = gpui_kit::assets::IconName::Search.path();
+        assert_eq!(path.as_ref(), "icons/search.svg");
+        let loaded = gpui_kit::assets::Assets
+            .load(path.as_ref())
+            .expect("asset lookup");
+        let bytes = loaded.expect("search icon bytes");
+        assert!(
+            bytes.starts_with(b"<svg") || bytes.windows(4).any(|window| window == b"<svg"),
+            "search icon should be an SVG"
+        );
     }
 }

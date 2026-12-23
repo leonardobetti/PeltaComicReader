@@ -30,14 +30,16 @@ pub(crate) fn render(
     let pan = session.state.pan_offset;
     let fit = app.settings.reading.fit;
     let mode = app.settings.reading.mode;
+    let scale_factor = session.scale_factor.max(0.01);
+    let snap = |v: f32| (v * scale_factor).round() / scale_factor;
     let content = session.content_size(fit, mode);
     let scaled = (content.0 * zoom, content.1 * zoom);
-    let left = (viewport.0 - scaled.0) * 0.5 + pan.0;
-    let top = (viewport.1 - scaled.1) * 0.5 + pan.1;
+    let left = snap((viewport.0 - scaled.0) * 0.5 + pan.0);
+    let top = snap((viewport.1 - scaled.1) * 0.5 + pan.1);
 
     let mut pages_row = div().flex().flex_row().items_center().justify_center();
     for page in &session.pages {
-        pages_row = pages_row.child(page_image(page, viewport, fit, mode, zoom));
+        pages_row = pages_row.child(page_image(page, viewport, fit, mode, zoom, scale_factor));
     }
 
     div()
@@ -73,6 +75,7 @@ fn page_image(
     fit: pelta_core::FitMode,
     mode: pelta_core::ReadingMode,
     zoom: f32,
+    scale_factor: f32,
 ) -> impl IntoElement {
     let slot_w = if mode.is_two_page() {
         viewport.0 * 0.5
@@ -80,15 +83,16 @@ fn page_image(
         viewport.0
     };
     let (w, h) = fit_page(
-        u32_to_f32(page.width),
-        u32_to_f32(page.height),
+        u32_to_f32(page.natural_width),
+        u32_to_f32(page.natural_height),
         slot_w,
         viewport.1,
         fit,
     );
+    let snap = |v: f32| (v * scale_factor).round() / scale_factor;
     img(Arc::clone(&page.image))
-        .w(px(w * zoom))
-        .h(px(h * zoom))
+        .w(px(snap(w * zoom)))
+        .h(px(snap(h * zoom)))
         .object_fit(ObjectFit::Fill)
 }
 

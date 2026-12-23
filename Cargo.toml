@@ -24,6 +24,11 @@ trash = "5"
 walkdir = "2"
 blake3 = "1"
 
+# gpui-kit 1.1.0 enables gpui's default features, which include x11. This
+# vendored gpui 0.3.0 keeps the same sources with Wayland-only defaults.
+[patch.crates-io]
+gpui = { path = "vendor/gpui" }
+
 # The window's own machinery with optimisations: GPUI layout is slow in plain
 # debug builds. Our own crates stay unoptimised for fast iteration.
 [profile.dev.package.gpui]

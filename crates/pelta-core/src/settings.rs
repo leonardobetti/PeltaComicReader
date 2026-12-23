@@ -71,18 +71,19 @@ impl Default for ReadingSettings {
 
 /// How page bitmaps are resampled before display.
 ///
-/// Exactly one scaling choice is active. Defaults to [`ScalingMode::Nothing`]
-/// so the UI scales the texture.
+/// Exactly one scaling choice is active. Defaults to [`ScalingMode::Lanczos3`]
+/// so linear-light resampling produces sharp comic lineart on GPUI's
+/// mipmap-less linear filter.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default, Serialize, Deserialize)]
 #[expect(
     clippy::exhaustive_enums,
     reason = "Nothing, Lanczos3, and Mitchell are the complete scaling set"
 )]
 pub enum ScalingMode {
-    /// Leave decoding alone; the UI scales the texture.
-    #[default]
+    /// Keep native decoded pixels; the UI scales the texture.
     Nothing,
-    /// Linear-light Lanczos3 resize to display size (experimental).
+    /// Linear-light Lanczos3 resize to the physical display size.
+    #[default]
     Lanczos3,
     /// Linear-light Mitchell–Netravali resize to display size.
     MitchellNetravali,
@@ -114,7 +115,7 @@ pub struct ImageProcessingSettings {
 impl Default for ImageProcessingSettings {
     fn default() -> Self {
         Self {
-            scaling: ScalingMode::Nothing,
+            scaling: ScalingMode::Lanczos3,
             auto_contrast: false,
             auto_levels: false,
             auto_matte: true,
@@ -130,7 +131,7 @@ impl ImageProcessingSettings {
     }
 
     /// Optional soak-test overrides: `PELTA_LANCZOS3=1`, `PELTA_MITCHELL=1`,
-    /// or `PELTA_AUTO_CONTRAST=1`. Defaults remain Nothing when unset.
+    /// or `PELTA_AUTO_CONTRAST=1`. Defaults remain Lanczos3 when unset.
     /// Exclusive priority: Lanczos → Mitchell → Auto contrast.
     #[must_use]
     pub fn from_env() -> Self {
@@ -235,6 +236,8 @@ mod tests {
         assert_eq!(settings.reading.fit, FitMode::FitHeight);
         assert!(settings.image.auto_matte);
         assert!(!settings.image.auto_contrast);
+        assert_eq!(settings.image.scaling, ScalingMode::Lanczos3);
+        assert_eq!(ScalingMode::default(), ScalingMode::Lanczos3);
     }
 
     #[test]
@@ -245,6 +248,7 @@ mod tests {
         assert_eq!(loaded.reading.direction, ReadingDirection::LeftToRight);
         assert_eq!(loaded.reading.fit, FitMode::FitHeight);
         assert!(loaded.image.auto_matte);
+        assert_eq!(loaded.image.scaling, ScalingMode::Lanczos3);
     }
 
     #[test]

@@ -3,6 +3,7 @@
 #![expect(
     clippy::as_conversions,
     clippy::cast_possible_truncation,
+    clippy::cast_sign_loss,
     reason = "viewport pixel math is inherently f32 and integer"
 )]
 
@@ -21,10 +22,10 @@ use gpui::{
 };
 use image::{Frame, RgbaImage};
 use pelta_core::{
-    decode_rgba, detect_page, detect_spread, display_pages, next_anchor, prev_anchor, process_page,
-    step_visual_left, step_visual_right, view_for_page, AppSettings, CacheKey, ComicArchive,
-    FitMode, ImageProcessingSettings, PageView, ProcessCache, ProcessedPage, ReadingDirection,
-    ReadingMode, Rgb, ScalingMode,
+    decode_rgba, detect_page, detect_spread, display_pages, next_anchor, prev_anchor,
+    process_decoded_rgba, step_visual_left, step_visual_right, view_for_page, AppSettings, CacheKey,
+    ComicArchive, FitMode, ImageProcessingSettings, PageView, ProcessCache, ProcessedPage,
+    ReadingDirection, ReadingMode, Rgb, ScalingMode,
 };
 
 use crate::app::PeltaApp;
@@ -228,6 +229,10 @@ impl ReaderState {
 pub(crate) struct DisplayPage {
     /// 0-based archive index.
     pub(crate) index: usize,
+    /// Original archive page width in pixels.
+    pub(crate) natural_width: u32,
+    /// Original archive page height in pixels.
+    pub(crate) natural_height: u32,
     /// Pixel width of the processed bitmap.
     pub(crate) width: u32,
     /// Pixel height of the processed bitmap.
@@ -240,6 +245,8 @@ impl std::fmt::Debug for DisplayPage {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         f.debug_struct("DisplayPage")
             .field("index", &self.index)
+            .field("natural_width", &self.natural_width)
+            .field("natural_height", &self.natural_height)
             .field("width", &self.width)
             .field("height", &self.height)
             .finish_non_exhaustive()
@@ -275,6 +282,8 @@ pub(crate) struct ReaderSession {
     pub(crate) encoded: HashMap<usize, Vec<u8>>,
     /// Last known viewport size in logical pixels.
     pub(crate) viewport: (f32, f32),
+    /// Window scale factor used for physical-pixel rasterization.
+    pub(crate) scale_factor: f32,
     /// Active pan drag, if any.
     pub(crate) drag: Option<PanDrag>,
     /// Generation token so stale background jobs are ignored.
@@ -311,6 +320,7 @@ impl ReaderSession {
             process_cache: ProcessCache::default(),
             encoded: HashMap::new(),
             viewport: (1100.0, 720.0),
+            scale_factor: 1.0,
             drag: None,
             generation,
             reload_generation: 0,
@@ -415,17 +425,6 @@ pub(crate) fn detect_matte(images: &[RgbaImage], settings: ImageProcessingSettin
     }
 }
 
-/// Slot size used when processing a page for the current viewport.
-#[must_use]
-pub(crate) fn process_slot(viewport: (f32, f32), mode: ReadingMode) -> (u32, u32) {
-    let width = if mode.is_two_page() {
-        (viewport.0 * 0.5).max(1.0)
-    } else {
-        viewport.0.max(1.0)
-    };
-    (f32_to_u32(width), f32_to_u32(viewport.1.max(1.0)))
-}
-
 /// Fitted on-screen size of the current page images.
 #[must_use]
 pub(crate) fn fitted_content_size(
@@ -446,8 +445,8 @@ pub(crate) fn fitted_content_size(
     let mut max_h: f32 = 0.0;
     for page in pages {
         let (w, h) = fit_page(
-            u32_to_f32(page.width),
-            u32_to_f32(page.height),
+            u32_to_f32(page.natural_width),
+            u32_to_f32(page.natural_height),
             slot_w,
             viewport.1,
             fit,
@@ -456,6 +455,61 @@ pub(crate) fn fitted_content_size(
         max_h = max_h.max(h);
     }
     (total_w, max_h)
+}
+
+/// Viewport, fit, zoom, and scale used to rasterize a page.
+#[derive(Debug, Clone, Copy)]
+pub(crate) struct RasterParams {
+    /// Logical viewport size.
+    pub(crate) viewport: (f32, f32),
+    /// Fit mode for the current layout.
+    pub(crate) fit: FitMode,
+    /// Manual zoom multiplier.
+    pub(crate) zoom: f32,
+    /// Window scale factor.
+    pub(crate) scale_factor: f32,
+}
+
+impl RasterParams {
+    /// Slot width for one page in the current reading mode.
+    #[must_use]
+    pub(crate) fn slot_width(self, mode: ReadingMode) -> f32 {
+        if mode.is_two_page() {
+            (self.viewport.0 * 0.5).max(1.0)
+        } else {
+            self.viewport.0.max(1.0)
+        }
+    }
+}
+
+/// Physical pixel target for one page at the current fit, zoom, and scale.
+///
+/// The result is clamped to the native page size and to 4096 on each axis so
+/// FitWidth and zoom never crush a 1988×2651 page down to a logical slot.
+#[must_use]
+pub(crate) fn physical_target(
+    natural_w: u32,
+    natural_h: u32,
+    slot_w: f32,
+    slot_h: f32,
+    fit: FitMode,
+    zoom: f32,
+    scale_factor: f32,
+) -> (u32, u32) {
+    let (logical_w, logical_h) = fit_page(
+        u32_to_f32(natural_w),
+        u32_to_f32(natural_h),
+        slot_w,
+        slot_h,
+        fit,
+    );
+    let scale = scale_factor.max(0.01);
+    let phys_w = (logical_w * zoom * scale).round() as u32;
+    let phys_h = (logical_h * zoom * scale).round() as u32;
+    (
+        phys_w.clamp(1, natural_w.clamp(1, 4096)),
+        phys_h.clamp(1, natural_h.clamp(1, 4096)),
+    )
 }
 
 /// Fit one page into a slot according to [`FitMode`].
@@ -521,7 +575,7 @@ pub(crate) type ProcessedView = (
 );
 
 /// Encoded cache plus a processed view after a reload.
-pub(crate) type ReloadedView = (HashMap<usize, Vec<u8>>, ProcessedView);
+pub(crate) type ReloadedView = (HashMap<usize, Vec<u8>>, ProcessedView, ProcessCache);
 
 /// Result of a background open + decode job.
 pub(crate) struct LoadedComic {
@@ -549,13 +603,15 @@ pub(crate) fn load_comic(
     path: &std::path::Path,
     resume_page: usize,
     settings: &AppSettings,
-    viewport: (f32, f32),
+    raster: RasterParams,
 ) -> Result<LoadedComic, String> {
     let archive = ComicArchive::open(path).map_err(|err| err.to_string())?;
     let count = archive.page_count();
     let anchor = clamp_anchor(resume_page, count);
     let encoded = read_encoded(&archive, anchor, settings.reading.mode)?;
-    let (processed, cached, matte) = process_view(&encoded, anchor, count, settings, viewport)?;
+    let mut cache = ProcessCache::default();
+    let (processed, cached, matte) =
+        process_view(&encoded, anchor, count, settings, raster, &mut cache)?;
     Ok(LoadedComic {
         archive: Arc::new(archive),
         anchor,
@@ -576,7 +632,8 @@ pub(crate) fn reload_view(
     encoded_cache: &HashMap<usize, Vec<u8>>,
     anchor: usize,
     settings: &AppSettings,
-    viewport: (f32, f32),
+    raster: RasterParams,
+    process_cache: &ProcessCache,
 ) -> Result<ReloadedView, String> {
     let count = archive.page_count();
     let mut encoded = encoded_cache.clone();
@@ -586,8 +643,45 @@ pub(crate) fn reload_view(
             slot.insert(bytes);
         }
     }
-    let view = process_view(&encoded, anchor, count, settings, viewport)?;
-    Ok((encoded, view))
+    let mut cache = process_cache.clone();
+    let view = process_view(&encoded, anchor, count, settings, raster, &mut cache)?;
+    Ok((encoded, view, cache))
+}
+
+/// True when every current-view page is already in `cache` at the physical target.
+#[must_use]
+pub(crate) fn current_view_cached(
+    session: &ReaderSession,
+    settings: &AppSettings,
+    raster: RasterParams,
+) -> Option<Vec<(usize, ProcessedPage)>> {
+    let archive = session.archive.as_ref()?;
+    let count = archive.page_count();
+    let view = view_for_page(session.state.anchor_page, count, settings.reading.mode)?;
+    let display = spread_display_order(view, settings.reading.direction);
+    let current = match display {
+        PageView::Single(page) => vec![page],
+        PageView::Spread(left, right) => vec![left, right],
+    };
+    let slot_w = raster.slot_width(settings.reading.mode);
+    let mut pages = Vec::new();
+    let mut cache = session.process_cache.clone();
+    for index in current {
+        let page = session.pages.iter().find(|page| page.index == index)?;
+        let target = physical_target(
+            page.natural_width,
+            page.natural_height,
+            slot_w,
+            raster.viewport.1,
+            raster.fit,
+            raster.zoom,
+            raster.scale_factor,
+        );
+        let key = cache_key(index, target, settings.image);
+        let processed = cache.get(&key)?;
+        pages.push((index, processed));
+    }
+    Some(pages)
 }
 
 fn read_encoded(
@@ -607,7 +701,8 @@ fn process_view(
     anchor: usize,
     count: usize,
     settings: &AppSettings,
-    viewport: (f32, f32),
+    raster: RasterParams,
+    cache: &mut ProcessCache,
 ) -> Result<ProcessedView, String> {
     let mode = settings.reading.mode;
     let view = view_for_page(anchor, count, mode).ok_or_else(|| "page out of range".to_owned())?;
@@ -616,15 +711,24 @@ fn process_view(
         PageView::Single(page) => vec![page],
         PageView::Spread(left, right) => vec![left, right],
     };
-    let slot = process_slot(viewport, mode);
+    let slot_w = raster.slot_width(mode);
     let mut decoded = Vec::new();
     let mut processed = Vec::new();
     for index in &current {
         let bytes = encoded
             .get(index)
             .ok_or_else(|| format!("missing page {index}"))?;
-        decoded.push(decode_rgba(bytes).map_err(|err| err.to_string())?);
-        processed.push((*index, process_one(bytes, *index, slot, settings.image)?));
+        let src = decode_rgba(bytes).map_err(|err| err.to_string())?;
+        let page = process_or_cached(
+            cache,
+            *index,
+            &src,
+            slot_w,
+            raster,
+            settings.image,
+        )?;
+        decoded.push(src);
+        processed.push((*index, page));
     }
     let matte = detect_matte(&decoded, settings.image);
     let mut cached = Vec::new();
@@ -635,20 +739,49 @@ fn process_view(
         let Some(bytes) = encoded.get(&index) else {
             continue;
         };
-        if let Ok(page) = process_one(bytes, index, slot, settings.image) {
-            cached.push((cache_key(index, slot, settings.image), page));
+        let Ok(src) = decode_rgba(bytes) else {
+            continue;
+        };
+        if let Ok(page) = process_or_cached(cache, index, &src, slot_w, raster, settings.image) {
+            let target = physical_target(
+                src.width(),
+                src.height(),
+                slot_w,
+                raster.viewport.1,
+                raster.fit,
+                raster.zoom,
+                raster.scale_factor,
+            );
+            cached.push((cache_key(index, target, settings.image), page));
         }
     }
     Ok((processed, cached, matte))
 }
 
-fn process_one(
-    bytes: &[u8],
-    _index: usize,
-    slot: (u32, u32),
+fn process_or_cached(
+    cache: &mut ProcessCache,
+    index: usize,
+    src: &image::RgbaImage,
+    slot_w: f32,
+    raster: RasterParams,
     image: ImageProcessingSettings,
 ) -> Result<ProcessedPage, String> {
-    process_page(bytes, slot.0, slot.1, image).map_err(|err| err.to_string())
+    let target = physical_target(
+        src.width(),
+        src.height(),
+        slot_w,
+        raster.viewport.1,
+        raster.fit,
+        raster.zoom,
+        raster.scale_factor,
+    );
+    let key = cache_key(index, target, image);
+    if let Some(page) = cache.get(&key) {
+        return Ok(page);
+    }
+    let page = process_decoded_rgba(src, target.0, target.1, image).map_err(|err| err.to_string())?;
+    cache.insert(key, page.clone());
+    Ok(page)
 }
 
 fn cache_key(page: usize, slot: (u32, u32), image: ImageProcessingSettings) -> CacheKey {
@@ -672,19 +805,8 @@ fn source_title(source: &ComicSource) -> String {
     }
 }
 
-pub(crate) fn f32_to_u32(value: f32) -> u32 {
-    let rounded = value.round().clamp(1.0, f32::from(u16::MAX));
-    u32::from(f32_to_u16(rounded))
-}
-
 pub(crate) fn u32_to_f32(value: u32) -> f32 {
     f32::from(u16::try_from(value).unwrap_or(u16::MAX))
-}
-
-fn f32_to_u16(value: f32) -> u16 {
-    // Viewport sizes fit in u16; clamp rather than cast.
-    let clamped = value.round().clamp(0.0, f32::from(u16::MAX));
-    u16::try_from(clamped as i32).unwrap_or(u16::MAX)
 }
 
 /// Background colour for the reader canvas.
@@ -790,7 +912,7 @@ pub(crate) fn handle_key(
         "pageup" => app.reader_prev(cx),
         "home" => app.reader_first(cx),
         "end" => app.reader_last(cx),
-        "f" | "f11" => window.toggle_fullscreen(),
+        "f" | "f11" => app.toggle_reader_fullscreen(window, cx),
         "escape" => app.close_reader(cx),
         "=" | "+" | "plus" => app.reader_zoom_by(ZOOM_STEP, cx),
         "-" | "minus" => app.reader_zoom_by(-ZOOM_STEP, cx),
@@ -1001,6 +1123,24 @@ mod tests {
     }
 
     #[test]
+    fn physical_target_matches_hidpi_colonizacao_page() {
+        let slot_w = 1100.0;
+        let slot_h = 720.0;
+        assert_eq!(
+            physical_target(1988, 2651, slot_w, slot_h, FitMode::FitHeight, 1.0, 2.0),
+            (1080, 1440)
+        );
+        assert_eq!(
+            physical_target(1988, 2651, slot_w, slot_h, FitMode::FitWidth, 1.0, 2.0),
+            (1988, 2651)
+        );
+        assert_eq!(
+            physical_target(1988, 2651, slot_w, slot_h, FitMode::FitHeight, 2.0, 2.0),
+            (1988, 2651)
+        );
+    }
+
+    #[test]
     fn next_prev_first_last() {
         let state = ReaderState::new(5, 1);
         assert_eq!(state.next_page(TWO), Some(3));
@@ -1019,6 +1159,8 @@ mod tests {
     #[test]
     fn rgba_to_bgra_swaps_red_and_blue() {
         let page = ProcessedPage {
+            natural_width: 1,
+            natural_height: 1,
             width: 1,
             height: 1,
             rgba: vec![10, 20, 30, 255],

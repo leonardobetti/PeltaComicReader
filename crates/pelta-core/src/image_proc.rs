@@ -18,8 +18,11 @@ use fast_image_resize::images::Image as FirImage;
 use fast_image_resize::{
     create_srgb_mapper, FilterType, PixelType, ResizeAlg, ResizeOptions, Resizer,
 };
+use image::RgbaImage;
+#[cfg(test)]
 use image::imageops::FilterType as ImageFilter;
-use image::{DynamicImage, RgbaImage};
+#[cfg(test)]
+use image::DynamicImage;
 
 use crate::auto_levels::auto_levels;
 use crate::settings::{ImageProcessingSettings, ScalingMode};
@@ -62,16 +65,20 @@ pub struct CacheKey {
 /// Display-sized RGBA8 page ready for a `MemoryTexture`.
 #[derive(Debug, Clone)]
 pub struct ProcessedPage {
-    /// Pixel width.
+    /// Original archive page width in pixels, before resampling.
+    pub natural_width: u32,
+    /// Original archive page height in pixels, before resampling.
+    pub natural_height: u32,
+    /// Pixel width of the processed bitmap.
     pub width: u32,
-    /// Pixel height.
+    /// Pixel height of the processed bitmap.
     pub height: u32,
     /// Packed RGBA8 bytes, length `width * height * 4`.
     pub rgba: Vec<u8>,
 }
 
 /// Bounded LRU-ish cache: insert evicts oldest when over capacity.
-#[derive(Debug, Default)]
+#[derive(Clone, Debug, Default)]
 pub struct ProcessCache {
     order: Vec<CacheKey>,
     map: HashMap<CacheKey, ProcessedPage>,
@@ -138,8 +145,7 @@ pub fn decode_rgba(bytes: &[u8]) -> Result<RgbaImage, ProcessError> {
     Ok(img.to_rgba8())
 }
 
-/// Full pipeline: decode → resize → optional Auto levels → optional CLAHE →
-/// RGBA bytes at display size.
+/// Full pipeline: decode → [`process_decoded_rgba`].
 ///
 /// # Errors
 ///
@@ -151,20 +157,38 @@ pub fn process_page(
     settings: ImageProcessingSettings,
 ) -> Result<ProcessedPage, ProcessError> {
     let src = decode_rgba(encoded)?;
-    let (tw, th) = fit_contain(src.width(), src.height(), display_w, display_h);
+    process_decoded_rgba(&src, display_w, display_h, settings)
+}
+
+/// Process an already-decoded RGBA page.
+///
+/// [`ScalingMode::Nothing`] keeps the native `(src.width(), src.height())`
+/// pixels and still applies auto levels / auto contrast when those flags are
+/// set. Lanczos3 and Mitchell–Netravali resample to exactly
+/// `(target_w, target_h)` (each axis clamped to at least 1). Callers that
+/// already computed `fit_page × zoom × scale_factor` should pass that physical
+/// size so the bitmap matches the painted texel grid.
+///
+/// # Errors
+///
+/// Returns [`ProcessError`] if resampling fails or the output buffer length
+/// does not match the requested size.
+pub fn process_decoded_rgba(
+    src: &RgbaImage,
+    target_w: u32,
+    target_h: u32,
+    settings: ImageProcessingSettings,
+) -> Result<ProcessedPage, ProcessError> {
+    let natural_width = src.width().max(1);
+    let natural_height = src.height().max(1);
+    let tw = target_w.max(1);
+    let th = target_h.max(1);
 
     let mut rgba = match settings.scaling {
-        ScalingMode::Nothing => {
-            // Still resize when auto-contrast needs a display-size buffer.
-            if (tw, th) != (src.width(), src.height()) {
-                resize_image_crate(&src, tw, th, ImageFilter::Triangle)
-            } else {
-                src
-            }
-        }
-        ScalingMode::Lanczos3 => resize_convolution_linear(&src, tw, th, FilterType::Lanczos3)?,
+        ScalingMode::Nothing => src.clone(),
+        ScalingMode::Lanczos3 => resize_convolution_linear(src, tw, th, FilterType::Lanczos3)?,
         ScalingMode::MitchellNetravali => {
-            resize_convolution_linear(&src, tw, th, FilterType::Mitchell)?
+            resize_convolution_linear(src, tw, th, FilterType::Mitchell)?
         }
     };
 
@@ -179,12 +203,15 @@ pub fn process_page(
     let width = rgba.width();
     let height = rgba.height();
     Ok(ProcessedPage {
+        natural_width,
+        natural_height,
         width,
         height,
         rgba: rgba.into_raw(),
     })
 }
 
+#[cfg(test)]
 fn resize_image_crate(src: &RgbaImage, tw: u32, th: u32, filter: ImageFilter) -> RgbaImage {
     DynamicImage::ImageRgba8(src.clone())
         .resize_exact(tw, th, filter)
@@ -402,7 +429,18 @@ mod tests {
     fn process_grey_scan(settings: ImageProcessingSettings) -> Vec<u8> {
         let bytes = fixtures::png(&fixtures::grey_scan());
         let out = process_page(&bytes, 180, 240, settings).unwrap();
-        assert_eq!((out.width, out.height), (180, 240));
+        if settings.scaling == ScalingMode::Nothing {
+            assert_eq!(
+                (out.width, out.height),
+                (fixtures::PAGE_W, fixtures::PAGE_H)
+            );
+            assert_eq!(
+                (out.natural_width, out.natural_height),
+                (fixtures::PAGE_W, fixtures::PAGE_H)
+            );
+        } else {
+            assert_eq!((out.width, out.height), (180, 240));
+        }
         out.rgba
     }
 
@@ -423,14 +461,13 @@ mod tests {
         }
     }
 
-    /// Output hashes recorded from 0.1.8 before Auto levels existed (debug and
-    /// release builds agreed). Auto levels off must reproduce them exactly.
+    /// Lanczos / Mitchell hashes recorded from 0.1.8 before Auto levels existed
+    /// (debug and release builds agreed). Auto levels off must reproduce them
+    /// exactly. `ScalingMode::Nothing` now keeps native pixels, so those
+    /// hashes are checked separately.
     #[test]
     fn auto_levels_off_is_byte_identical_to_before() {
-        let mut golden = vec![
-            (ScalingMode::Nothing, false, 0xe7ad_c5f5_462a_28e8_u64),
-            (ScalingMode::Nothing, true, 0xd077_81fe_ab38_ebea),
-        ];
+        let mut golden = Vec::new();
         // fast_image_resize picks SIMD code per CPU, so its exact bytes were
         // only recorded on x86_64.
         if cfg!(target_arch = "x86_64") {
@@ -453,14 +490,39 @@ mod tests {
 
     #[test]
     fn auto_levels_runs_after_the_resize_and_before_clahe() {
-        let src = fixtures::grey_scan();
-        let mut expected = resize_image_crate(&src, 180, 240, ImageFilter::Triangle);
+        let mut expected = fixtures::grey_scan();
         assert!(auto_levels(&mut expected).is_some());
         clahe_luminance(&mut expected, 8, 8, 2.0);
         assert_eq!(
             process_grey_scan(image_settings(ScalingMode::Nothing, true, true)),
             expected.into_raw()
         );
+    }
+
+    #[test]
+    fn scaling_nothing_preserves_native_dimensions() {
+        let bytes = fixtures::png(&fixtures::grey_scan());
+        let out = process_page(
+            &bytes,
+            180,
+            240,
+            image_settings(ScalingMode::Nothing, false, false),
+        )
+        .expect("nothing");
+        assert_eq!((out.width, out.height), (fixtures::PAGE_W, fixtures::PAGE_H));
+        let decoded = decode_rgba(&bytes).expect("decode");
+        let again = process_decoded_rgba(
+            &decoded,
+            90,
+            120,
+            image_settings(ScalingMode::Nothing, false, false),
+        )
+        .expect("decoded nothing");
+        assert_eq!(
+            (again.width, again.height),
+            (fixtures::PAGE_W, fixtures::PAGE_H)
+        );
+        assert_eq!(again.rgba, decoded.into_raw());
     }
 
     #[test]
@@ -508,6 +570,8 @@ mod tests {
             cache.insert(
                 key,
                 ProcessedPage {
+                    natural_width: 10,
+                    natural_height: 10,
                     width: 10,
                     height: 10,
                     rgba: vec![0; 10 * 10 * 4],
@@ -538,7 +602,7 @@ mod tests {
             },
         )
         .expect("before");
-        // "Before" still resizes with Triangle when display size differs — use raw decode crop instead.
+        // Nothing keeps native pixels; the crop helper scales with Triangle for comparison.
         let raw = decode_rgba(&bytes).expect("decode");
         let after = process_page(
             &bytes,
@@ -669,5 +733,44 @@ mod tests {
         .expect("mitchell");
         assert_eq!((out.width, out.height), (32, 24));
         assert_eq!(out.rgba.len(), 32 * 24 * 4);
+    }
+
+    /// Real-archive HiDPI check. Ignored in the default suite; run with
+    /// `--ignored` when the sample CBZ is present.
+    #[test]
+    #[ignore = "reads a local sample CBZ that is not part of the repository"]
+    fn colonizacao_page0_hidpi_lanczos3() {
+        let path = std::path::Path::new(
+            "/home/leonardobetti/Downloads/Colonização L01 - Os Náufragos do Espaço (2018) (QI & SQ).cbz",
+        );
+        if !path.is_file() {
+            return;
+        }
+        let archive = crate::ComicArchive::open(path).expect("open sample cbz");
+        let bytes = archive.read_page(0).expect("page 0");
+        let started = std::time::Instant::now();
+        let decoded = decode_rgba(&bytes).expect("decode page 0");
+        assert_eq!((decoded.width(), decoded.height()), (1988, 2651));
+        let out = process_decoded_rgba(
+            &decoded,
+            1080,
+            1440,
+            ImageProcessingSettings {
+                scaling: ScalingMode::Lanczos3,
+                auto_contrast: false,
+                auto_levels: false,
+                auto_matte: true,
+            },
+        )
+        .expect("lanczos3");
+        let elapsed = started.elapsed();
+        assert_eq!((out.natural_width, out.natural_height), (1988, 2651));
+        assert_eq!((out.width, out.height), (1080, 1440));
+        assert_eq!(out.rgba.len(), 1080 * 1440 * 4);
+        let report = format!(
+            "Colonizacao L01 page 0 Lanczos3 1080x1440: {elapsed:?} ({}x{} -> {}x{})\n",
+            out.natural_width, out.natural_height, out.width, out.height
+        );
+        let _ = std::fs::write("/tmp/pelta-pr9-hidpi.txt", report);
     }
 }
