@@ -95,3 +95,7 @@ app-icon-source.svg
 
 # ——— Legacy web snapshot ———
 _legacy/
+
+# ——— Android NDK outputs (never commit compiled JNI libraries) ———
+apps/mobile/modules/pelta-core-native/android/src/main/jniLibs/
+.cache/android-ndk-stubs/

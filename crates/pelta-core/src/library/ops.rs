@@ -120,10 +120,14 @@ pub(crate) fn move_path(
 
 /// Send `rel_path` to the system Trash. Never falls back to unlinking.
 ///
+/// On Android there is no freedesktop Trash, so the path is deleted in place
+/// after confirming it stays strictly inside `root_dir`.
+///
 /// # Errors
 ///
 /// Returns [`LibraryError::TrashFailed`] when the platform Trash rejects the
-/// delete. The original path is left in place.
+/// delete. The original path is left in place. On Android, returns
+/// [`LibraryError`] on path traversal or filesystem failure.
 pub fn remove_item(root_dir: &Path, rel_path: &str) -> Result<(), LibraryError> {
     let rel = normalize_rel_path(rel_path)?;
     if rel.is_empty() {
@@ -135,7 +139,28 @@ pub fn remove_item(root_dir: &Path, rel_path: &str) -> Result<(), LibraryError> 
     if !full.exists() {
         return Err(LibraryError::NotFound(full));
     }
-    trash::delete(&full).map_err(|err| LibraryError::TrashFailed(err.to_string()))?;
+    delete_library_path(root_dir, &full)
+}
+
+#[cfg(not(target_os = "android"))]
+fn delete_library_path(_root_dir: &Path, full: &Path) -> Result<(), LibraryError> {
+    trash::delete(full).map_err(|err| LibraryError::TrashFailed(err.to_string()))?;
+    Ok(())
+}
+
+#[cfg(target_os = "android")]
+fn delete_library_path(root_dir: &Path, full: &Path) -> Result<(), LibraryError> {
+    ensure_inside_root(root_dir, full)?;
+    let root = root_dir.canonicalize()?;
+    let canon = full.canonicalize()?;
+    if canon == root || !canon.starts_with(&root) {
+        return Err(LibraryError::PathTraversal(full.display().to_string()));
+    }
+    if canon.is_dir() {
+        fs::remove_dir_all(&canon)?;
+    } else {
+        fs::remove_file(&canon)?;
+    }
     Ok(())
 }
 

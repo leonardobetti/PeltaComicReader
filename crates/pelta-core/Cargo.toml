@@ -19,9 +19,11 @@ serde.workspace = true
 serde_json.workspace = true
 directories.workspace = true
 rusqlite.workspace = true
-trash.workspace = true
 walkdir.workspace = true
 blake3.workspace = true
+
+[target.'cfg(not(target_os = "android"))'.dependencies]
+trash.workspace = true
 
 [features]
 default = []

@@ -1,5 +1,5 @@
 [workspace]
-members = ["crates/pelta-core", "crates/pelta-desktop"]
+members = ["crates/pelta-core", "crates/pelta-desktop", "crates/pelta-mobile-ffi"]
 resolver = "2"
 
 [workspace.package]
