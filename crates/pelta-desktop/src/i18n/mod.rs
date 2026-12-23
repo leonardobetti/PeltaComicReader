@@ -57,6 +57,78 @@ pub(crate) enum Key {
     LibraryPlaceholder,
     /// Continue reading placeholder.
     LibraryContinuePlaceholder,
+    /// Search box placeholder.
+    LibrarySearchPlaceholder,
+    /// Recent sort pill.
+    LibrarySortRecent,
+    /// A-Z sort pill.
+    LibrarySortAz,
+    /// In-progress filter pill.
+    LibraryFilterInProgress,
+    /// Unread filter pill.
+    LibraryFilterUnread,
+    /// Add comics action.
+    LibraryAddComics,
+    /// New folder action.
+    LibraryNewFolder,
+    /// Manual rescan action.
+    LibraryRescan,
+    /// Standalone open action.
+    LibraryOpenFile,
+    /// Scanning status.
+    LibraryScanning,
+    /// Empty library title.
+    LibraryEmptyTitle,
+    /// Empty library body.
+    LibraryEmptyBody,
+    /// Choose library folder CTA.
+    LibraryChooseFolder,
+    /// No library root title.
+    LibraryNoRootTitle,
+    /// No library root body.
+    LibraryNoRootBody,
+    /// Move action.
+    LibraryMove,
+    /// Trash action.
+    LibraryTrash,
+    /// Unread badge.
+    LibraryUnread,
+    /// Finished badge.
+    LibraryDone,
+    /// In-progress badge when page count is unknown.
+    LibraryReading,
+    /// Page badge prefix.
+    LibraryPagePrefix,
+    /// Folder item-count suffix.
+    LibraryItems,
+    /// New folder dialog title.
+    LibraryNewFolderTitle,
+    /// New folder name placeholder.
+    LibraryNewFolderPlaceholder,
+    /// Create button.
+    LibraryCreate,
+    /// Cancel button.
+    LibraryCancel,
+    /// Move dialog title.
+    LibraryMoveTitle,
+    /// Move dialog custom folder placeholder.
+    LibraryMoveNewFolder,
+    /// Move confirm button.
+    LibraryMoveConfirm,
+    /// Trash dialog title.
+    LibraryTrashTitle,
+    /// Trash dialog body.
+    LibraryTrashBody,
+    /// Trash confirm button.
+    LibraryTrashConfirm,
+    /// Trash failure prefix.
+    LibraryTrashFailed,
+    /// Continue reading empty title.
+    LibraryContinueEmpty,
+    /// Search produced no matches.
+    LibraryNoMatches,
+    /// Dropped files were not comics.
+    LibraryNoSupportedFiles,
     /// Reader placeholder title.
     ReaderTitle,
     /// Reader placeholder body.
@@ -110,6 +182,42 @@ const ALL_KEYS: &[Key] = &[
     Key::LibraryTitle,
     Key::LibraryPlaceholder,
     Key::LibraryContinuePlaceholder,
+    Key::LibrarySearchPlaceholder,
+    Key::LibrarySortRecent,
+    Key::LibrarySortAz,
+    Key::LibraryFilterInProgress,
+    Key::LibraryFilterUnread,
+    Key::LibraryAddComics,
+    Key::LibraryNewFolder,
+    Key::LibraryRescan,
+    Key::LibraryOpenFile,
+    Key::LibraryScanning,
+    Key::LibraryEmptyTitle,
+    Key::LibraryEmptyBody,
+    Key::LibraryChooseFolder,
+    Key::LibraryNoRootTitle,
+    Key::LibraryNoRootBody,
+    Key::LibraryMove,
+    Key::LibraryTrash,
+    Key::LibraryUnread,
+    Key::LibraryDone,
+    Key::LibraryReading,
+    Key::LibraryPagePrefix,
+    Key::LibraryItems,
+    Key::LibraryNewFolderTitle,
+    Key::LibraryNewFolderPlaceholder,
+    Key::LibraryCreate,
+    Key::LibraryCancel,
+    Key::LibraryMoveTitle,
+    Key::LibraryMoveNewFolder,
+    Key::LibraryMoveConfirm,
+    Key::LibraryTrashTitle,
+    Key::LibraryTrashBody,
+    Key::LibraryTrashConfirm,
+    Key::LibraryTrashFailed,
+    Key::LibraryContinueEmpty,
+    Key::LibraryNoMatches,
+    Key::LibraryNoSupportedFiles,
     Key::ReaderTitle,
     Key::ReaderPlaceholder,
     Key::ReaderBack,
@@ -160,15 +268,49 @@ fn en(key: Key) -> &'static str {
         Key::SidebarOpenFile => "Open File",
         Key::SidebarSettings => "Settings",
         Key::LibraryTitle => "Comic library",
-        Key::LibraryPlaceholder => "The cover grid and list land in the next library slice.",
+        Key::LibraryPlaceholder => "Drop comics onto this window, or use Add Comics.",
         Key::LibraryContinuePlaceholder => "Comics in progress will show up here.",
+        Key::LibrarySearchPlaceholder => "Search titles",
+        Key::LibrarySortRecent => "Recent",
+        Key::LibrarySortAz => "A-Z",
+        Key::LibraryFilterInProgress => "In Progress",
+        Key::LibraryFilterUnread | Key::LibraryUnread => "Unread",
+        Key::LibraryAddComics => "Add Comics",
+        Key::LibraryNewFolder | Key::LibraryNewFolderTitle => "New Folder",
+        Key::LibraryRescan => "Rescan",
+        Key::LibraryOpenFile => "Open File...",
+        Key::LibraryScanning => "Scanning library and loading covers...",
+        Key::LibraryEmptyTitle => "No comics here yet",
+        Key::LibraryEmptyBody => "Add CBZ, CBR, or CBT files, or drop them onto this window.",
+        Key::LibraryChooseFolder => "Choose Library Folder",
+        Key::LibraryNoRootTitle => "Choose a library folder",
+        Key::LibraryNoRootBody => "Pelta needs a folder to scan before the cover grid can fill in.",
+        Key::LibraryMove | Key::LibraryMoveConfirm => "Move",
+        Key::LibraryTrash => "Trash",
+        Key::LibraryDone => "Done",
+        Key::LibraryReading | Key::SettingsReading => "Reading",
+        Key::LibraryPagePrefix => "p.",
+        Key::LibraryItems => "items",
+        Key::LibraryNewFolderPlaceholder => "Folder name",
+        Key::LibraryCreate => "Create",
+        Key::LibraryCancel => "Cancel",
+        Key::LibraryMoveTitle => "Move Comic",
+        Key::LibraryMoveNewFolder => "Or type a new folder name",
+        Key::LibraryTrashTitle => "Remove to Trash",
+        Key::LibraryTrashBody => {
+            "This moves the file to the system Trash. It is not permanently deleted."
+        }
+        Key::LibraryTrashConfirm => "Move to Trash",
+        Key::LibraryTrashFailed => "Could not move to Trash:",
+        Key::LibraryContinueEmpty => "Nothing in progress",
+        Key::LibraryNoMatches => "No comics match this search.",
+        Key::LibraryNoSupportedFiles => "Drop CBZ, CBR, or CBT files to add them.",
         Key::ReaderTitle => "Reader",
         Key::ReaderPlaceholder => "The immersive reader lands in the next reader slice.",
         Key::ReaderBack => "Back to Library",
         Key::SettingsTitle => "App settings",
         Key::SettingsPlaceholder => "Theme, language, and reading options land in Settings.",
         Key::SettingsGeneral => "General",
-        Key::SettingsReading => "Reading",
         Key::SettingsImage => "Image",
         Key::SettingsAppearance => "Appearance",
         Key::SettingsUpdates => "Updates",
@@ -204,8 +346,45 @@ fn pt_br(key: Key) -> &'static str {
         Key::SidebarOpenFile => "Abrir arquivo",
         Key::SidebarSettings => "Configurações",
         Key::LibraryTitle => "Sua biblioteca",
-        Key::LibraryPlaceholder => "A grade de capas e a lista chegam na próxima etapa da biblioteca.",
+        Key::LibraryPlaceholder => "Solte quadrinhos nesta janela, ou use Adicionar quadrinhos.",
         Key::LibraryContinuePlaceholder => "Os quadrinhos em andamento aparecem aqui.",
+        Key::LibrarySearchPlaceholder => "Buscar títulos",
+        Key::LibrarySortRecent => "Recentes",
+        Key::LibrarySortAz => "A-Z",
+        Key::LibraryFilterInProgress => "Em andamento",
+        Key::LibraryFilterUnread => "Não lidos",
+        Key::LibraryAddComics => "Adicionar quadrinhos",
+        Key::LibraryNewFolder | Key::LibraryNewFolderTitle => "Nova pasta",
+        Key::LibraryRescan => "Varrer de novo",
+        Key::LibraryOpenFile => "Abrir arquivo...",
+        Key::LibraryScanning => "Varrendo a biblioteca e carregando capas...",
+        Key::LibraryEmptyTitle => "Ainda não há quadrinhos aqui",
+        Key::LibraryEmptyBody => "Adicione arquivos CBZ, CBR ou CBT, ou solte-os nesta janela.",
+        Key::LibraryChooseFolder => "Escolher pasta da biblioteca",
+        Key::LibraryNoRootTitle => "Escolha uma pasta da biblioteca",
+        Key::LibraryNoRootBody => {
+            "O Pelta precisa de uma pasta para varrer antes de preencher a grade de capas."
+        }
+        Key::LibraryMove | Key::LibraryMoveConfirm => "Mover",
+        Key::LibraryTrash => "Lixeira",
+        Key::LibraryUnread => "Não lido",
+        Key::LibraryDone => "Concluído",
+        Key::LibraryReading => "Lendo",
+        Key::LibraryPagePrefix => "p.",
+        Key::LibraryItems => "itens",
+        Key::LibraryNewFolderPlaceholder => "Nome da pasta",
+        Key::LibraryCreate => "Criar",
+        Key::LibraryCancel => "Cancelar",
+        Key::LibraryMoveTitle => "Mover quadrinho",
+        Key::LibraryMoveNewFolder => "Ou digite o nome de uma pasta nova",
+        Key::LibraryTrashTitle | Key::LibraryTrashConfirm => "Mover para a lixeira",
+        Key::LibraryTrashBody => {
+            "Isto move o arquivo para a lixeira do sistema. Ele não é apagado de forma permanente."
+        }
+        Key::LibraryTrashFailed => "Não foi possível mover para a lixeira:",
+        Key::LibraryContinueEmpty => "Nada em andamento",
+        Key::LibraryNoMatches => "Nenhum quadrinho corresponde a esta busca.",
+        Key::LibraryNoSupportedFiles => "Solte arquivos CBZ, CBR ou CBT para adicioná-los.",
         Key::ReaderTitle => "Leitor",
         Key::ReaderPlaceholder => "O leitor imersivo chega na próxima etapa do leitor.",
         Key::ReaderBack => "Voltar à biblioteca",
@@ -248,8 +427,44 @@ fn es(key: Key) -> &'static str {
         Key::SidebarOpenFile => "Abrir archivo",
         Key::SidebarSettings => "Ajustes",
         Key::LibraryTitle => "Tu biblioteca",
-        Key::LibraryPlaceholder => "La cuadrícula de portadas y la lista llegan en el siguiente corte.",
+        Key::LibraryPlaceholder => "Suelta cómics en esta ventana, o usa Añadir cómics.",
         Key::LibraryContinuePlaceholder => "Los cómics en curso aparecerán aquí.",
+        Key::LibrarySearchPlaceholder => "Buscar títulos",
+        Key::LibrarySortRecent => "Recientes",
+        Key::LibrarySortAz => "A-Z",
+        Key::LibraryFilterInProgress => "En curso",
+        Key::LibraryFilterUnread | Key::LibraryUnread => "Sin leer",
+        Key::LibraryAddComics => "Añadir cómics",
+        Key::LibraryNewFolder | Key::LibraryNewFolderTitle => "Nueva carpeta",
+        Key::LibraryRescan => "Reexplorar",
+        Key::LibraryOpenFile => "Abrir archivo...",
+        Key::LibraryScanning => "Explorando la biblioteca y cargando portadas...",
+        Key::LibraryEmptyTitle => "Aún no hay cómics aquí",
+        Key::LibraryEmptyBody => "Añade archivos CBZ, CBR o CBT, o suéltalos en esta ventana.",
+        Key::LibraryChooseFolder => "Elegir carpeta de la biblioteca",
+        Key::LibraryNoRootTitle => "Elige una carpeta de la biblioteca",
+        Key::LibraryNoRootBody => {
+            "Pelta necesita una carpeta para explorar antes de llenar la cuadrícula de portadas."
+        }
+        Key::LibraryMove | Key::LibraryMoveConfirm => "Mover",
+        Key::LibraryTrash => "Papelera",
+        Key::LibraryDone => "Terminado",
+        Key::LibraryReading => "Leyendo",
+        Key::LibraryPagePrefix => "p.",
+        Key::LibraryItems => "elementos",
+        Key::LibraryNewFolderPlaceholder => "Nombre de la carpeta",
+        Key::LibraryCreate => "Crear",
+        Key::LibraryCancel => "Cancelar",
+        Key::LibraryMoveTitle => "Mover cómic",
+        Key::LibraryMoveNewFolder => "O escribe el nombre de una carpeta nueva",
+        Key::LibraryTrashTitle | Key::LibraryTrashConfirm => "Mover a la papelera",
+        Key::LibraryTrashBody => {
+            "Esto mueve el archivo a la papelera del sistema. No se borra de forma permanente."
+        }
+        Key::LibraryTrashFailed => "No se pudo mover a la papelera:",
+        Key::LibraryContinueEmpty => "Nada en curso",
+        Key::LibraryNoMatches => "Ningún cómic coincide con esta búsqueda.",
+        Key::LibraryNoSupportedFiles => "Suelta archivos CBZ, CBR o CBT para añadirlos.",
         Key::ReaderTitle => "Lector",
         Key::ReaderPlaceholder => "El lector inmersivo llega en el siguiente corte.",
         Key::ReaderBack => "Volver a la biblioteca",
@@ -279,6 +494,6 @@ mod tests {
                 );
             }
         }
-        assert_eq!(ALL_KEYS.len(), 37);
+        assert_eq!(ALL_KEYS.len(), 73);
     }
 }

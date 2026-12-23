@@ -2,7 +2,7 @@
 
 use gpui::{
     div, px, rgb, Context, FontWeight, InteractiveElement, IntoElement, ParentElement,
-    StatefulInteractiveElement, Styled,
+    SharedString, StatefulInteractiveElement, Styled,
 };
 
 use crate::app::PeltaApp;
@@ -44,6 +44,61 @@ pub(crate) fn render(
     } else {
         NavState::Idle
     };
+    let continue_count = app.library_view.continue_reading.len();
+    let continue_label = if continue_count == 0 {
+        t(lang, Key::SidebarContinueReading).to_owned()
+    } else {
+        format!(
+            "{} ({continue_count})",
+            t(lang, Key::SidebarContinueReading)
+        )
+    };
+
+    let mut folders = div()
+        .id("sidebar-folders")
+        .flex_1()
+        .overflow_y_scroll()
+        .flex()
+        .flex_col()
+        .gap(px(2.0));
+    if app.library_view.sidebar_folders.is_empty() {
+        folders = folders.child(
+            div()
+                .px(px(8.0))
+                .text_sm()
+                .text_color(rgb(palette.text_muted))
+                .child(t(lang, Key::SidebarFoldersEmpty)),
+        );
+    } else {
+        for folder in &app.library_view.sidebar_folders {
+            let rel = folder.rel_path.clone();
+            let active = matches!(&app.route, AppRoute::Library { folder: Some(current) } if current == &folder.rel_path)
+                && !app.show_continue;
+            folders = folders.child(
+                div()
+                    .id(SharedString::from(format!(
+                        "sidebar-folder-{}",
+                        folder.rel_path
+                    )))
+                    .px(px(8.0))
+                    .py(px(6.0))
+                    .rounded(px(8.0))
+                    .bg(rgb(if active {
+                        palette.surface
+                    } else {
+                        palette.sidebar_bg
+                    }))
+                    .text_sm()
+                    .text_color(rgb(palette.text))
+                    .cursor_pointer()
+                    .truncate()
+                    .on_click(cx.listener(move |this, _, _, cx| {
+                        this.show_folder(rel.clone(), cx);
+                    }))
+                    .child(folder.rel_path.clone()),
+            );
+        }
+    }
 
     div()
         .id("sidebar")
@@ -67,14 +122,14 @@ pub(crate) fn render(
         )
         .child(nav_item(
             "nav-library",
-            t(lang, Key::SidebarLibrary),
+            t(lang, Key::SidebarLibrary).to_owned(),
             library_state,
             palette,
             cx.listener(|this, _, _, cx| this.show_library(cx)),
         ))
         .child(nav_item(
             "nav-continue",
-            t(lang, Key::SidebarContinueReading),
+            continue_label,
             continue_state,
             palette,
             cx.listener(|this, _, _, cx| this.show_continue_reading(cx)),
@@ -88,31 +143,24 @@ pub(crate) fn render(
                 .text_color(rgb(palette.text_muted))
                 .child(t(lang, Key::SidebarFolders)),
         )
-        .child(
-            div()
-                .px(px(8.0))
-                .text_sm()
-                .text_color(rgb(palette.text_muted))
-                .child(t(lang, Key::SidebarFoldersEmpty)),
-        )
-        .child(div().flex_1())
+        .child(folders)
         .child(nav_item(
             "nav-add",
-            t(lang, Key::SidebarAddComic),
+            t(lang, Key::SidebarAddComic).to_owned(),
             NavState::Idle,
             palette,
-            cx.listener(|this, _, _, cx| this.show_library(cx)),
+            cx.listener(|this, _, _, cx| this.add_comics(cx)),
         ))
         .child(nav_item(
             "nav-open",
-            t(lang, Key::SidebarOpenFile),
+            t(lang, Key::SidebarOpenFile).to_owned(),
             NavState::Idle,
             palette,
             cx.listener(|this, _, _, cx| this.open_file(cx)),
         ))
         .child(nav_item(
             "nav-settings",
-            t(lang, Key::SidebarSettings),
+            t(lang, Key::SidebarSettings).to_owned(),
             settings_state,
             palette,
             cx.listener(|this, _, _, cx| this.show_settings(SettingsSection::General, cx)),
@@ -121,7 +169,7 @@ pub(crate) fn render(
 
 fn nav_item(
     id: &'static str,
-    label: &'static str,
+    label: String,
     state: NavState,
     palette: ThemePalette,
     on_click: impl Fn(&gpui::ClickEvent, &mut gpui::Window, &mut gpui::App) + 'static,
