@@ -28,10 +28,7 @@ pub(crate) fn top_bar(
     let session = app.reader.as_ref();
     let title = session.map_or_else(|| t(lang, Key::ReaderTitle).to_owned(), |s| s.title.clone());
     let (page, count) = session.map_or((0, 0), |s| {
-        (
-            s.state.anchor_page.saturating_add(1),
-            s.state.page_count,
-        )
+        (s.state.anchor_page.saturating_add(1), s.state.page_count)
     });
     let counter = format!("{page} / {count}");
     let mode_label = match app.settings.reading.mode {
@@ -221,11 +218,13 @@ fn scrubber(
                 jump_from_scrubber(this, event, window, count, cx);
             }),
         )
-        .on_mouse_move(cx.listener(move |this, event: &gpui::MouseMoveEvent, window, cx| {
-            if event.dragging() {
-                jump_from_scrubber_pos(this, f32::from(event.position.x), window, count, cx);
-            }
-        }))
+        .on_mouse_move(
+            cx.listener(move |this, event: &gpui::MouseMoveEvent, window, cx| {
+                if event.dragging() {
+                    jump_from_scrubber_pos(this, f32::from(event.position.x), window, count, cx);
+                }
+            }),
+        )
         .child(
             div()
                 .h_full()

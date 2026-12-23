@@ -175,8 +175,6 @@ pub(crate) enum Key {
     ReaderScalingMitchell,
     /// Settings placeholder title.
     SettingsTitle,
-    /// Settings placeholder body.
-    SettingsPlaceholder,
     /// Settings general section.
     SettingsGeneral,
     /// Settings reading section.
@@ -187,6 +185,160 @@ pub(crate) enum Key {
     SettingsAppearance,
     /// Settings updates section.
     SettingsUpdates,
+    /// Settings screen subtitle.
+    SettingsSubtitle,
+    /// Library and general section title.
+    SettingsGeneralTitle,
+    /// Library and general section body.
+    SettingsGeneralBody,
+    /// Library folder label.
+    SettingsLibraryFolder,
+    /// Change library folder button.
+    SettingsChangeFolder,
+    /// Rescan library button.
+    SettingsRescanLibrary,
+    /// Clear cover cache button.
+    SettingsClearCoverCache,
+    /// Cover cache confirmation copy.
+    SettingsClearCacheConfirm,
+    /// Confirm cover cache clear.
+    SettingsClearCacheAction,
+    /// Cover cache cleared toast.
+    SettingsClearCacheDone,
+    /// Cover cache clear failure prefix.
+    SettingsClearCacheFailed,
+    /// No library configured.
+    SettingsNoLibrary,
+    /// Default library layout label.
+    SettingsDefaultLayout,
+    /// Language selector label.
+    SettingsLanguage,
+    /// English language name.
+    SettingsLangEn,
+    /// Brazilian Portuguese language name.
+    SettingsLangPtBr,
+    /// Spanish language name.
+    SettingsLangEs,
+    /// Run onboarding again.
+    SettingsRunOnboarding,
+    /// Reading section title.
+    SettingsReadingTitle,
+    /// Reading section body.
+    SettingsReadingBody,
+    /// Page layout label.
+    SettingsPageLayout,
+    /// Single page option.
+    SettingsSinglePage,
+    /// Two-page spreads option.
+    SettingsTwoPage,
+    /// Reading direction label.
+    SettingsDirection,
+    /// Left-to-right option.
+    SettingsLtr,
+    /// Right-to-left option.
+    SettingsRtl,
+    /// Fit mode label.
+    SettingsFitMode,
+    /// Fit height option.
+    SettingsFitHeight,
+    /// Fit width option.
+    SettingsFitWidth,
+    /// Original size option.
+    SettingsOriginal,
+    /// Image section title.
+    SettingsImageTitle,
+    /// Image section body.
+    SettingsImageBody,
+    /// Resampler label.
+    SettingsResampler,
+    /// No custom resampler.
+    SettingsResamplerNone,
+    /// Lanczos3 resampler.
+    SettingsResamplerLanczos,
+    /// Mitchell-Netravali resampler.
+    SettingsResamplerMitchell,
+    /// Auto-levels toggle.
+    SettingsAutoLevels,
+    /// Auto-contrast toggle.
+    SettingsAutoContrast,
+    /// Auto-matte toggle.
+    SettingsAutoMatte,
+    /// Appearance section title.
+    SettingsAppearanceTitle,
+    /// Appearance section body.
+    SettingsAppearanceBody,
+    /// Theme mode label.
+    SettingsThemeMode,
+    /// Light theme.
+    SettingsThemeLight,
+    /// Dark theme.
+    SettingsThemeDark,
+    /// System theme.
+    SettingsThemeSystem,
+    /// Light palette presets label.
+    SettingsLightPalettes,
+    /// Dark palette presets label.
+    SettingsDarkPalettes,
+    /// Paper palette.
+    SettingsPalettePaper,
+    /// Warm palette.
+    SettingsPaletteWarm,
+    /// Night palette.
+    SettingsPaletteNight,
+    /// OLED palette.
+    SettingsPaletteOled,
+    /// Accent color label.
+    SettingsAccent,
+    /// Cobalt accent.
+    SettingsAccentCobalt,
+    /// Coral accent.
+    SettingsAccentCoral,
+    /// Emerald accent.
+    SettingsAccentEmerald,
+    /// Amber accent.
+    SettingsAccentAmber,
+    /// Violet accent.
+    SettingsAccentViolet,
+    /// Density label.
+    SettingsDensity,
+    /// Compact density.
+    SettingsDensityCompact,
+    /// Normal density.
+    SettingsDensityNormal,
+    /// Comfortable density.
+    SettingsDensityComfortable,
+    /// Updates section title.
+    SettingsUpdatesTitle,
+    /// Updates section body.
+    SettingsUpdatesBody,
+    /// Current version label.
+    SettingsVersion,
+    /// License label.
+    SettingsLicense,
+    /// MIT license summary.
+    SettingsLicenseBody,
+    /// GitHub repository link.
+    SettingsGithubRepo,
+    /// Manual update check button.
+    SettingsCheckNow,
+    /// Check on startup toggle.
+    SettingsCheckOnStartup,
+    /// Idle update status.
+    SettingsStatusIdle,
+    /// Checking update status.
+    SettingsStatusChecking,
+    /// Up-to-date status.
+    SettingsStatusUpToDate,
+    /// Update available status.
+    SettingsStatusAvailable,
+    /// Update error status.
+    SettingsStatusError,
+    /// Open download button.
+    SettingsOpenDownload,
+    /// Release notes label.
+    SettingsReleaseNotes,
+    /// Empty release notes.
+    SettingsNoReleaseNotes,
     /// CLI help text.
     CliHelp,
 }
@@ -279,12 +431,88 @@ const ALL_KEYS: &[Key] = &[
     Key::ReaderScalingLanczos,
     Key::ReaderScalingMitchell,
     Key::SettingsTitle,
-    Key::SettingsPlaceholder,
     Key::SettingsGeneral,
     Key::SettingsReading,
     Key::SettingsImage,
     Key::SettingsAppearance,
     Key::SettingsUpdates,
+    Key::SettingsSubtitle,
+    Key::SettingsGeneralTitle,
+    Key::SettingsGeneralBody,
+    Key::SettingsLibraryFolder,
+    Key::SettingsChangeFolder,
+    Key::SettingsRescanLibrary,
+    Key::SettingsClearCoverCache,
+    Key::SettingsClearCacheConfirm,
+    Key::SettingsClearCacheAction,
+    Key::SettingsClearCacheDone,
+    Key::SettingsClearCacheFailed,
+    Key::SettingsNoLibrary,
+    Key::SettingsDefaultLayout,
+    Key::SettingsLanguage,
+    Key::SettingsLangEn,
+    Key::SettingsLangPtBr,
+    Key::SettingsLangEs,
+    Key::SettingsRunOnboarding,
+    Key::SettingsReadingTitle,
+    Key::SettingsReadingBody,
+    Key::SettingsPageLayout,
+    Key::SettingsSinglePage,
+    Key::SettingsTwoPage,
+    Key::SettingsDirection,
+    Key::SettingsLtr,
+    Key::SettingsRtl,
+    Key::SettingsFitMode,
+    Key::SettingsFitHeight,
+    Key::SettingsFitWidth,
+    Key::SettingsOriginal,
+    Key::SettingsImageTitle,
+    Key::SettingsImageBody,
+    Key::SettingsResampler,
+    Key::SettingsResamplerNone,
+    Key::SettingsResamplerLanczos,
+    Key::SettingsResamplerMitchell,
+    Key::SettingsAutoLevels,
+    Key::SettingsAutoContrast,
+    Key::SettingsAutoMatte,
+    Key::SettingsAppearanceTitle,
+    Key::SettingsAppearanceBody,
+    Key::SettingsThemeMode,
+    Key::SettingsThemeLight,
+    Key::SettingsThemeDark,
+    Key::SettingsThemeSystem,
+    Key::SettingsLightPalettes,
+    Key::SettingsDarkPalettes,
+    Key::SettingsPalettePaper,
+    Key::SettingsPaletteWarm,
+    Key::SettingsPaletteNight,
+    Key::SettingsPaletteOled,
+    Key::SettingsAccent,
+    Key::SettingsAccentCobalt,
+    Key::SettingsAccentCoral,
+    Key::SettingsAccentEmerald,
+    Key::SettingsAccentAmber,
+    Key::SettingsAccentViolet,
+    Key::SettingsDensity,
+    Key::SettingsDensityCompact,
+    Key::SettingsDensityNormal,
+    Key::SettingsDensityComfortable,
+    Key::SettingsUpdatesTitle,
+    Key::SettingsUpdatesBody,
+    Key::SettingsVersion,
+    Key::SettingsLicense,
+    Key::SettingsLicenseBody,
+    Key::SettingsGithubRepo,
+    Key::SettingsCheckNow,
+    Key::SettingsCheckOnStartup,
+    Key::SettingsStatusIdle,
+    Key::SettingsStatusChecking,
+    Key::SettingsStatusUpToDate,
+    Key::SettingsStatusAvailable,
+    Key::SettingsStatusError,
+    Key::SettingsOpenDownload,
+    Key::SettingsReleaseNotes,
+    Key::SettingsNoReleaseNotes,
     Key::CliHelp,
 ];
 
@@ -302,7 +530,7 @@ fn en(key: Key) -> &'static str {
         Key::AppName => "Pelta",
         Key::OnboardingTitle => "Welcome to Pelta",
         Key::OnboardingSubtitle => "Choose where your comics live and how the library looks.",
-        Key::OnboardingFolderTitle => "Library folder",
+        Key::OnboardingFolderTitle | Key::SettingsLibraryFolder => "Library folder",
         Key::OnboardingFolderBody => {
             "Pelta will scan this folder for CBZ, CBR, and CBT files. You can change it later in Settings."
         }
@@ -345,7 +573,7 @@ fn en(key: Key) -> &'static str {
         Key::LibraryMove | Key::LibraryMoveConfirm => "Move",
         Key::LibraryTrash => "Trash",
         Key::LibraryDone => "Done",
-        Key::LibraryReading | Key::SettingsReading => "Reading",
+        Key::LibraryReading | Key::SettingsReading | Key::SettingsReadingTitle => "Reading",
         Key::LibraryPagePrefix => "p.",
         Key::LibraryItems => "items",
         Key::LibraryNewFolderPlaceholder => "Folder name",
@@ -374,22 +602,97 @@ fn en(key: Key) -> &'static str {
         Key::ReaderRtl => "RTL",
         Key::ReaderFitHeight => "Fit height",
         Key::ReaderFitWidth => "Fit width",
-        Key::ReaderOriginal => "Original",
+        Key::ReaderOriginal | Key::SettingsOriginal => "Original",
         Key::ReaderControls => "Controls",
         Key::ReaderFullscreen => "Fullscreen",
         Key::ReaderExitFullscreen => "Exit fullscreen",
-        Key::ReaderAutoLevels => "Auto-Levels",
+        Key::ReaderAutoLevels | Key::SettingsAutoLevels => "Auto-Levels",
         Key::ReaderAutoContrast => "Auto-Contrast",
         Key::ReaderAutoMatte => "Auto-Matte",
         Key::ReaderScalingNothing => "Scale: GPU",
         Key::ReaderScalingLanczos => "Scale: Lanczos3",
         Key::ReaderScalingMitchell => "Scale: Mitchell",
         Key::SettingsTitle => "App settings",
-        Key::SettingsPlaceholder => "Theme, language, and reading options land in Settings.",
         Key::SettingsGeneral => "General",
         Key::SettingsImage => "Image",
-        Key::SettingsAppearance => "Appearance",
+        Key::SettingsAppearance | Key::SettingsAppearanceTitle => "Appearance",
         Key::SettingsUpdates => "Updates",
+        Key::SettingsSubtitle => "Library, reading, image, appearance, and updates.",
+        Key::SettingsGeneralTitle => "Library & General",
+        Key::SettingsGeneralBody => {
+            "Choose the library folder, default layout, and interface language."
+        }
+        Key::SettingsChangeFolder => "Change Folder",
+        Key::SettingsRescanLibrary => "Rescan Library",
+        Key::SettingsClearCoverCache => "Clear Cover Cache",
+        Key::SettingsClearCacheConfirm => "Clear cached cover thumbnails?",
+        Key::SettingsClearCacheAction => "Clear Cache",
+        Key::SettingsClearCacheDone => "Cover cache cleared.",
+        Key::SettingsClearCacheFailed => "Could not clear the cover cache:",
+        Key::SettingsNoLibrary => "Choose a library folder first.",
+        Key::SettingsDefaultLayout => "Default library layout",
+        Key::SettingsLanguage => "Language",
+        Key::SettingsLangEn => "English",
+        Key::SettingsLangPtBr => "Português (BR)",
+        Key::SettingsLangEs => "Español",
+        Key::SettingsRunOnboarding => "Run Onboarding Again",
+        Key::SettingsReadingBody => "Page layout, reading direction, and fit mode.",
+        Key::SettingsPageLayout => "Page layout",
+        Key::SettingsSinglePage => "Single Page",
+        Key::SettingsTwoPage => "Two-Page Spreads",
+        Key::SettingsDirection => "Reading direction",
+        Key::SettingsLtr => "Western (Left to Right)",
+        Key::SettingsRtl => "Manga / Anime (Right to Left)",
+        Key::SettingsFitMode => "Page fit mode",
+        Key::SettingsFitHeight => "Fit Height",
+        Key::SettingsFitWidth => "Fit Width",
+        Key::SettingsImageTitle => "Image Processing",
+        Key::SettingsImageBody => "Resampling and automatic page corrections.",
+        Key::SettingsResampler => "Resampler",
+        Key::SettingsResamplerNone => "None",
+        Key::SettingsResamplerLanczos => "Lanczos3",
+        Key::SettingsResamplerMitchell => "Mitchell-Netravali",
+        Key::SettingsAutoContrast => "Auto-Contrast (CLAHE)",
+        Key::SettingsAutoMatte => "Automatic Page Matte",
+        Key::SettingsAppearanceBody => "Theme, palettes, accent color, and density.",
+        Key::SettingsThemeMode => "Theme mode",
+        Key::SettingsThemeLight => "Light",
+        Key::SettingsThemeDark => "Dark",
+        Key::SettingsThemeSystem => "System",
+        Key::SettingsLightPalettes => "Light palettes",
+        Key::SettingsDarkPalettes => "Dark palettes",
+        Key::SettingsPalettePaper => "Paper",
+        Key::SettingsPaletteWarm => "Warm",
+        Key::SettingsPaletteNight => "Night",
+        Key::SettingsPaletteOled => "Oled",
+        Key::SettingsAccent => "Accent color",
+        Key::SettingsAccentCobalt => "Cobalt",
+        Key::SettingsAccentCoral => "Coral",
+        Key::SettingsAccentEmerald => "Emerald",
+        Key::SettingsAccentAmber => "Amber",
+        Key::SettingsAccentViolet => "Violet",
+        Key::SettingsDensity => "UI density",
+        Key::SettingsDensityCompact => "Compact",
+        Key::SettingsDensityNormal => "Normal",
+        Key::SettingsDensityComfortable => "Comfortable",
+        Key::SettingsUpdatesTitle => "Updates & About",
+        Key::SettingsUpdatesBody => {
+            "Check GitHub Releases for a newer Linux AppImage. Pelta never replaces its own binary."
+        }
+        Key::SettingsVersion => "Current version",
+        Key::SettingsLicense => "License",
+        Key::SettingsLicenseBody => "Pelta Comic Reader is released under the MIT License.",
+        Key::SettingsGithubRepo => "Open GitHub repository",
+        Key::SettingsCheckNow => "Check for Updates",
+        Key::SettingsCheckOnStartup => "Check for updates on startup",
+        Key::SettingsStatusIdle => "No update check has run yet.",
+        Key::SettingsStatusChecking => "Checking GitHub Releases…",
+        Key::SettingsStatusUpToDate => "You are up to date",
+        Key::SettingsStatusAvailable => "Update available:",
+        Key::SettingsStatusError => "Update check failed:",
+        Key::SettingsOpenDownload => "Open Download",
+        Key::SettingsReleaseNotes => "Release notes",
+        Key::SettingsNoReleaseNotes => "No release notes were published.",
         Key::CliHelp => "Usage: pelta-desktop [comic.cbz]",
     }
 }
@@ -399,7 +702,7 @@ fn pt_br(key: Key) -> &'static str {
         Key::AppName => "Pelta",
         Key::OnboardingTitle => "Bem-vindo ao Pelta",
         Key::OnboardingSubtitle => "Escolha onde ficam seus quadrinhos e como a biblioteca aparece.",
-        Key::OnboardingFolderTitle => "Pasta da biblioteca",
+        Key::OnboardingFolderTitle | Key::SettingsLibraryFolder => "Pasta da biblioteca",
         Key::OnboardingFolderBody => {
             "O Pelta vai varrer esta pasta em busca de arquivos CBZ, CBR e CBT. Você pode mudar isso depois em Configurações."
         }
@@ -471,9 +774,9 @@ fn pt_br(key: Key) -> &'static str {
         Key::ReaderTwoPage => "2 páginas",
         Key::ReaderLtr => "Esq→Dir",
         Key::ReaderRtl => "Dir→Esq",
-        Key::ReaderFitHeight => "Ajustar altura",
-        Key::ReaderFitWidth => "Ajustar largura",
-        Key::ReaderOriginal => "Original",
+        Key::ReaderFitHeight | Key::SettingsFitHeight => "Ajustar altura",
+        Key::ReaderFitWidth | Key::SettingsFitWidth => "Ajustar largura",
+        Key::ReaderOriginal | Key::SettingsOriginal => "Original",
         Key::ReaderControls => "Controles",
         Key::ReaderFullscreen => "Tela cheia",
         Key::ReaderExitFullscreen => "Sair da tela cheia",
@@ -484,12 +787,86 @@ fn pt_br(key: Key) -> &'static str {
         Key::ReaderScalingLanczos => "Escala: Lanczos3",
         Key::ReaderScalingMitchell => "Escala: Mitchell",
         Key::SettingsTitle => "Ajustes do app",
-        Key::SettingsPlaceholder => "Tema, idioma e leitura chegam em Configurações.",
         Key::SettingsGeneral => "Geral",
-        Key::SettingsReading => "Leitura",
+        Key::SettingsReading | Key::SettingsReadingTitle => "Leitura",
         Key::SettingsImage => "Imagem",
-        Key::SettingsAppearance => "Aparência",
+        Key::SettingsAppearance | Key::SettingsAppearanceTitle => "Aparência",
         Key::SettingsUpdates => "Atualizações",
+        Key::SettingsSubtitle => "Biblioteca, leitura, imagem, aparência e atualizações.",
+        Key::SettingsGeneralTitle => "Biblioteca e geral",
+        Key::SettingsGeneralBody => {
+            "Escolha a pasta da biblioteca, o layout padrão e o idioma da interface."
+        }
+        Key::SettingsChangeFolder => "Mudar pasta",
+        Key::SettingsRescanLibrary => "Varrer biblioteca",
+        Key::SettingsClearCoverCache => "Limpar cache de capas",
+        Key::SettingsClearCacheConfirm => "Limpar as miniaturas de capa em cache?",
+        Key::SettingsClearCacheAction => "Limpar cache",
+        Key::SettingsClearCacheDone => "Cache de capas limpo.",
+        Key::SettingsClearCacheFailed => "Não foi possível limpar o cache de capas:",
+        Key::SettingsNoLibrary => "Escolha uma pasta da biblioteca primeiro.",
+        Key::SettingsDefaultLayout => "Layout padrão da biblioteca",
+        Key::SettingsLanguage => "Idioma",
+        Key::SettingsLangEn => "English",
+        Key::SettingsLangPtBr => "Português (BR)",
+        Key::SettingsLangEs => "Español",
+        Key::SettingsRunOnboarding => "Executar a introdução de novo",
+        Key::SettingsReadingBody => "Layout da página, sentido da leitura e modo de ajuste.",
+        Key::SettingsPageLayout => "Layout da página",
+        Key::SettingsSinglePage => "Página única",
+        Key::SettingsTwoPage => "Páginas duplas",
+        Key::SettingsDirection => "Sentido da leitura",
+        Key::SettingsLtr => "Ocidental (esquerda para a direita)",
+        Key::SettingsRtl => "Mangá / Anime (direita para a esquerda)",
+        Key::SettingsFitMode => "Modo de ajuste",
+        Key::SettingsImageTitle => "Processamento de imagem",
+        Key::SettingsImageBody => "Reamostragem e correções automáticas da página.",
+        Key::SettingsResampler => "Reamostrador",
+        Key::SettingsResamplerNone => "Nenhum",
+        Key::SettingsResamplerLanczos => "Lanczos3",
+        Key::SettingsResamplerMitchell => "Mitchell-Netravali",
+        Key::SettingsAutoLevels => "Níveis automáticos",
+        Key::SettingsAutoContrast => "Contraste automático (CLAHE)",
+        Key::SettingsAutoMatte => "Matte automático da página",
+        Key::SettingsAppearanceBody => "Tema, paletas, cor de destaque e densidade.",
+        Key::SettingsThemeMode => "Modo do tema",
+        Key::SettingsThemeLight => "Claro",
+        Key::SettingsThemeDark => "Escuro",
+        Key::SettingsThemeSystem => "Sistema",
+        Key::SettingsLightPalettes => "Paletas claras",
+        Key::SettingsDarkPalettes => "Paletas escuras",
+        Key::SettingsPalettePaper => "Papel",
+        Key::SettingsPaletteWarm => "Quente",
+        Key::SettingsPaletteNight => "Noite",
+        Key::SettingsPaletteOled => "Oled",
+        Key::SettingsAccent => "Cor de destaque",
+        Key::SettingsAccentCobalt => "Cobalto",
+        Key::SettingsAccentCoral => "Coral",
+        Key::SettingsAccentEmerald => "Esmeralda",
+        Key::SettingsAccentAmber => "Âmbar",
+        Key::SettingsAccentViolet => "Violeta",
+        Key::SettingsDensity => "Densidade da interface",
+        Key::SettingsDensityCompact => "Compacta",
+        Key::SettingsDensityNormal => "Normal",
+        Key::SettingsDensityComfortable => "Confortável",
+        Key::SettingsUpdatesTitle => "Atualizações e sobre",
+        Key::SettingsUpdatesBody => {
+            "Consulte o GitHub Releases por um AppImage Linux mais novo. O Pelta nunca substitui o próprio binário."
+        }
+        Key::SettingsVersion => "Versão atual",
+        Key::SettingsLicense => "Licença",
+        Key::SettingsLicenseBody => "O Pelta Comic Reader é publicado sob a licença MIT.",
+        Key::SettingsGithubRepo => "Abrir repositório no GitHub",
+        Key::SettingsCheckNow => "Verificar atualizações",
+        Key::SettingsCheckOnStartup => "Verificar atualizações ao iniciar",
+        Key::SettingsStatusIdle => "Nenhuma verificação foi feita ainda.",
+        Key::SettingsStatusChecking => "Consultando o GitHub Releases…",
+        Key::SettingsStatusUpToDate => "Você está em dia",
+        Key::SettingsStatusAvailable => "Atualização disponível:",
+        Key::SettingsStatusError => "A verificação falhou:",
+        Key::SettingsOpenDownload => "Abrir download",
+        Key::SettingsReleaseNotes => "Notas da versão",
+        Key::SettingsNoReleaseNotes => "Nenhuma nota de versão foi publicada.",
         Key::CliHelp => "Uso: pelta-desktop [quadrinho.cbz]",
     }
 }
@@ -499,7 +876,7 @@ fn es(key: Key) -> &'static str {
         Key::AppName => "Pelta",
         Key::OnboardingTitle => "Bienvenido a Pelta",
         Key::OnboardingSubtitle => "Elige dónde viven tus cómics y cómo se ve la biblioteca.",
-        Key::OnboardingFolderTitle => "Carpeta de la biblioteca",
+        Key::OnboardingFolderTitle | Key::SettingsLibraryFolder => "Carpeta de la biblioteca",
         Key::OnboardingFolderBody => {
             "Pelta explorará esta carpeta en busca de archivos CBZ, CBR y CBT. Puedes cambiarla después en Ajustes."
         }
@@ -570,9 +947,9 @@ fn es(key: Key) -> &'static str {
         Key::ReaderTwoPage => "2 páginas",
         Key::ReaderLtr => "Izq→Der",
         Key::ReaderRtl => "Der→Izq",
-        Key::ReaderFitHeight => "Ajustar alto",
-        Key::ReaderFitWidth => "Ajustar ancho",
-        Key::ReaderOriginal => "Original",
+        Key::ReaderFitHeight | Key::SettingsFitHeight => "Ajustar alto",
+        Key::ReaderFitWidth | Key::SettingsFitWidth => "Ajustar ancho",
+        Key::ReaderOriginal | Key::SettingsOriginal => "Original",
         Key::ReaderControls => "Controles",
         Key::ReaderFullscreen => "Pantalla completa",
         Key::ReaderExitFullscreen => "Salir de pantalla completa",
@@ -583,12 +960,86 @@ fn es(key: Key) -> &'static str {
         Key::ReaderScalingLanczos => "Escala: Lanczos3",
         Key::ReaderScalingMitchell => "Escala: Mitchell",
         Key::SettingsTitle => "Ajustes de la app",
-        Key::SettingsPlaceholder => "Tema, idioma y lectura llegan en Ajustes.",
         Key::SettingsGeneral => "General",
-        Key::SettingsReading => "Lectura",
+        Key::SettingsReading | Key::SettingsReadingTitle => "Lectura",
         Key::SettingsImage => "Imagen",
-        Key::SettingsAppearance => "Apariencia",
+        Key::SettingsAppearance | Key::SettingsAppearanceTitle => "Apariencia",
         Key::SettingsUpdates => "Actualizaciones",
+        Key::SettingsSubtitle => "Biblioteca, lectura, imagen, apariencia y actualizaciones.",
+        Key::SettingsGeneralTitle => "Biblioteca y general",
+        Key::SettingsGeneralBody => {
+            "Elige la carpeta de la biblioteca, el diseño predeterminado y el idioma."
+        }
+        Key::SettingsChangeFolder => "Cambiar carpeta",
+        Key::SettingsRescanLibrary => "Reexplorar biblioteca",
+        Key::SettingsClearCoverCache => "Borrar caché de portadas",
+        Key::SettingsClearCacheConfirm => "¿Borrar las miniaturas de portada en caché?",
+        Key::SettingsClearCacheAction => "Borrar caché",
+        Key::SettingsClearCacheDone => "Caché de portadas borrada.",
+        Key::SettingsClearCacheFailed => "No se pudo borrar la caché de portadas:",
+        Key::SettingsNoLibrary => "Elige primero una carpeta de la biblioteca.",
+        Key::SettingsDefaultLayout => "Diseño predeterminado de la biblioteca",
+        Key::SettingsLanguage => "Idioma",
+        Key::SettingsLangEn => "English",
+        Key::SettingsLangPtBr => "Português (BR)",
+        Key::SettingsLangEs => "Español",
+        Key::SettingsRunOnboarding => "Volver a mostrar la introducción",
+        Key::SettingsReadingBody => "Diseño de página, sentido de lectura y modo de ajuste.",
+        Key::SettingsPageLayout => "Diseño de página",
+        Key::SettingsSinglePage => "Página única",
+        Key::SettingsTwoPage => "Páginas dobles",
+        Key::SettingsDirection => "Sentido de lectura",
+        Key::SettingsLtr => "Occidental (izquierda a derecha)",
+        Key::SettingsRtl => "Manga / Anime (derecha a izquierda)",
+        Key::SettingsFitMode => "Modo de ajuste",
+        Key::SettingsImageTitle => "Procesamiento de imagen",
+        Key::SettingsImageBody => "Remuestreo y correcciones automáticas de la página.",
+        Key::SettingsResampler => "Remuestreador",
+        Key::SettingsResamplerNone => "Ninguno",
+        Key::SettingsResamplerLanczos => "Lanczos3",
+        Key::SettingsResamplerMitchell => "Mitchell-Netravali",
+        Key::SettingsAutoLevels => "Niveles automáticos",
+        Key::SettingsAutoContrast => "Contraste automático (CLAHE)",
+        Key::SettingsAutoMatte => "Mate automático de página",
+        Key::SettingsAppearanceBody => "Tema, paletas, color de acento y densidad.",
+        Key::SettingsThemeMode => "Modo del tema",
+        Key::SettingsThemeLight => "Claro",
+        Key::SettingsThemeDark => "Oscuro",
+        Key::SettingsThemeSystem => "Sistema",
+        Key::SettingsLightPalettes => "Paletas claras",
+        Key::SettingsDarkPalettes => "Paletas oscuras",
+        Key::SettingsPalettePaper => "Papel",
+        Key::SettingsPaletteWarm => "Cálido",
+        Key::SettingsPaletteNight => "Noche",
+        Key::SettingsPaletteOled => "Oled",
+        Key::SettingsAccent => "Color de acento",
+        Key::SettingsAccentCobalt => "Cobalto",
+        Key::SettingsAccentCoral => "Coral",
+        Key::SettingsAccentEmerald => "Esmeralda",
+        Key::SettingsAccentAmber => "Ámbar",
+        Key::SettingsAccentViolet => "Violeta",
+        Key::SettingsDensity => "Densidad de la interfaz",
+        Key::SettingsDensityCompact => "Compacta",
+        Key::SettingsDensityNormal => "Normal",
+        Key::SettingsDensityComfortable => "Cómoda",
+        Key::SettingsUpdatesTitle => "Actualizaciones y acerca de",
+        Key::SettingsUpdatesBody => {
+            "Consulta GitHub Releases por un AppImage de Linux más nuevo. Pelta nunca reemplaza su propio binario."
+        }
+        Key::SettingsVersion => "Versión actual",
+        Key::SettingsLicense => "Licencia",
+        Key::SettingsLicenseBody => "Pelta Comic Reader se publica bajo la licencia MIT.",
+        Key::SettingsGithubRepo => "Abrir repositorio en GitHub",
+        Key::SettingsCheckNow => "Buscar actualizaciones",
+        Key::SettingsCheckOnStartup => "Buscar actualizaciones al iniciar",
+        Key::SettingsStatusIdle => "Aún no se ha buscado una actualización.",
+        Key::SettingsStatusChecking => "Consultando GitHub Releases…",
+        Key::SettingsStatusUpToDate => "Estás al día",
+        Key::SettingsStatusAvailable => "Actualización disponible:",
+        Key::SettingsStatusError => "La búsqueda falló:",
+        Key::SettingsOpenDownload => "Abrir descarga",
+        Key::SettingsReleaseNotes => "Notas de la versión",
+        Key::SettingsNoReleaseNotes => "No se publicaron notas de la versión.",
         Key::CliHelp => "Uso: pelta-desktop [comic.cbz]",
     }
 }
@@ -608,6 +1059,6 @@ mod tests {
                 );
             }
         }
-        assert_eq!(ALL_KEYS.len(), 92);
+        assert_eq!(ALL_KEYS.len(), 168);
     }
 }

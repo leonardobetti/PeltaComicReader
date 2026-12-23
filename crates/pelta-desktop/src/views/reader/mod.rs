@@ -194,13 +194,7 @@ impl ReaderState {
     }
 
     /// Move the pan offset, then clamp it to the zoomed content.
-    pub(crate) fn pan_by(
-        &mut self,
-        dx: f32,
-        dy: f32,
-        viewport: (f32, f32),
-        content: (f32, f32),
-    ) {
+    pub(crate) fn pan_by(&mut self, dx: f32, dy: f32, viewport: (f32, f32), content: (f32, f32)) {
         self.pan_offset = clamp_pan(
             (self.pan_offset.0 + dx, self.pan_offset.1 + dy),
             self.zoom,
@@ -561,8 +555,7 @@ pub(crate) fn load_comic(
     let count = archive.page_count();
     let anchor = clamp_anchor(resume_page, count);
     let encoded = read_encoded(&archive, anchor, settings.reading.mode)?;
-    let (processed, cached, matte) =
-        process_view(&encoded, anchor, count, settings, viewport)?;
+    let (processed, cached, matte) = process_view(&encoded, anchor, count, settings, viewport)?;
     Ok(LoadedComic {
         archive: Arc::new(archive),
         anchor,
@@ -631,10 +624,7 @@ fn process_view(
             .get(index)
             .ok_or_else(|| format!("missing page {index}"))?;
         decoded.push(decode_rgba(bytes).map_err(|err| err.to_string())?);
-        processed.push((
-            *index,
-            process_one(bytes, *index, slot, settings.image)?,
-        ));
+        processed.push((*index, process_one(bytes, *index, slot, settings.image)?));
     }
     let matte = detect_matte(&decoded, settings.image);
     let mut cached = Vec::new();
@@ -732,7 +722,9 @@ pub(crate) fn render(
     };
 
     match &session.status {
-        LoadStatus::Failed(message) => canvas::error_view(app, palette, message, cx).into_any_element(),
+        LoadStatus::Failed(message) => {
+            canvas::error_view(app, palette, message, cx).into_any_element()
+        }
         LoadStatus::Loading => div()
             .size_full()
             .flex()
@@ -993,7 +985,10 @@ mod tests {
         let clamped = clamp_pan((400.0, -400.0), 2.0, (800.0, 600.0), (800.0, 600.0));
         assert!((clamped.0 - 400.0).abs() < f32::EPSILON);
         assert!((clamped.1 + 300.0).abs() < f32::EPSILON);
-        assert_eq!(clamp_pan((20.0, 20.0), 1.0, (800.0, 600.0), (800.0, 600.0)), (0.0, 0.0));
+        assert_eq!(
+            clamp_pan((20.0, 20.0), 1.0, (800.0, 600.0), (800.0, 600.0)),
+            (0.0, 0.0)
+        );
     }
 
     #[test]

@@ -5,6 +5,7 @@ mod i18n;
 mod nav;
 mod prefs;
 mod theme;
+mod updates;
 mod views;
 
 use std::io::{self, Write};

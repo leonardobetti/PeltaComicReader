@@ -4,8 +4,8 @@ use std::sync::Arc;
 
 use gpui::{
     div, img, prelude::*, px, rgb, Context, FontWeight, InteractiveElement, IntoElement,
-    MouseButton, MouseDownEvent, ObjectFit, ParentElement, ScrollEvent,
-    StatefulInteractiveElement, Styled,
+    MouseButton, MouseDownEvent, ObjectFit, ParentElement, ScrollEvent, StatefulInteractiveElement,
+    Styled,
 };
 
 use super::{

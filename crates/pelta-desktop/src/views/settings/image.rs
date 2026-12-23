@@ -1,0 +1,109 @@
+//! Image processing Settings section.
+
+use gpui::{div, px, Context, IntoElement, ParentElement, Styled};
+use pelta_core::ScalingMode;
+
+use super::{card, chip, chip_row, field_label, section_intro, ChipState};
+use crate::app::PeltaApp;
+use crate::i18n::{t, Key};
+use crate::theme::ThemePalette;
+
+/// Render Image Processing settings.
+pub(super) fn render(
+    app: &PeltaApp,
+    palette: ThemePalette,
+    cx: &mut Context<'_, PeltaApp>,
+) -> impl IntoElement {
+    let lang = app.prefs.language;
+    div()
+        .flex()
+        .flex_col()
+        .gap(px(16.0))
+        .child(section_intro(
+            t(lang, Key::SettingsImageTitle),
+            t(lang, Key::SettingsImageBody),
+            palette,
+        ))
+        .child(
+            card(palette)
+                .child(field_label(t(lang, Key::SettingsResampler), palette))
+                .child(
+                    chip_row()
+                        .child(chip(
+                            "settings-scale-none",
+                            t(lang, Key::SettingsResamplerNone),
+                            if app.settings.image.scaling == ScalingMode::Nothing {
+                                ChipState::Active
+                            } else {
+                                ChipState::Idle
+                            },
+                            palette,
+                            cx.listener(|this, _, _, cx| {
+                                this.set_reader_scaling(ScalingMode::Nothing, cx);
+                            }),
+                        ))
+                        .child(chip(
+                            "settings-scale-lanczos",
+                            t(lang, Key::SettingsResamplerLanczos),
+                            if app.settings.image.scaling == ScalingMode::Lanczos3 {
+                                ChipState::Active
+                            } else {
+                                ChipState::Idle
+                            },
+                            palette,
+                            cx.listener(|this, _, _, cx| {
+                                this.set_reader_scaling(ScalingMode::Lanczos3, cx);
+                            }),
+                        ))
+                        .child(chip(
+                            "settings-scale-mitchell",
+                            t(lang, Key::SettingsResamplerMitchell),
+                            if app.settings.image.scaling == ScalingMode::MitchellNetravali {
+                                ChipState::Active
+                            } else {
+                                ChipState::Idle
+                            },
+                            palette,
+                            cx.listener(|this, _, _, cx| {
+                                this.set_reader_scaling(ScalingMode::MitchellNetravali, cx);
+                            }),
+                        )),
+                ),
+        )
+        .child(
+            card(palette)
+                .child(chip(
+                    "settings-auto-levels",
+                    t(lang, Key::SettingsAutoLevels),
+                    if app.settings.image.auto_levels {
+                        ChipState::Active
+                    } else {
+                        ChipState::Idle
+                    },
+                    palette,
+                    cx.listener(|this, _, _, cx| this.toggle_reader_auto_levels(cx)),
+                ))
+                .child(chip(
+                    "settings-auto-contrast",
+                    t(lang, Key::SettingsAutoContrast),
+                    if app.settings.image.auto_contrast {
+                        ChipState::Active
+                    } else {
+                        ChipState::Idle
+                    },
+                    palette,
+                    cx.listener(|this, _, _, cx| this.toggle_reader_auto_contrast(cx)),
+                ))
+                .child(chip(
+                    "settings-auto-matte",
+                    t(lang, Key::SettingsAutoMatte),
+                    if app.settings.image.auto_matte {
+                        ChipState::Active
+                    } else {
+                        ChipState::Idle
+                    },
+                    palette,
+                    cx.listener(|this, _, _, cx| this.toggle_reader_auto_matte(cx)),
+                )),
+        )
+}

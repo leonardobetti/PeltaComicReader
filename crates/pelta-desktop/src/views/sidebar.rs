@@ -158,13 +158,47 @@ pub(crate) fn render(
             palette,
             cx.listener(|this, _, _, cx| this.open_file(cx)),
         ))
-        .child(nav_item(
-            "nav-settings",
-            t(lang, Key::SidebarSettings).to_owned(),
-            settings_state,
-            palette,
-            cx.listener(|this, _, _, cx| this.show_settings(SettingsSection::General, cx)),
-        ))
+        .child(settings_nav_item(app, settings_state, palette, cx))
+}
+
+fn settings_nav_item(
+    app: &PeltaApp,
+    state: NavState,
+    palette: ThemePalette,
+    cx: &mut Context<'_, PeltaApp>,
+) -> impl IntoElement {
+    let lang = app.prefs.language;
+    let update_ready = matches!(
+        app.update_status,
+        crate::updates::UpdateStatus::Available { .. }
+    );
+    let bg = match state {
+        NavState::Active => palette.surface,
+        NavState::Idle => palette.sidebar_bg,
+    };
+    let mut row = div()
+        .id("nav-settings")
+        .px(px(8.0))
+        .py(px(8.0))
+        .rounded(px(8.0))
+        .bg(rgb(bg))
+        .text_color(rgb(palette.text))
+        .cursor_pointer()
+        .flex()
+        .items_center()
+        .justify_between()
+        .on_click(cx.listener(|this, _, _, cx| this.show_settings(SettingsSection::General, cx)))
+        .child(t(lang, Key::SidebarSettings).to_owned());
+    if update_ready {
+        row = row.child(
+            div()
+                .w(px(8.0))
+                .h(px(8.0))
+                .rounded(px(999.0))
+                .bg(rgb(palette.accent)),
+        );
+    }
+    row
 }
 
 fn nav_item(

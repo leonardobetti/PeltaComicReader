@@ -7,9 +7,9 @@ use std::sync::Arc;
 
 use gpui::{
     div, prelude::*, px, rgb, size, App, Bounds, Context, EntityInputHandler, FocusHandle,
-    FontWeight, InteractiveElement, IntoElement, KeyDownEvent, ParentElement, PathPromptOptions,
-    Pixels, Point, QuitMode, Render, SharedString, StatefulInteractiveElement, Styled, TaskExt,
-    UTF16Selection, Window, WindowBounds, WindowOptions,
+    InteractiveElement, IntoElement, KeyDownEvent, ParentElement, PathPromptOptions, Pixels, Point,
+    QuitMode, Render, SharedString, Styled, TaskExt, UTF16Selection, Window, WindowBounds,
+    WindowOptions,
 };
 use gpui_platform::application;
 use pelta_core::{
@@ -19,8 +19,12 @@ use pelta_core::{
 
 use crate::i18n::{t, Key};
 use crate::nav::{sidebar_visible, AppRoute, CliArgs, ComicSource, SettingsSection};
-use crate::prefs::{default_library_suggestion, DesktopPrefs, LibraryLayout};
+use crate::prefs::{
+    default_library_suggestion, Density, DesktopPrefs, Language, LibraryLayout, NamedAccent,
+    PalettePreset, ThemeMode,
+};
 use crate::theme::{palette_for, ThemePalette};
+use crate::updates::{self, UpdateStatus};
 use crate::views::library::{
     collect_sidebar_folders, disk_child_folders, merge_folder_nodes, move_folder_choices,
     supported_comic_paths, BrowsePill, InputTarget, LibraryDialog, LibraryViewState,
@@ -29,7 +33,7 @@ use crate::views::reader::{
     self, render_image_from_rgba, ControlsPopover, DisplayPage, HudVisibility, LoadStatus,
     ReaderSession,
 };
-use crate::views::{library, onboarding, sidebar};
+use crate::views::{library, onboarding, settings, sidebar};
 
 /// When a folder picker result should reopen the library store.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -38,6 +42,24 @@ enum FolderPick {
     Onboarding,
     /// Persist, reopen, and scan immediately.
     ReopenNow,
+}
+
+/// Confirmation state for clearing the cover cache.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum CacheClearPrompt {
+    /// Waiting for the first click.
+    Idle,
+    /// Waiting for confirm or cancel.
+    Confirming,
+}
+
+/// Whether a startup update check has already been launched.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum StartupUpdateCheck {
+    /// Not started yet.
+    Pending,
+    /// Already launched or skipped.
+    Done,
 }
 
 /// Root application state owned by the GPUI window.
@@ -71,6 +93,16 @@ pub(crate) struct PeltaApp {
     settings_path: Option<PathBuf>,
     /// Token used to cancel stale HUD hide timers.
     pub(crate) hud_hide_generation: u64,
+    /// Latest GitHub Releases check result.
+    pub(crate) update_status: UpdateStatus,
+    /// Generation token for in-flight update checks.
+    update_generation: u64,
+    /// Startup update check latch.
+    startup_update_check: StartupUpdateCheck,
+    /// Cover-cache clear confirmation.
+    pub(crate) cache_clear_prompt: CacheClearPrompt,
+    /// Short Settings status toast.
+    pub(crate) settings_toast: Option<String>,
 }
 
 impl PeltaApp {
@@ -99,6 +131,11 @@ impl PeltaApp {
             reader_generation: 0,
             settings_path,
             hud_hide_generation: 0,
+            update_status: UpdateStatus::Idle,
+            update_generation: 0,
+            startup_update_check: StartupUpdateCheck::Pending,
+            cache_clear_prompt: CacheClearPrompt::Idle,
+            settings_toast: None,
         };
         app.open_library_handle();
         app
@@ -845,7 +882,12 @@ impl PeltaApp {
         }
     }
 
-    fn ensure_reader(&mut self, source: ComicSource, window: &mut Window, cx: &mut Context<'_, Self>) {
+    fn ensure_reader(
+        &mut self,
+        source: ComicSource,
+        window: &mut Window,
+        cx: &mut Context<'_, Self>,
+    ) {
         let viewport = window.viewport_size();
         let viewport_size = (f32::from(viewport.width), f32::from(viewport.height));
         let needs_open = self
@@ -867,7 +909,12 @@ impl PeltaApp {
         }
     }
 
-    fn start_reader(&mut self, source: ComicSource, viewport: (f32, f32), cx: &mut Context<'_, Self>) {
+    fn start_reader(
+        &mut self,
+        source: ComicSource,
+        viewport: (f32, f32),
+        cx: &mut Context<'_, Self>,
+    ) {
         self.reader_generation = self.reader_generation.saturating_add(1);
         let generation = self.reader_generation;
         let resume = self.resume_page(&source);
@@ -881,7 +928,9 @@ impl PeltaApp {
         cx.notify();
         cx.spawn(async move |this, cx| {
             let result = cx
-                .background_spawn(async move { reader::load_comic(&path, resume, &settings, viewport) })
+                .background_spawn(
+                    async move { reader::load_comic(&path, resume, &settings, viewport) },
+                )
                 .await;
             this.update(cx, |app, cx| {
                 app.apply_loaded_comic(generation, result, cx);
@@ -907,7 +956,8 @@ impl PeltaApp {
             Ok(loaded) => {
                 session.archive = Some(Arc::clone(&loaded.archive));
                 session.title = loaded.archive.title().to_owned();
-                session.state = reader::ReaderState::new(loaded.archive.page_count(), loaded.anchor);
+                session.state =
+                    reader::ReaderState::new(loaded.archive.page_count(), loaded.anchor);
                 session.encoded = loaded.encoded;
                 session.matte_color = loaded.matte;
                 session.process_cache.clear();
@@ -1044,7 +1094,8 @@ impl PeltaApp {
                 let dx = x - drag.last.0;
                 let dy = y - drag.last.1;
                 session.drag = Some(reader::PanDrag { last: (x, y) });
-                let content = session.content_size(self.settings.reading.fit, self.settings.reading.mode);
+                let content =
+                    session.content_size(self.settings.reading.fit, self.settings.reading.mode);
                 session.state.pan_by(dx, dy, viewport, content);
             }
         }
@@ -1201,11 +1252,7 @@ impl PeltaApp {
         self.reload_reader_view(cx);
     }
 
-    pub(crate) fn set_reader_fit(
-        &mut self,
-        fit: pelta_core::FitMode,
-        cx: &mut Context<'_, Self>,
-    ) {
+    pub(crate) fn set_reader_fit(&mut self, fit: pelta_core::FitMode, cx: &mut Context<'_, Self>) {
         self.settings.reading.fit = fit;
         self.persist_settings();
         cx.notify();
@@ -1242,6 +1289,155 @@ impl PeltaApp {
         }
         self.persist_settings();
         self.reload_reader_view(cx);
+    }
+
+    /// Switch UI language and persist desktop prefs.
+    pub(crate) fn set_language(&mut self, language: Language, cx: &mut Context<'_, Self>) {
+        self.prefs.language = language;
+        self.persist_prefs();
+        cx.notify();
+    }
+
+    /// Switch Light / Dark / System and persist desktop prefs.
+    pub(crate) fn set_theme_mode(&mut self, mode: ThemeMode, cx: &mut Context<'_, Self>) {
+        self.prefs.theme_mode = mode;
+        self.persist_prefs();
+        cx.notify();
+    }
+
+    /// Switch the light palette preset and persist desktop prefs.
+    pub(crate) fn set_light_preset(&mut self, preset: PalettePreset, cx: &mut Context<'_, Self>) {
+        self.prefs.light_preset = preset;
+        self.persist_prefs();
+        cx.notify();
+    }
+
+    /// Switch the dark palette preset and persist desktop prefs.
+    pub(crate) fn set_dark_preset(&mut self, preset: PalettePreset, cx: &mut Context<'_, Self>) {
+        self.prefs.dark_preset = preset;
+        self.persist_prefs();
+        cx.notify();
+    }
+
+    /// Switch the named accent swatch and persist desktop prefs.
+    pub(crate) fn set_named_accent(&mut self, accent: NamedAccent, cx: &mut Context<'_, Self>) {
+        self.prefs.accent = crate::prefs::AccentColor::Named(accent);
+        self.persist_prefs();
+        cx.notify();
+    }
+
+    /// Switch UI density and persist desktop prefs.
+    pub(crate) fn set_density(&mut self, density: Density, cx: &mut Context<'_, Self>) {
+        self.prefs.density = density;
+        self.persist_prefs();
+        cx.notify();
+    }
+
+    /// Flip the startup update-check preference.
+    pub(crate) fn toggle_check_updates_on_startup(&mut self, cx: &mut Context<'_, Self>) {
+        self.prefs.check_updates_on_startup = !self.prefs.check_updates_on_startup;
+        self.persist_prefs();
+        cx.notify();
+    }
+
+    /// Return to first-run onboarding.
+    pub(crate) fn rerun_onboarding(&mut self, cx: &mut Context<'_, Self>) {
+        self.prefs.onboarding_completed = false;
+        self.persist_prefs();
+        self.route = AppRoute::Onboarding;
+        self.show_continue = false;
+        cx.notify();
+    }
+
+    /// Ask before clearing the cover cache.
+    pub(crate) fn prompt_clear_cover_cache(&mut self, cx: &mut Context<'_, Self>) {
+        if self.library.is_none() {
+            self.settings_toast = Some(t(self.prefs.language, Key::SettingsNoLibrary).to_owned());
+            cx.notify();
+            return;
+        }
+        self.cache_clear_prompt = CacheClearPrompt::Confirming;
+        cx.notify();
+    }
+
+    /// Dismiss the cover-cache confirmation.
+    pub(crate) fn cancel_clear_cover_cache(&mut self, cx: &mut Context<'_, Self>) {
+        self.cache_clear_prompt = CacheClearPrompt::Idle;
+        cx.notify();
+    }
+
+    /// Clear cached cover thumbnails on a background thread.
+    pub(crate) fn confirm_clear_cover_cache(&mut self, cx: &mut Context<'_, Self>) {
+        self.cache_clear_prompt = CacheClearPrompt::Idle;
+        let Some(library) = self.library.clone() else {
+            self.settings_toast = Some(t(self.prefs.language, Key::SettingsNoLibrary).to_owned());
+            cx.notify();
+            return;
+        };
+        cx.spawn(async move |this, cx| {
+            let result = cx
+                .background_spawn(async move { library.clear_thumb_cache() })
+                .await;
+            this.update(cx, |app, cx| {
+                match result {
+                    Ok(()) => {
+                        app.library_view.thumb_paths.clear();
+                        app.settings_toast =
+                            Some(t(app.prefs.language, Key::SettingsClearCacheDone).to_owned());
+                    }
+                    Err(err) => {
+                        app.settings_toast = Some(format!(
+                            "{} {err}",
+                            t(app.prefs.language, Key::SettingsClearCacheFailed)
+                        ));
+                    }
+                }
+                cx.notify();
+            })
+            .ok();
+        })
+        .detach();
+        cx.notify();
+    }
+
+    /// Run a manual GitHub Releases check on the background executor.
+    pub(crate) fn check_for_updates(&mut self, cx: &mut Context<'_, Self>) {
+        self.start_update_check(cx);
+    }
+
+    fn maybe_start_startup_update_check(&mut self, cx: &mut Context<'_, Self>) {
+        if self.startup_update_check == StartupUpdateCheck::Done {
+            return;
+        }
+        self.startup_update_check = StartupUpdateCheck::Done;
+        if self.prefs.check_updates_on_startup {
+            self.start_update_check(cx);
+        }
+    }
+
+    fn start_update_check(&mut self, cx: &mut Context<'_, Self>) {
+        if self.update_status == UpdateStatus::Checking {
+            return;
+        }
+        self.update_generation = self.update_generation.saturating_add(1);
+        let generation = self.update_generation;
+        self.update_status = UpdateStatus::Checking;
+        cx.notify();
+        let version = env!("CARGO_PKG_VERSION").to_owned();
+        cx.spawn(async move |this, cx| {
+            let status = cx
+                .background_spawn(async move { updates::check_github_releases(&version) })
+                .await;
+            this.update(cx, |app, cx| {
+                if app.update_generation != generation {
+                    return;
+                }
+                app.update_status = status;
+                cx.notify();
+            })
+            .ok();
+        })
+        .detach();
     }
 }
 
@@ -1405,11 +1601,11 @@ fn byte_to_utf16(text: &str, byte_idx: usize) -> usize {
 impl Render for PeltaApp {
     fn render(&mut self, window: &mut Window, cx: &mut Context<'_, Self>) -> impl IntoElement {
         self.ensure_focus_handles(cx);
+        self.maybe_start_startup_update_check(cx);
         if self.library.is_some() && !self.library_view.listed && !self.library_view.is_scanning {
             self.start_library_refresh(cx);
         }
         let palette = self.palette(cx);
-        let lang = self.prefs.language;
         let route = self.route.clone();
         let show_sidebar = sidebar_visible(&route);
         if let AppRoute::Reader(source) = &route {
@@ -1430,87 +1626,10 @@ impl Render for PeltaApp {
                 AppRoute::Library { .. } => library::render(self, palette, cx).into_any_element(),
                 AppRoute::Reader(_) => reader::render(self, palette, window, cx).into_any_element(),
                 AppRoute::Settings(section) => {
-                    settings_panel(self, palette, lang, section, cx).into_any_element()
+                    settings::render(self, palette, section, cx).into_any_element()
                 }
             }))
     }
-}
-
-fn settings_panel(
-    app: &PeltaApp,
-    palette: ThemePalette,
-    lang: crate::prefs::Language,
-    section: SettingsSection,
-    cx: &mut Context<'_, PeltaApp>,
-) -> impl IntoElement {
-    let section_label = match section {
-        SettingsSection::General => t(lang, Key::SettingsGeneral),
-        SettingsSection::Reading => t(lang, Key::SettingsReading),
-        SettingsSection::Image => t(lang, Key::SettingsImage),
-        SettingsSection::Appearance => t(lang, Key::SettingsAppearance),
-        SettingsSection::Updates => t(lang, Key::SettingsUpdates),
-    };
-    let snapshot = format!(
-        "{:?} / {:?} / {:?}",
-        app.settings.reading.mode, app.settings.reading.direction, app.settings.reading.fit
-    );
-    let mut root = div()
-        .size_full()
-        .flex()
-        .flex_col()
-        .p(px(32.0))
-        .gap(px(12.0))
-        .child(
-            div()
-                .text_2xl()
-                .font_weight(FontWeight::SEMIBOLD)
-                .child(t(lang, Key::SettingsTitle)),
-        )
-        .child(div().text_color(rgb(palette.accent)).child(section_label))
-        .child(
-            div()
-                .text_color(rgb(palette.text_muted))
-                .child(t(lang, Key::SettingsPlaceholder)),
-        )
-        .child(div().text_color(rgb(palette.text_muted)).child(snapshot));
-
-    for (id, label, target) in [
-        (
-            "settings-general",
-            t(lang, Key::SettingsGeneral),
-            SettingsSection::General,
-        ),
-        (
-            "settings-reading",
-            t(lang, Key::SettingsReading),
-            SettingsSection::Reading,
-        ),
-        (
-            "settings-image",
-            t(lang, Key::SettingsImage),
-            SettingsSection::Image,
-        ),
-        (
-            "settings-appearance",
-            t(lang, Key::SettingsAppearance),
-            SettingsSection::Appearance,
-        ),
-        (
-            "settings-updates",
-            t(lang, Key::SettingsUpdates),
-            SettingsSection::Updates,
-        ),
-    ] {
-        root = root.child(
-            div()
-                .id(id)
-                .cursor_pointer()
-                .text_color(rgb(palette.accent))
-                .on_click(cx.listener(move |this, _, _, cx| this.show_settings(target, cx)))
-                .child(label),
-        );
-    }
-    root
 }
 
 /// Open the main window and run the GPUI event loop.
@@ -1584,6 +1703,69 @@ mod tests {
             app.settings.reading.direction,
             ReadingDirection::LeftToRight
         );
+        assert_eq!(app.update_status, crate::updates::UpdateStatus::Idle);
+    }
+
+    #[test]
+    fn settings_round_trip_reading_image_and_desktop_prefs() {
+        let dir = std::env::temp_dir().join(format!(
+            "pelta-desktop-settings-{}-{}",
+            std::process::id(),
+            std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .expect("clock")
+                .as_nanos()
+        ));
+        std::fs::create_dir_all(&dir).expect("temp dir");
+        let settings_path = dir.join("settings.json");
+        let prefs_path = dir.join("desktop_prefs.json");
+
+        let mut settings = AppSettings::default();
+        settings.reading.mode = pelta_core::ReadingMode::TwoPageSpreads;
+        settings.reading.direction = ReadingDirection::RightToLeft;
+        settings.reading.fit = pelta_core::FitMode::FitWidth;
+        settings.image.scaling = pelta_core::ScalingMode::Lanczos3;
+        settings.image.auto_levels = true;
+        settings.image.auto_contrast = true;
+        settings.image.auto_matte = false;
+        settings
+            .save_to_path(&settings_path)
+            .expect("save settings");
+        let loaded_settings = AppSettings::load_from_path(&settings_path).expect("load settings");
+        assert_eq!(
+            loaded_settings.reading.mode,
+            pelta_core::ReadingMode::TwoPageSpreads
+        );
+        assert_eq!(
+            loaded_settings.reading.direction,
+            ReadingDirection::RightToLeft
+        );
+        assert_eq!(loaded_settings.reading.fit, pelta_core::FitMode::FitWidth);
+        assert_eq!(
+            loaded_settings.image.scaling,
+            pelta_core::ScalingMode::Lanczos3
+        );
+        assert!(loaded_settings.image.auto_levels);
+        assert!(loaded_settings.image.auto_contrast);
+        assert!(!loaded_settings.image.auto_matte);
+
+        let prefs = crate::prefs::DesktopPrefs {
+            theme_mode: crate::prefs::ThemeMode::Dark,
+            light_preset: crate::prefs::PalettePreset::Warm,
+            dark_preset: crate::prefs::PalettePreset::Oled,
+            accent: crate::prefs::AccentColor::Named(crate::prefs::NamedAccent::Emerald),
+            density: crate::prefs::Density::Comfortable,
+            library_layout: crate::prefs::LibraryLayout::List,
+            language: crate::prefs::Language::Es,
+            check_updates_on_startup: true,
+            onboarding_completed: true,
+            ..crate::prefs::DesktopPrefs::default()
+        };
+        prefs.save_to_path(&prefs_path).expect("save prefs");
+        let loaded_prefs =
+            crate::prefs::DesktopPrefs::load_from_path(&prefs_path).expect("load prefs");
+        assert_eq!(loaded_prefs, prefs);
+        let _ = std::fs::remove_dir_all(&dir);
     }
 
     #[test]
