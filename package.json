@@ -10,6 +10,9 @@
   "scripts": {
     "dev:web": "bun run --filter @pelta/web dev",
     "dev:site": "bun run --filter @pelta/site dev",
+    "dev:mobile": "bun run --filter @pelta/mobile start",
+    "typecheck:mobile": "bun run --filter @pelta/mobile typecheck",
+    "test:mobile": "bun run --filter @pelta/mobile test",
     "build:web": "bun run --filter @pelta/web build",
     "build:site": "bun run --filter @pelta/site build",
     "build:all": "bun run build:web && bun run build:site",

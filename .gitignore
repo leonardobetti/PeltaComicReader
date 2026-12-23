@@ -99,3 +99,10 @@ _legacy/
 # ——— Android NDK outputs (never commit compiled JNI libraries) ———
 apps/mobile/modules/pelta-core-native/android/src/main/jniLibs/
 .cache/android-ndk-stubs/
+
+# ——— Expo Continuous Native Generation ———
+apps/mobile/android/
+apps/mobile/ios/
+apps/mobile/.expo/
+apps/mobile/modules/**/android/build/
+apps/mobile/modules/**/android/.cxx/
