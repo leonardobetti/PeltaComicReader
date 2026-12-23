@@ -1,10 +1,8 @@
 # ——— Dependencies / build ———
 node_modules/
+/target
 dist/
 dist-ssr/
-src-tauri/target/
-src-tauri/gen/
-src-tauri/gen/schemas/
 *.tsbuildinfo
 
 # ——— Logs ———
@@ -55,9 +53,6 @@ play-store*.json
 play-service-account*.json
 upload_certificate*
 *.idsig
-
-# Tauri generated project files
-apps/tauri/src-tauri/gen/
 
 # ——— Local / OS / editors ———
 *.local
