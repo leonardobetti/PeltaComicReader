@@ -2,6 +2,40 @@
 
 > **v0.2 branch:** `feat/v0.2-gpui-library` is the transition to a unified Rust workspace, a native GPUI desktop app, and a Comic Library. `apps/tauri` is retired on this branch. The browser reader and landing site are unchanged.
 
+## Desktop app (v0.2)
+
+The native Linux app is `pelta-desktop`, a Wayland-only GPUI reader. Build and run it from the repo root:
+
+```bash
+cargo build --release -p pelta-desktop
+./target/release/pelta-desktop
+./target/release/pelta-desktop path/to/comic.cbz
+```
+
+Pack a Linux `x86_64` AppImage:
+
+```bash
+bash scripts/build-appimage.sh
+chmod +x dist/PeltaComicReader-0.2.0-x86_64.AppImage
+./dist/PeltaComicReader-0.2.0-x86_64.AppImage
+```
+
+The AppImage bundles only `pelta-desktop`, the desktop file, `AppRun`, and icons. It uses the host copies of glibc, Wayland, the Vulkan loader, Mesa/GPU drivers, and fontconfig. The machine that runs it needs:
+
+- a Wayland compositor
+- a Vulkan loader and GPU ICD
+- `fontconfig`
+- `libxkbcommon`
+- `xdg-desktop-portal` for native file pickers
+
+If FUSE is unavailable:
+
+```bash
+APPIMAGE_EXTRACT_AND_RUN=1 ./dist/PeltaComicReader-0.2.0-x86_64.AppImage
+```
+
+Build the AppImage on Ubuntu 22.04 or another glibc 2.35 host when you need a portable binary. A newer build host raises the minimum glibc of the resulting AppImage.
+
 Pelta is a comic reader for people who want to open a file and read. Its emphasis is on speed, a small surface area also staying out of the way. There is no library, no sync, and no account. Pelta does not keep a catalogue of your comics — on the contrary, each file opens on its own, and the only thing retained is how far you got, and only until you close the file.
 
 It reads CBR, CBZ, CBT, and PDF comics on a native desktop app (macOS, Windows), as a Linux Flatpak (GNOME / Wayland), or in the browser with no installation.

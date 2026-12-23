@@ -1,0 +1,9 @@
+#!/bin/sh
+# Launch the bundled pelta-desktop binary and forward every CLI argument.
+set -eu
+
+if [ -z "${APPDIR:-}" ]; then
+    APPDIR=$(dirname -- "$(readlink -f -- "$0")")
+fi
+
+exec "$APPDIR/usr/bin/pelta-desktop" "$@"
