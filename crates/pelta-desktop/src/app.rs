@@ -4,7 +4,7 @@ use std::fs;
 use std::ops::Range;
 use std::path::PathBuf;
 use std::sync::Arc;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use gpui::{
     div, prelude::*, px, rgb, size, App, Bounds, Context, EntityInputHandler, FocusHandle,
@@ -28,11 +28,10 @@ use crate::theme::{palette_for, ThemePalette};
 use crate::updates::{self, UpdateStatus};
 use crate::views::library::{
     collect_sidebar_folders, disk_child_folders, merge_folder_nodes, move_folder_choices,
-    supported_comic_paths, BrowsePill, InputTarget, LibraryDialog, LibraryViewState,
+    supported_comic_paths, InputTarget, LibraryDialog, LibraryViewState,
 };
 use crate::views::reader::{
-    self, render_image_from_rgba, ControlsPopover, DisplayPage, HudVisibility, LoadStatus,
-    ReaderSession,
+    self, render_image_from_rgba, DisplayPage, HudVisibility, LoadStatus, ReaderSession,
 };
 use crate::views::{library, onboarding, settings, sidebar};
 
@@ -85,6 +84,8 @@ pub(crate) struct PeltaApp {
     pub(crate) library_view: LibraryViewState,
     search_focus: Option<FocusHandle>,
     dialog_focus: Option<FocusHandle>,
+    library_focus: Option<FocusHandle>,
+    settings_focus: Option<FocusHandle>,
     scan_generation: u64,
     /// Active reader session, if the Reader route is open.
     pub(crate) reader: Option<ReaderSession>,
@@ -96,6 +97,8 @@ pub(crate) struct PeltaApp {
     settings_path: Option<PathBuf>,
     /// Token used to cancel stale HUD hide timers.
     pub(crate) hud_hide_generation: u64,
+    /// Last pointer activity that rescheduled the HUD hide timer.
+    last_hud_activity: Option<Instant>,
     /// Latest GitHub Releases check result.
     pub(crate) update_status: UpdateStatus,
     /// Generation token for in-flight update checks.
@@ -106,6 +109,8 @@ pub(crate) struct PeltaApp {
     pub(crate) cache_clear_prompt: CacheClearPrompt,
     /// Short Settings status toast.
     pub(crate) settings_toast: Option<String>,
+    /// Generation token so a stale toast timer cannot dismiss a newer toast.
+    settings_toast_generation: u64,
 }
 
 impl PeltaApp {
@@ -128,6 +133,8 @@ impl PeltaApp {
             library_view: LibraryViewState::default(),
             search_focus: None,
             dialog_focus: None,
+            library_focus: None,
+            settings_focus: None,
             scan_generation: 0,
             reader: None,
             reader_focus: None,
@@ -135,11 +142,13 @@ impl PeltaApp {
             reader_raster_generation: 0,
             settings_path,
             hud_hide_generation: 0,
+            last_hud_activity: None,
             update_status: UpdateStatus::Idle,
             update_generation: 0,
             startup_update_check: StartupUpdateCheck::Pending,
             cache_clear_prompt: CacheClearPrompt::Idle,
             settings_toast: None,
+            settings_toast_generation: 0,
         };
         app.open_library_handle();
         app
@@ -182,6 +191,12 @@ impl PeltaApp {
         if self.reader_focus.is_none() {
             self.reader_focus = Some(cx.focus_handle());
         }
+        if self.library_focus.is_none() {
+            self.library_focus = Some(cx.focus_handle());
+        }
+        if self.settings_focus.is_none() {
+            self.settings_focus = Some(cx.focus_handle());
+        }
     }
 
     /// Focus handle for the immersive reader.
@@ -201,6 +216,20 @@ impl PeltaApp {
     /// Focus handle for dialog text fields.
     pub(crate) fn dialog_focus(&self, cx: &mut Context<'_, Self>) -> FocusHandle {
         self.dialog_focus
+            .clone()
+            .unwrap_or_else(|| cx.focus_handle())
+    }
+
+    /// Focus handle for the library route, used for overflow-menu Escape.
+    pub(crate) fn library_focus_handle(&self, cx: &mut Context<'_, Self>) -> FocusHandle {
+        self.library_focus
+            .clone()
+            .unwrap_or_else(|| cx.focus_handle())
+    }
+
+    /// Focus handle for the Settings route, used for Escape back to Library.
+    pub(crate) fn settings_focus_handle(&self, cx: &mut Context<'_, Self>) -> FocusHandle {
+        self.settings_focus
             .clone()
             .unwrap_or_else(|| cx.focus_handle())
     }
@@ -342,6 +371,7 @@ impl PeltaApp {
     pub(crate) fn show_settings(&mut self, section: SettingsSection, cx: &mut Context<'_, Self>) {
         self.route = AppRoute::Settings(section);
         self.show_continue = false;
+        self.library_view.close_card_menu();
         cx.notify();
     }
 
@@ -596,12 +626,6 @@ impl PeltaApp {
         .detach();
     }
 
-    /// Apply a sort / filter pill.
-    pub(crate) fn apply_library_pill(&mut self, pill: BrowsePill, cx: &mut Context<'_, Self>) {
-        self.library_view.apply_pill(pill);
-        cx.notify();
-    }
-
     /// Focus the search field.
     pub(crate) fn focus_search(&mut self, window: &mut Window, cx: &mut Context<'_, Self>) {
         self.ensure_focus_handles(cx);
@@ -656,6 +680,7 @@ impl PeltaApp {
         comic_id: i64,
         rel_path: String,
         title: String,
+        window: &mut Window,
         cx: &mut Context<'_, Self>,
     ) {
         let comic = ComicRecord {
@@ -677,6 +702,10 @@ impl PeltaApp {
             &self.library_view.sidebar_folders,
         );
         self.library_view.open_move(&comic, folders);
+        self.ensure_focus_handles(cx);
+        if let Some(handle) = &self.dialog_focus {
+            window.focus(handle, cx);
+        }
         cx.notify();
     }
 
@@ -694,10 +723,45 @@ impl PeltaApp {
         &mut self,
         rel_path: String,
         title: String,
+        window: &mut Window,
         cx: &mut Context<'_, Self>,
     ) {
         self.library_view.open_trash(rel_path, title);
+        self.ensure_focus_handles(cx);
+        if let Some(handle) = &self.dialog_focus {
+            window.focus(handle, cx);
+        }
         cx.notify();
+    }
+
+    /// Clear the library search query and restore the unfiltered listing.
+    pub(crate) fn clear_library_search(&mut self, cx: &mut Context<'_, Self>) {
+        self.library_view.search_query.clear();
+        self.sync_search_filter();
+        cx.notify();
+    }
+
+    /// Toggle the overflow menu for one comic cover or list row.
+    pub(crate) fn toggle_card_menu(
+        &mut self,
+        comic_id: i64,
+        window: &mut Window,
+        cx: &mut Context<'_, Self>,
+    ) {
+        self.library_view.toggle_card_menu(comic_id);
+        self.ensure_focus_handles(cx);
+        if let Some(handle) = &self.library_focus {
+            window.focus(handle, cx);
+        }
+        cx.notify();
+    }
+
+    /// Close any open comic overflow menu.
+    pub(crate) fn close_card_menu(&mut self, cx: &mut Context<'_, Self>) {
+        if self.library_view.open_card_menu.is_some() {
+            self.library_view.close_card_menu();
+            cx.notify();
+        }
     }
 
     /// Close the active library dialog.
@@ -814,7 +878,9 @@ impl PeltaApp {
                 }
             }
             "escape" => {
-                if self.library_view.dialog != LibraryDialog::None {
+                if self.library_view.open_card_menu.is_some() {
+                    self.close_card_menu(cx);
+                } else if self.library_view.dialog != LibraryDialog::None {
                     self.cancel_library_dialog(cx);
                 } else {
                     self.library_view.search_query.clear();
@@ -822,9 +888,12 @@ impl PeltaApp {
                     cx.notify();
                 }
             }
-            "enter" if self.library_view.dialog == LibraryDialog::NewFolder => {
-                self.confirm_new_folder(cx);
-            }
+            "enter" => match self.library_view.dialog {
+                LibraryDialog::NewFolder => self.confirm_new_folder(cx),
+                LibraryDialog::Move(_) => self.confirm_move(cx),
+                LibraryDialog::ConfirmTrash(_) => self.confirm_trash(cx),
+                LibraryDialog::None => {}
+            },
             _ => {}
         }
     }
@@ -1170,9 +1239,13 @@ impl PeltaApp {
         viewport: (f32, f32),
         cx: &mut Context<'_, Self>,
     ) {
+        let mut was_hidden = false;
+        let mut dragging = false;
         if let Some(session) = self.reader.as_mut() {
+            was_hidden = session.state.hud == HudVisibility::Hidden;
             session.state.show_hud();
             if let Some(drag) = session.drag {
+                dragging = true;
                 let x = f32::from(event.position.x);
                 let y = f32::from(event.position.y);
                 let dx = x - drag.last.0;
@@ -1183,8 +1256,17 @@ impl PeltaApp {
                 session.state.pan_by(dx, dy, viewport, content);
             }
         }
-        reader::schedule_hud_hide(self, cx);
-        cx.notify();
+        let now = Instant::now();
+        let should_reschedule = self.last_hud_activity.is_none_or(|previous| {
+            now.duration_since(previous) > Duration::from_millis(250)
+        });
+        if should_reschedule {
+            self.last_hud_activity = Some(now);
+            reader::schedule_hud_hide(self, cx);
+        }
+        if was_hidden || dragging {
+            cx.notify();
+        }
     }
 
     pub(crate) fn end_reader_drag(&mut self, cx: &mut Context<'_, Self>) {
@@ -1197,17 +1279,6 @@ impl PeltaApp {
     pub(crate) fn toggle_reader_hud(&mut self, cx: &mut Context<'_, Self>) {
         if let Some(session) = self.reader.as_mut() {
             session.state.toggle_hud();
-        }
-        cx.notify();
-    }
-
-    pub(crate) fn toggle_reader_controls(&mut self, cx: &mut Context<'_, Self>) {
-        if let Some(session) = self.reader.as_mut() {
-            session.state.controls = match session.state.controls {
-                ControlsPopover::Closed => ControlsPopover::Open,
-                ControlsPopover::Open => ControlsPopover::Closed,
-            };
-            session.state.hud = HudVisibility::Visible;
         }
         cx.notify();
     }
@@ -1276,6 +1347,10 @@ impl PeltaApp {
 
     pub(crate) fn reader_go_to(&mut self, page: usize, cx: &mut Context<'_, Self>) {
         if let Some(session) = self.reader.as_mut() {
+            let clamped = reader::clamp_anchor(page, session.state.page_count);
+            if clamped == session.state.anchor_page {
+                return;
+            }
             session.state.go_to(page);
             session.state.show_hud();
         }
@@ -1452,8 +1527,10 @@ impl PeltaApp {
     /// Ask before clearing the cover cache.
     pub(crate) fn prompt_clear_cover_cache(&mut self, cx: &mut Context<'_, Self>) {
         if self.library.is_none() {
-            self.settings_toast = Some(t(self.prefs.language, Key::SettingsNoLibrary).to_owned());
-            cx.notify();
+            self.show_settings_toast(
+                t(self.prefs.language, Key::SettingsNoLibrary).to_owned(),
+                cx,
+            );
             return;
         }
         self.cache_clear_prompt = CacheClearPrompt::Confirming;
@@ -1470,33 +1547,65 @@ impl PeltaApp {
     pub(crate) fn confirm_clear_cover_cache(&mut self, cx: &mut Context<'_, Self>) {
         self.cache_clear_prompt = CacheClearPrompt::Idle;
         let Some(library) = self.library.clone() else {
-            self.settings_toast = Some(t(self.prefs.language, Key::SettingsNoLibrary).to_owned());
-            cx.notify();
+            self.show_settings_toast(
+                t(self.prefs.language, Key::SettingsNoLibrary).to_owned(),
+                cx,
+            );
             return;
         };
         cx.spawn(async move |this, cx| {
             let result = cx
                 .background_spawn(async move { library.clear_thumb_cache() })
                 .await;
-            this.update(cx, |app, cx| {
-                match result {
-                    Ok(()) => {
-                        app.library_view.thumb_paths.clear();
-                        app.settings_toast =
-                            Some(t(app.prefs.language, Key::SettingsClearCacheDone).to_owned());
-                    }
-                    Err(err) => {
-                        app.settings_toast = Some(format!(
+            this.update(cx, |app, cx| match result {
+                Ok(()) => {
+                    app.library_view.thumb_paths.clear();
+                    app.show_settings_toast(
+                        t(app.prefs.language, Key::SettingsClearCacheDone).to_owned(),
+                        cx,
+                    );
+                }
+                Err(err) => {
+                    app.show_settings_toast(
+                        format!(
                             "{} {err}",
                             t(app.prefs.language, Key::SettingsClearCacheFailed)
-                        ));
-                    }
+                        ),
+                        cx,
+                    );
                 }
-                cx.notify();
             })
             .ok();
         })
         .detach();
+        cx.notify();
+    }
+
+    /// Show a Settings toast and auto-dismiss it after 3.5 seconds.
+    pub(crate) fn show_settings_toast(&mut self, message: String, cx: &mut Context<'_, Self>) {
+        self.settings_toast_generation = self.settings_toast_generation.saturating_add(1);
+        let generation = self.settings_toast_generation;
+        self.settings_toast = Some(message);
+        cx.notify();
+        cx.spawn(async move |this, cx| {
+            cx.background_executor()
+                .timer(Duration::from_millis(3500))
+                .await;
+            this.update(cx, |app, cx| {
+                if app.settings_toast_generation == generation {
+                    app.settings_toast = None;
+                    cx.notify();
+                }
+            })
+            .ok();
+        })
+        .detach();
+    }
+
+    /// Dismiss the Settings toast immediately.
+    pub(crate) fn dismiss_settings_toast(&mut self, cx: &mut Context<'_, Self>) {
+        self.settings_toast_generation = self.settings_toast_generation.saturating_add(1);
+        self.settings_toast = None;
         cx.notify();
     }
 
@@ -1713,6 +1822,11 @@ impl Render for PeltaApp {
         if let AppRoute::Reader(source) = &route {
             self.ensure_reader(source.clone(), window, cx);
         }
+        if matches!(route, AppRoute::Settings(_)) {
+            if let Some(handle) = self.settings_focus.clone() {
+                window.focus(&handle, cx);
+            }
+        }
 
         div()
             .id("pelta-root")
@@ -1740,7 +1854,7 @@ pub(crate) fn run(prefs: DesktopPrefs, settings: AppSettings, cli: &CliArgs) {
     let prefs_path = DesktopPrefs::default_prefs_path();
     let settings_path = AppSettings::default_config_path();
     application()
-        .with_assets(gpui_kit::assets::Assets)
+        .with_assets(gpui_kit::assets::AllAssets)
         .with_quit_mode(QuitMode::LastWindowClosed)
         .run(move |cx: &mut App| {
             let bounds = Bounds::centered(None, size(px(1100.0), px(720.0)), cx);
@@ -1885,7 +1999,7 @@ mod tests {
         use gpui::AssetSource;
         let path = gpui_kit::assets::IconName::Search.path();
         assert_eq!(path.as_ref(), "icons/search.svg");
-        let loaded = gpui_kit::assets::Assets
+        let loaded = gpui_kit::assets::AllAssets
             .load(path.as_ref())
             .expect("asset lookup");
         let bytes = loaded.expect("search icon bytes");
@@ -1893,5 +2007,29 @@ mod tests {
             bytes.starts_with(b"<svg") || bytes.windows(4).any(|window| window == b"<svg"),
             "search icon should be an SVG"
         );
+    }
+
+    #[test]
+    fn lucide_overflow_and_nav_icons_load_from_all_assets() {
+        use gpui::AssetSource;
+        for icon in [
+            gpui_kit::assets::IconName::Trash,
+            gpui_kit::assets::IconName::Image,
+            gpui_kit::assets::IconName::LayoutGrid,
+            gpui_kit::assets::IconName::List,
+            gpui_kit::assets::IconName::Library,
+            gpui_kit::assets::IconName::X,
+            gpui_kit::assets::IconName::Ellipsis,
+        ] {
+            let path = icon.path();
+            let loaded = gpui_kit::assets::AllAssets
+                .load(path.as_ref())
+                .expect("asset lookup");
+            let bytes = loaded.expect("icon bytes");
+            assert!(
+                bytes.starts_with(b"<svg") || bytes.windows(4).any(|window| window == b"<svg"),
+                "{path} should be an SVG"
+            );
+        }
     }
 }

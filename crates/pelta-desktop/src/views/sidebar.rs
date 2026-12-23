@@ -1,12 +1,14 @@
-//! Compact 220px sidebar for library and settings routes.
+//! Compact 220px sidebar for the library route.
 
 use gpui::{
     div, px, rgb, Context, FontWeight, InteractiveElement, IntoElement, ParentElement,
     SharedString, StatefulInteractiveElement, Styled,
 };
+use gpui_kit::assets::IconName;
 
 use crate::app::PeltaApp;
 use crate::i18n::{t, Key};
+use crate::icons::{icon, tabular_nums};
 use crate::nav::{AppRoute, SettingsSection};
 use crate::theme::ThemePalette;
 
@@ -39,20 +41,7 @@ pub(crate) fn render(
     } else {
         NavState::Idle
     };
-    let settings_state = if matches!(app.route, AppRoute::Settings(_)) {
-        NavState::Active
-    } else {
-        NavState::Idle
-    };
     let continue_count = app.library_view.continue_reading.len();
-    let continue_label = if continue_count == 0 {
-        t(lang, Key::SidebarContinueReading).to_owned()
-    } else {
-        format!(
-            "{} ({continue_count})",
-            t(lang, Key::SidebarContinueReading)
-        )
-    };
 
     let mut folders = div()
         .id("sidebar-folders")
@@ -80,8 +69,11 @@ pub(crate) fn render(
                         "sidebar-folder-{}",
                         folder.rel_path
                     )))
+                    .min_h(px(38.0))
                     .px(px(8.0))
-                    .py(px(6.0))
+                    .flex()
+                    .items_center()
+                    .gap(px(8.0))
                     .rounded(px(8.0))
                     .bg(rgb(if active {
                         palette.surface
@@ -89,13 +81,21 @@ pub(crate) fn render(
                         palette.sidebar_bg
                     }))
                     .text_sm()
+                    .font_weight(FontWeight::MEDIUM)
                     .text_color(rgb(palette.text))
                     .cursor_pointer()
-                    .truncate()
+                    .hover(|style| style.bg(rgb(palette.surface_hover)))
                     .on_click(cx.listener(move |this, _, _, cx| {
                         this.show_folder(rel.clone(), cx);
                     }))
-                    .child(folder.rel_path.clone()),
+                    .child(icon(IconName::Folder, 16.0, palette.text_muted))
+                    .child(
+                        div()
+                            .flex_1()
+                            .min_w_0()
+                            .truncate()
+                            .child(folder.rel_path.clone()),
+                    ),
             );
         }
     }
@@ -122,15 +122,19 @@ pub(crate) fn render(
         )
         .child(nav_item(
             "nav-library",
+            IconName::Library,
             t(lang, Key::SidebarLibrary).to_owned(),
             library_state,
+            None,
             palette,
             cx.listener(|this, _, _, cx| this.show_library(cx)),
         ))
         .child(nav_item(
             "nav-continue",
-            continue_label,
+            IconName::BookOpen,
+            t(lang, Key::SidebarContinueReading).to_owned(),
             continue_state,
+            Some(continue_count),
             palette,
             cx.listener(|this, _, _, cx| this.show_continue_reading(cx)),
         ))
@@ -146,24 +150,27 @@ pub(crate) fn render(
         .child(folders)
         .child(nav_item(
             "nav-add",
+            IconName::Plus,
             t(lang, Key::SidebarAddComic).to_owned(),
             NavState::Idle,
+            None,
             palette,
             cx.listener(|this, _, _, cx| this.add_comics(cx)),
         ))
         .child(nav_item(
             "nav-open",
+            IconName::File,
             t(lang, Key::SidebarOpenFile).to_owned(),
             NavState::Idle,
+            None,
             palette,
             cx.listener(|this, _, _, cx| this.open_file(cx)),
         ))
-        .child(settings_nav_item(app, settings_state, palette, cx))
+        .child(settings_nav_item(app, palette, cx))
 }
 
 fn settings_nav_item(
     app: &PeltaApp,
-    state: NavState,
     palette: ThemePalette,
     cx: &mut Context<'_, PeltaApp>,
 ) -> impl IntoElement {
@@ -172,28 +179,27 @@ fn settings_nav_item(
         app.update_status,
         crate::updates::UpdateStatus::Available { .. }
     );
-    let bg = match state {
-        NavState::Active => palette.surface,
-        NavState::Idle => palette.sidebar_bg,
-    };
     let mut row = div()
         .id("nav-settings")
+        .min_h(px(40.0))
         .px(px(8.0))
-        .py(px(8.0))
         .rounded(px(8.0))
-        .bg(rgb(bg))
+        .bg(rgb(palette.sidebar_bg))
         .text_color(rgb(palette.text))
+        .font_weight(FontWeight::MEDIUM)
         .cursor_pointer()
         .flex()
         .items_center()
-        .justify_between()
+        .gap(px(8.0))
+        .hover(|style| style.bg(rgb(palette.surface_hover)))
         .on_click(cx.listener(|this, _, _, cx| this.show_settings(SettingsSection::General, cx)))
-        .child(t(lang, Key::SidebarSettings).to_owned());
+        .child(icon(IconName::Settings, 16.0, palette.text))
+        .child(div().flex_1().child(t(lang, Key::SidebarSettings).to_owned()));
     if update_ready {
         row = row.child(
             div()
-                .w(px(8.0))
-                .h(px(8.0))
+                .w(px(6.0))
+                .h(px(6.0))
                 .rounded(px(999.0))
                 .bg(rgb(palette.accent)),
         );
@@ -203,8 +209,10 @@ fn settings_nav_item(
 
 fn nav_item(
     id: &'static str,
+    glyph: IconName,
     label: String,
     state: NavState,
+    count: Option<usize>,
     palette: ThemePalette,
     on_click: impl Fn(&gpui::ClickEvent, &mut gpui::Window, &mut gpui::App) + 'static,
 ) -> impl IntoElement {
@@ -212,14 +220,36 @@ fn nav_item(
         NavState::Active => palette.surface,
         NavState::Idle => palette.sidebar_bg,
     };
-    div()
+    let mut row = div()
         .id(id)
+        .min_h(px(40.0))
         .px(px(8.0))
-        .py(px(8.0))
         .rounded(px(8.0))
         .bg(rgb(bg))
         .text_color(rgb(palette.text))
+        .font_weight(FontWeight::MEDIUM)
         .cursor_pointer()
+        .flex()
+        .items_center()
+        .gap(px(8.0))
+        .hover(|style| style.bg(rgb(palette.surface_hover)))
         .on_click(on_click)
-        .child(label)
+        .child(icon(glyph, 16.0, palette.text))
+        .child(div().flex_1().min_w_0().truncate().child(label));
+    if let Some(count) = count {
+        if count > 0 {
+            row = row.child(
+                div()
+                    .px(px(6.0))
+                    .py(px(1.0))
+                    .rounded(px(999.0))
+                    .bg(rgb(palette.surface_elevated))
+                    .text_xs()
+                    .text_color(rgb(palette.text_muted))
+                    .font_features(tabular_nums())
+                    .child(count.to_string()),
+            );
+        }
+    }
+    row
 }

@@ -98,7 +98,7 @@ pub(crate) fn initial_route(prefs: &DesktopPrefs, cli: &CliArgs) -> AppRoute {
 
 /// True when the compact sidebar should be visible.
 pub(crate) fn sidebar_visible(route: &AppRoute) -> bool {
-    !matches!(route, AppRoute::Onboarding | AppRoute::Reader(_))
+    matches!(route, AppRoute::Library { .. })
 }
 
 #[cfg(test)]
@@ -137,5 +137,18 @@ mod tests {
         let cli = parse_cli_args(["pelta-desktop", "--help"]);
         assert!(cli.help);
         assert_eq!(cli.comic_path, None);
+    }
+
+    #[test]
+    fn sidebar_is_library_only() {
+        assert!(sidebar_visible(&AppRoute::Library { folder: None }));
+        assert!(sidebar_visible(&AppRoute::Library {
+            folder: Some("Series".into())
+        }));
+        assert!(!sidebar_visible(&AppRoute::Settings(SettingsSection::General)));
+        assert!(!sidebar_visible(&AppRoute::Onboarding));
+        assert!(!sidebar_visible(&AppRoute::Reader(ComicSource::Standalone(
+            PathBuf::from("/tmp/book.cbz")
+        ))));
     }
 }

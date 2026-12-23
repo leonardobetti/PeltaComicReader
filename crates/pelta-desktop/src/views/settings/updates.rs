@@ -2,7 +2,9 @@
 
 use gpui::{div, px, rgb, AnyElement, Context, IntoElement, ParentElement, Styled};
 
-use super::{action_button, card, chip, field_label, section_intro, ActionKind, ChipState};
+use super::{
+    action_button, card, field_label, section_intro, toggle_row, ActionKind, ToggleState,
+};
 use crate::app::PeltaApp;
 use crate::i18n::{t, Key};
 use crate::theme::ThemePalette;
@@ -57,13 +59,14 @@ pub(super) fn render(
                     cx.listener(|this, _, _, cx| this.check_for_updates(cx)),
                 ))
                 .child(status_block(app, palette, lang, cx))
-                .child(chip(
+                .child(toggle_row(
                     "settings-check-startup",
                     t(lang, Key::SettingsCheckOnStartup),
+                    t(lang, Key::SettingsCheckOnStartupCaption),
                     if app.prefs.check_updates_on_startup {
-                        ChipState::Active
+                        ToggleState::On
                     } else {
-                        ChipState::Idle
+                        ToggleState::Off
                     },
                     palette,
                     cx.listener(|this, _, _, cx| this.toggle_check_updates_on_startup(cx)),

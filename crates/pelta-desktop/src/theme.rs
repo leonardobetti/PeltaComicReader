@@ -13,6 +13,8 @@ pub(crate) struct ThemePalette {
     pub(crate) surface: u32,
     /// Raised surface.
     pub(crate) surface_elevated: u32,
+    /// Hover tint for rows and quiet buttons.
+    pub(crate) surface_hover: u32,
     /// Sidebar background.
     pub(crate) sidebar_bg: u32,
     /// Hairline borders.
@@ -23,8 +25,12 @@ pub(crate) struct ThemePalette {
     pub(crate) text_muted: u32,
     /// Accent fill.
     pub(crate) accent: u32,
+    /// Hovered accent fill.
+    pub(crate) accent_hover: u32,
     /// Text on accent.
     pub(crate) accent_fg: u32,
+    /// Accent used as text / links on surfaces (WCAG ≥ 4.5:1).
+    pub(crate) accent_text: u32,
     /// Destructive actions.
     pub(crate) danger: u32,
     /// Progress track.
@@ -70,7 +76,30 @@ pub(crate) fn palette_for(prefs: &DesktopPrefs, appearance: WindowAppearance) ->
     palette.accent = accent;
     palette.progress_fill = accent;
     palette.accent_fg = contrasting_ink(accent);
+    palette.accent_hover = hover_accent(accent, resolved);
     palette
+}
+
+fn hover_accent(accent: u32, appearance: Appearance) -> u32 {
+    match appearance {
+        Appearance::Light => mix(accent, 0x0000_0000, 0.12),
+        Appearance::Dark => mix(accent, 0x00ff_ffff, 0.16),
+    }
+}
+
+#[expect(
+    clippy::as_conversions,
+    clippy::cast_possible_truncation,
+    reason = "channel mix is clamped to 0..=255 before the integer conversion"
+)]
+fn mix(from: u32, to: u32, amount: f32) -> u32 {
+    let channel = |shift: u32| {
+        let a = f32::from(u8::try_from((from >> shift) & 0xff).unwrap_or(0));
+        let b = f32::from(u8::try_from((to >> shift) & 0xff).unwrap_or(0));
+        let mixed = (a + (b - a) * amount).round().clamp(0.0, 255.0);
+        u32::from(u8::try_from(mixed as i32).unwrap_or(0))
+    };
+    (channel(16) << 16) | (channel(8) << 8) | channel(0)
 }
 
 fn base_palette(preset: PalettePreset, appearance: Appearance) -> ThemePalette {
@@ -79,12 +108,15 @@ fn base_palette(preset: PalettePreset, appearance: Appearance) -> ThemePalette {
             bg: 0x00f6_efe4,
             surface: 0x00ff_faf3,
             surface_elevated: 0x00ff_ffff,
+            surface_hover: 0x00f3_e6d4,
             sidebar_bg: 0x00ef_e4d4,
             border: 0x00dd_d0be,
             text: 0x001c_1610,
             text_muted: 0x005c_5348,
             accent: 0x001d_4ed8,
+            accent_hover: 0x001e_40af,
             accent_fg: 0x00ff_ffff,
+            accent_text: 0x001d_4ed8,
             danger: 0x00b4_2318,
             progress_track: 0x00e6_d9c8,
             progress_fill: 0x001d_4ed8,
@@ -94,27 +126,33 @@ fn base_palette(preset: PalettePreset, appearance: Appearance) -> ThemePalette {
                 bg: 0x0012_141a,
                 surface: 0x001a_1d26,
                 surface_elevated: 0x0022_2630,
+                surface_hover: 0x0024_2834,
                 sidebar_bg: 0x000e_1016,
                 border: 0x002c_3140,
                 text: 0x00f3_f4f6,
                 text_muted: 0x00a8_b0bd,
                 accent: 0x001d_4ed8,
+                accent_hover: 0x0025_63eb,
                 accent_fg: 0x00ff_ffff,
+                accent_text: 0x0060_a5fa,
                 danger: 0x00f9_7070,
                 progress_track: 0x0028_2d3a,
                 progress_fill: 0x001d_4ed8,
             }
         }
         (PalettePreset::Oled, Appearance::Dark) => ThemePalette {
-            bg: 0x0000_0000,
+            bg: 0x0005_0507,
             surface: 0x000c_0c0c,
             surface_elevated: 0x0016_1616,
-            sidebar_bg: 0x0000_0000,
+            surface_hover: 0x0018_181c,
+            sidebar_bg: 0x000a_0b0f,
             border: 0x0024_2424,
             text: 0x00f5_f5f5,
             text_muted: 0x00b0_b0b0,
             accent: 0x001d_4ed8,
+            accent_hover: 0x0025_63eb,
             accent_fg: 0x00ff_ffff,
+            accent_text: 0x0060_a5fa,
             danger: 0x00f9_7070,
             progress_track: 0x0020_2020,
             progress_fill: 0x001d_4ed8,
@@ -122,14 +160,17 @@ fn base_palette(preset: PalettePreset, appearance: Appearance) -> ThemePalette {
         // Paper, and any light fallback: crisp high-craft default.
         _ => ThemePalette {
             bg: 0x00f6_f5f2,
-            surface: 0x00ff_ffff,
+            surface: 0x00fb_faf8,
             surface_elevated: 0x00ff_ffff,
+            surface_hover: 0x00f0_eee8,
             sidebar_bg: 0x00ee_ece7,
             border: 0x00d8_d4cc,
             text: 0x0016_1614,
             text_muted: 0x0056_534c,
             accent: 0x001d_4ed8,
+            accent_hover: 0x001e_40af,
             accent_fg: 0x00ff_ffff,
+            accent_text: 0x001d_4ed8,
             danger: 0x00b4_2318,
             progress_track: 0x00e4_e0d8,
             progress_fill: 0x001d_4ed8,
@@ -138,7 +179,7 @@ fn base_palette(preset: PalettePreset, appearance: Appearance) -> ThemePalette {
 }
 
 fn contrasting_ink(accent: u32) -> u32 {
-    if relative_luminance(accent) > 0.45 {
+    if relative_luminance(accent) > 0.179 {
         0x0016_1614
     } else {
         0x00ff_ffff
@@ -193,6 +234,16 @@ mod tests {
             contrast_ratio(palette.text, palette.surface) >= 4.5,
             "body text on surface"
         );
+        assert!(
+            contrast_ratio(palette.accent_text, palette.surface) >= 4.5,
+            "accent text on paper surface"
+        );
+        assert!(
+            contrast_ratio(palette.accent_text, palette.bg) >= 4.5,
+            "accent text on paper bg"
+        );
+        assert_eq!(palette.surface, 0x00fb_faf8);
+        assert_eq!(palette.surface_elevated, 0x00ff_ffff);
     }
 
     #[test]
@@ -204,5 +255,35 @@ mod tests {
         let palette = palette_for(&prefs, WindowAppearance::Dark);
         assert!(contrast_ratio(palette.text, palette.bg) >= 4.5);
         assert!(contrast_ratio(palette.text_muted, palette.bg) >= 4.5);
+        assert!(
+            contrast_ratio(palette.accent_text, palette.surface) >= 4.5,
+            "accent text on night surface"
+        );
+        assert!(
+            contrast_ratio(palette.accent_text, palette.bg) >= 4.5,
+            "accent text on night bg"
+        );
+    }
+
+    #[test]
+    fn oled_surfaces_are_differentiated() {
+        let prefs = DesktopPrefs {
+            theme_mode: ThemeMode::Dark,
+            dark_preset: PalettePreset::Oled,
+            ..DesktopPrefs::default()
+        };
+        let palette = palette_for(&prefs, WindowAppearance::Dark);
+        assert_eq!(palette.bg, 0x0005_0507);
+        assert_eq!(palette.sidebar_bg, 0x000a_0b0f);
+        assert_ne!(palette.bg, palette.sidebar_bg);
+        assert!(contrast_ratio(palette.accent_text, palette.surface) >= 4.5);
+    }
+
+    #[test]
+    fn contrasting_ink_uses_wcag_crossover() {
+        assert_eq!(contrasting_ink(0x00ff_ffff), 0x0016_1614);
+        assert_eq!(contrasting_ink(0x001d_4ed8), 0x00ff_ffff);
+        assert!(relative_luminance(0x00ff_ffff) > 0.179);
+        assert!(relative_luminance(0x001d_4ed8) < 0.179);
     }
 }

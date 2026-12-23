@@ -51,30 +51,16 @@ pub(crate) enum Key {
     SidebarOpenFile,
     /// Sidebar settings.
     SidebarSettings,
-    /// Library placeholder title.
-    LibraryTitle,
     /// Library placeholder body.
     LibraryPlaceholder,
     /// Continue reading placeholder.
     LibraryContinuePlaceholder,
     /// Search box placeholder.
     LibrarySearchPlaceholder,
-    /// Recent sort pill.
-    LibrarySortRecent,
-    /// A-Z sort pill.
-    LibrarySortAz,
-    /// In-progress filter pill.
-    LibraryFilterInProgress,
-    /// Unread filter pill.
-    LibraryFilterUnread,
     /// Add comics action.
     LibraryAddComics,
     /// New folder action.
     LibraryNewFolder,
-    /// Manual rescan action.
-    LibraryRescan,
-    /// Standalone open action.
-    LibraryOpenFile,
     /// Scanning status.
     LibraryScanning,
     /// Empty library title.
@@ -129,6 +115,8 @@ pub(crate) enum Key {
     LibraryNoMatches,
     /// Dropped files were not comics.
     LibraryNoSupportedFiles,
+    /// Clear the current library search.
+    LibraryClearSearch,
     /// Reader title fallback.
     ReaderTitle,
     /// Reader back to library.
@@ -137,56 +125,20 @@ pub(crate) enum Key {
     ReaderLoading,
     /// Reader failed to open the archive.
     ReaderOpenFailed,
-    /// Previous page / spread.
-    ReaderPrev,
-    /// Next page / spread.
-    ReaderNext,
-    /// Single-page mode label.
-    ReaderSinglePage,
-    /// Two-page spread mode label.
-    ReaderTwoPage,
-    /// Left-to-right reading.
-    ReaderLtr,
-    /// Right-to-left reading.
-    ReaderRtl,
-    /// Fit height.
-    ReaderFitHeight,
-    /// Fit width.
-    ReaderFitWidth,
-    /// Original size.
-    ReaderOriginal,
-    /// Reader controls popover.
-    ReaderControls,
     /// Enter fullscreen.
     ReaderFullscreen,
     /// Exit fullscreen.
     ReaderExitFullscreen,
-    /// Auto-levels toggle.
-    ReaderAutoLevels,
-    /// Auto-contrast toggle.
-    ReaderAutoContrast,
-    /// Auto-matte toggle.
-    ReaderAutoMatte,
-    /// No custom resampler.
-    ReaderScalingNothing,
-    /// Lanczos3 resampler.
-    ReaderScalingLanczos,
-    /// Mitchell–Netravali resampler.
-    ReaderScalingMitchell,
     /// Settings placeholder title.
     SettingsTitle,
-    /// Settings general section.
-    SettingsGeneral,
+    /// Return from Settings to the library.
+    SettingsBackToLibrary,
     /// Settings reading section.
     SettingsReading,
     /// Settings image section.
     SettingsImage,
     /// Settings appearance section.
     SettingsAppearance,
-    /// Settings updates section.
-    SettingsUpdates,
-    /// Settings screen subtitle.
-    SettingsSubtitle,
     /// Library and general section title.
     SettingsGeneralTitle,
     /// Library and general section body.
@@ -263,6 +215,12 @@ pub(crate) enum Key {
     SettingsAutoContrast,
     /// Auto-matte toggle.
     SettingsAutoMatte,
+    /// Auto-levels caption.
+    SettingsAutoLevelsCaption,
+    /// Auto-contrast caption.
+    SettingsAutoContrastCaption,
+    /// Auto-matte caption.
+    SettingsAutoMatteCaption,
     /// Appearance section title.
     SettingsAppearanceTitle,
     /// Appearance section body.
@@ -323,6 +281,8 @@ pub(crate) enum Key {
     SettingsCheckNow,
     /// Check on startup toggle.
     SettingsCheckOnStartup,
+    /// Check on startup caption.
+    SettingsCheckOnStartupCaption,
     /// Idle update status.
     SettingsStatusIdle,
     /// Checking update status.
@@ -369,18 +329,11 @@ const ALL_KEYS: &[Key] = &[
     Key::SidebarAddComic,
     Key::SidebarOpenFile,
     Key::SidebarSettings,
-    Key::LibraryTitle,
     Key::LibraryPlaceholder,
     Key::LibraryContinuePlaceholder,
     Key::LibrarySearchPlaceholder,
-    Key::LibrarySortRecent,
-    Key::LibrarySortAz,
-    Key::LibraryFilterInProgress,
-    Key::LibraryFilterUnread,
     Key::LibraryAddComics,
     Key::LibraryNewFolder,
-    Key::LibraryRescan,
-    Key::LibraryOpenFile,
     Key::LibraryScanning,
     Key::LibraryEmptyTitle,
     Key::LibraryEmptyBody,
@@ -408,35 +361,18 @@ const ALL_KEYS: &[Key] = &[
     Key::LibraryContinueEmpty,
     Key::LibraryNoMatches,
     Key::LibraryNoSupportedFiles,
+    Key::LibraryClearSearch,
     Key::ReaderTitle,
     Key::ReaderBack,
     Key::ReaderLoading,
     Key::ReaderOpenFailed,
-    Key::ReaderPrev,
-    Key::ReaderNext,
-    Key::ReaderSinglePage,
-    Key::ReaderTwoPage,
-    Key::ReaderLtr,
-    Key::ReaderRtl,
-    Key::ReaderFitHeight,
-    Key::ReaderFitWidth,
-    Key::ReaderOriginal,
-    Key::ReaderControls,
     Key::ReaderFullscreen,
     Key::ReaderExitFullscreen,
-    Key::ReaderAutoLevels,
-    Key::ReaderAutoContrast,
-    Key::ReaderAutoMatte,
-    Key::ReaderScalingNothing,
-    Key::ReaderScalingLanczos,
-    Key::ReaderScalingMitchell,
     Key::SettingsTitle,
-    Key::SettingsGeneral,
+    Key::SettingsBackToLibrary,
     Key::SettingsReading,
     Key::SettingsImage,
     Key::SettingsAppearance,
-    Key::SettingsUpdates,
-    Key::SettingsSubtitle,
     Key::SettingsGeneralTitle,
     Key::SettingsGeneralBody,
     Key::SettingsLibraryFolder,
@@ -475,6 +411,9 @@ const ALL_KEYS: &[Key] = &[
     Key::SettingsAutoLevels,
     Key::SettingsAutoContrast,
     Key::SettingsAutoMatte,
+    Key::SettingsAutoLevelsCaption,
+    Key::SettingsAutoContrastCaption,
+    Key::SettingsAutoMatteCaption,
     Key::SettingsAppearanceTitle,
     Key::SettingsAppearanceBody,
     Key::SettingsThemeMode,
@@ -505,6 +444,7 @@ const ALL_KEYS: &[Key] = &[
     Key::SettingsGithubRepo,
     Key::SettingsCheckNow,
     Key::SettingsCheckOnStartup,
+    Key::SettingsCheckOnStartupCaption,
     Key::SettingsStatusIdle,
     Key::SettingsStatusChecking,
     Key::SettingsStatusUpToDate,
@@ -551,20 +491,20 @@ fn en(key: Key) -> &'static str {
         Key::SidebarFoldersEmpty => "Folders appear after the library is scanned.",
         Key::SidebarAddComic => "Add Comic",
         Key::SidebarOpenFile => "Open File",
-        Key::SidebarSettings => "Settings",
-        Key::LibraryTitle => "Comic library",
+        Key::SidebarSettings | Key::SettingsTitle => "Settings",
+
         Key::LibraryPlaceholder => "Drop comics onto this window, or use Add Comics.",
         Key::LibraryContinuePlaceholder => "Comics in progress will show up here.",
         Key::LibrarySearchPlaceholder => "Search titles",
-        Key::LibrarySortRecent => "Recent",
-        Key::LibrarySortAz => "A-Z",
-        Key::LibraryFilterInProgress => "In Progress",
-        Key::LibraryFilterUnread | Key::LibraryUnread => "Unread",
+
+
+
+        Key::LibraryUnread => "Unread",
         Key::LibraryAddComics => "Add Comics",
         Key::LibraryNewFolder | Key::LibraryNewFolderTitle => "New Folder",
-        Key::LibraryRescan => "Rescan",
-        Key::LibraryOpenFile => "Open File...",
-        Key::LibraryScanning => "Scanning library and loading covers...",
+
+
+        Key::LibraryScanning => "Scanning library and loading covers…",
         Key::LibraryEmptyTitle => "No comics here yet",
         Key::LibraryEmptyBody => "Add CBZ, CBR, or CBT files, or drop them onto this window.",
         Key::LibraryChooseFolder => "Choose Library Folder",
@@ -590,34 +530,34 @@ fn en(key: Key) -> &'static str {
         Key::LibraryContinueEmpty => "Nothing in progress",
         Key::LibraryNoMatches => "No comics match this search.",
         Key::LibraryNoSupportedFiles => "Drop CBZ, CBR, or CBT files to add them.",
+        Key::LibraryClearSearch => "Clear search",
         Key::ReaderTitle => "Reader",
-        Key::ReaderBack => "Back to Library",
+        Key::ReaderBack | Key::SettingsBackToLibrary => "Back to Library",
         Key::ReaderLoading => "Opening comic…",
         Key::ReaderOpenFailed => "Could not open this comic",
-        Key::ReaderPrev => "Previous",
-        Key::ReaderNext => "Next",
-        Key::ReaderSinglePage => "1 page",
-        Key::ReaderTwoPage => "2 pages",
-        Key::ReaderLtr => "LTR",
-        Key::ReaderRtl => "RTL",
-        Key::ReaderFitHeight => "Fit height",
-        Key::ReaderFitWidth => "Fit width",
-        Key::ReaderOriginal | Key::SettingsOriginal => "Original",
-        Key::ReaderControls => "Controls",
+
+
+
+
+
+
+
+
+        Key::SettingsOriginal => "Original",
+
         Key::ReaderFullscreen => "Fullscreen",
         Key::ReaderExitFullscreen => "Exit fullscreen",
-        Key::ReaderAutoLevels | Key::SettingsAutoLevels => "Auto-Levels",
-        Key::ReaderAutoContrast => "Auto-Contrast",
-        Key::ReaderAutoMatte => "Auto-Matte",
-        Key::ReaderScalingNothing => "Scale: GPU",
-        Key::ReaderScalingLanczos => "Scale: Lanczos3",
-        Key::ReaderScalingMitchell => "Scale: Mitchell",
-        Key::SettingsTitle => "App settings",
-        Key::SettingsGeneral => "General",
+        Key::SettingsAutoLevels => "Auto-Levels",
+
+
+
+
+
+
         Key::SettingsImage => "Image",
         Key::SettingsAppearance | Key::SettingsAppearanceTitle => "Appearance",
-        Key::SettingsUpdates => "Updates",
-        Key::SettingsSubtitle => "Library, reading, image, appearance, and updates.",
+
+
         Key::SettingsGeneralTitle => "Library & General",
         Key::SettingsGeneralBody => {
             "Choose the library folder, default layout, and interface language."
@@ -654,6 +594,9 @@ fn en(key: Key) -> &'static str {
         Key::SettingsResamplerMitchell => "Mitchell-Netravali",
         Key::SettingsAutoContrast => "Auto-Contrast (CLAHE)",
         Key::SettingsAutoMatte => "Automatic Page Matte",
+        Key::SettingsAutoLevelsCaption => "Stretch page tones so ink and paper use the full range.",
+        Key::SettingsAutoContrastCaption => "Boost local contrast on faint or uneven scans.",
+        Key::SettingsAutoMatteCaption => "Fill leftover page borders with the detected paper color.",
         Key::SettingsAppearanceBody => "Theme, palettes, accent color, and density.",
         Key::SettingsThemeMode => "Theme mode",
         Key::SettingsThemeLight => "Light",
@@ -664,7 +607,7 @@ fn en(key: Key) -> &'static str {
         Key::SettingsPalettePaper => "Paper",
         Key::SettingsPaletteWarm => "Warm",
         Key::SettingsPaletteNight => "Night",
-        Key::SettingsPaletteOled => "Oled",
+        Key::SettingsPaletteOled => "OLED",
         Key::SettingsAccent => "Accent color",
         Key::SettingsAccentCobalt => "Cobalt",
         Key::SettingsAccentCoral => "Coral",
@@ -685,6 +628,7 @@ fn en(key: Key) -> &'static str {
         Key::SettingsGithubRepo => "Open GitHub repository",
         Key::SettingsCheckNow => "Check for Updates",
         Key::SettingsCheckOnStartup => "Check for updates on startup",
+        Key::SettingsCheckOnStartupCaption => "Look for a newer AppImage when Pelta launches.",
         Key::SettingsStatusIdle => "No update check has run yet.",
         Key::SettingsStatusChecking => "Checking GitHub Releases…",
         Key::SettingsStatusUpToDate => "You are up to date",
@@ -723,20 +667,20 @@ fn pt_br(key: Key) -> &'static str {
         Key::SidebarFoldersEmpty => "As pastas aparecem depois da varredura da biblioteca.",
         Key::SidebarAddComic => "Adicionar quadrinho",
         Key::SidebarOpenFile => "Abrir arquivo",
-        Key::SidebarSettings => "Configurações",
-        Key::LibraryTitle => "Sua biblioteca",
+        Key::SidebarSettings | Key::SettingsTitle => "Configurações",
+
         Key::LibraryPlaceholder => "Solte quadrinhos nesta janela, ou use Adicionar quadrinhos.",
         Key::LibraryContinuePlaceholder => "Os quadrinhos em andamento aparecem aqui.",
         Key::LibrarySearchPlaceholder => "Buscar títulos",
-        Key::LibrarySortRecent => "Recentes",
-        Key::LibrarySortAz => "A-Z",
-        Key::LibraryFilterInProgress => "Em andamento",
-        Key::LibraryFilterUnread => "Não lidos",
+
+
+
+
         Key::LibraryAddComics => "Adicionar quadrinhos",
         Key::LibraryNewFolder | Key::LibraryNewFolderTitle => "Nova pasta",
-        Key::LibraryRescan => "Varrer de novo",
-        Key::LibraryOpenFile => "Abrir arquivo...",
-        Key::LibraryScanning => "Varrendo a biblioteca e carregando capas...",
+
+
+        Key::LibraryScanning => "Varrendo a biblioteca e carregando capas…",
         Key::LibraryEmptyTitle => "Ainda não há quadrinhos aqui",
         Key::LibraryEmptyBody => "Adicione arquivos CBZ, CBR ou CBT, ou solte-os nesta janela.",
         Key::LibraryChooseFolder => "Escolher pasta da biblioteca",
@@ -764,35 +708,35 @@ fn pt_br(key: Key) -> &'static str {
         Key::LibraryContinueEmpty => "Nada em andamento",
         Key::LibraryNoMatches => "Nenhum quadrinho corresponde a esta busca.",
         Key::LibraryNoSupportedFiles => "Solte arquivos CBZ, CBR ou CBT para adicioná-los.",
+        Key::LibraryClearSearch => "Limpar busca",
         Key::ReaderTitle => "Leitor",
-        Key::ReaderBack => "Voltar à biblioteca",
+        Key::ReaderBack | Key::SettingsBackToLibrary => "Voltar à biblioteca",
         Key::ReaderLoading => "Abrindo quadrinho…",
         Key::ReaderOpenFailed => "Não foi possível abrir este quadrinho",
-        Key::ReaderPrev => "Anterior",
-        Key::ReaderNext => "Próxima",
-        Key::ReaderSinglePage => "1 página",
-        Key::ReaderTwoPage => "2 páginas",
-        Key::ReaderLtr => "Esq→Dir",
-        Key::ReaderRtl => "Dir→Esq",
-        Key::ReaderFitHeight | Key::SettingsFitHeight => "Ajustar altura",
-        Key::ReaderFitWidth | Key::SettingsFitWidth => "Ajustar largura",
-        Key::ReaderOriginal | Key::SettingsOriginal => "Original",
-        Key::ReaderControls => "Controles",
+
+
+
+
+
+
+        Key::SettingsFitHeight => "Ajustar altura",
+        Key::SettingsFitWidth => "Ajustar largura",
+        Key::SettingsOriginal => "Original",
+
         Key::ReaderFullscreen => "Tela cheia",
         Key::ReaderExitFullscreen => "Sair da tela cheia",
-        Key::ReaderAutoLevels => "Níveis auto",
-        Key::ReaderAutoContrast => "Contraste auto",
-        Key::ReaderAutoMatte => "Matte auto",
-        Key::ReaderScalingNothing => "Escala: GPU",
-        Key::ReaderScalingLanczos => "Escala: Lanczos3",
-        Key::ReaderScalingMitchell => "Escala: Mitchell",
-        Key::SettingsTitle => "Ajustes do app",
-        Key::SettingsGeneral => "Geral",
+
+
+
+
+
+
+
         Key::SettingsReading | Key::SettingsReadingTitle => "Leitura",
         Key::SettingsImage => "Imagem",
         Key::SettingsAppearance | Key::SettingsAppearanceTitle => "Aparência",
-        Key::SettingsUpdates => "Atualizações",
-        Key::SettingsSubtitle => "Biblioteca, leitura, imagem, aparência e atualizações.",
+
+
         Key::SettingsGeneralTitle => "Biblioteca e geral",
         Key::SettingsGeneralBody => {
             "Escolha a pasta da biblioteca, o layout padrão e o idioma da interface."
@@ -828,6 +772,9 @@ fn pt_br(key: Key) -> &'static str {
         Key::SettingsAutoLevels => "Níveis automáticos",
         Key::SettingsAutoContrast => "Contraste automático (CLAHE)",
         Key::SettingsAutoMatte => "Matte automático da página",
+        Key::SettingsAutoLevelsCaption => "Estica os tons da página para usar toda a faixa.",
+        Key::SettingsAutoContrastCaption => "Aumenta o contraste local em digitalizações fracas.",
+        Key::SettingsAutoMatteCaption => "Preenche as bordas restantes com a cor do papel detectada.",
         Key::SettingsAppearanceBody => "Tema, paletas, cor de destaque e densidade.",
         Key::SettingsThemeMode => "Modo do tema",
         Key::SettingsThemeLight => "Claro",
@@ -838,7 +785,7 @@ fn pt_br(key: Key) -> &'static str {
         Key::SettingsPalettePaper => "Papel",
         Key::SettingsPaletteWarm => "Quente",
         Key::SettingsPaletteNight => "Noite",
-        Key::SettingsPaletteOled => "Oled",
+        Key::SettingsPaletteOled => "OLED",
         Key::SettingsAccent => "Cor de destaque",
         Key::SettingsAccentCobalt => "Cobalto",
         Key::SettingsAccentCoral => "Coral",
@@ -859,6 +806,7 @@ fn pt_br(key: Key) -> &'static str {
         Key::SettingsGithubRepo => "Abrir repositório no GitHub",
         Key::SettingsCheckNow => "Verificar atualizações",
         Key::SettingsCheckOnStartup => "Verificar atualizações ao iniciar",
+        Key::SettingsCheckOnStartupCaption => "Procura um AppImage mais novo ao abrir o Pelta.",
         Key::SettingsStatusIdle => "Nenhuma verificação foi feita ainda.",
         Key::SettingsStatusChecking => "Consultando o GitHub Releases…",
         Key::SettingsStatusUpToDate => "Você está em dia",
@@ -897,20 +845,20 @@ fn es(key: Key) -> &'static str {
         Key::SidebarFoldersEmpty => "Las carpetas aparecen después de explorar la biblioteca.",
         Key::SidebarAddComic => "Añadir cómic",
         Key::SidebarOpenFile => "Abrir archivo",
-        Key::SidebarSettings => "Ajustes",
-        Key::LibraryTitle => "Tu biblioteca",
+        Key::SidebarSettings | Key::SettingsTitle => "Ajustes",
+
         Key::LibraryPlaceholder => "Suelta cómics en esta ventana, o usa Añadir cómics.",
         Key::LibraryContinuePlaceholder => "Los cómics en curso aparecerán aquí.",
         Key::LibrarySearchPlaceholder => "Buscar títulos",
-        Key::LibrarySortRecent => "Recientes",
-        Key::LibrarySortAz => "A-Z",
-        Key::LibraryFilterInProgress => "En curso",
-        Key::LibraryFilterUnread | Key::LibraryUnread => "Sin leer",
+
+
+
+        Key::LibraryUnread => "Sin leer",
         Key::LibraryAddComics => "Añadir cómics",
         Key::LibraryNewFolder | Key::LibraryNewFolderTitle => "Nueva carpeta",
-        Key::LibraryRescan => "Reexplorar",
-        Key::LibraryOpenFile => "Abrir archivo...",
-        Key::LibraryScanning => "Explorando la biblioteca y cargando portadas...",
+
+
+        Key::LibraryScanning => "Explorando la biblioteca y cargando portadas…",
         Key::LibraryEmptyTitle => "Aún no hay cómics aquí",
         Key::LibraryEmptyBody => "Añade archivos CBZ, CBR o CBT, o suéltalos en esta ventana.",
         Key::LibraryChooseFolder => "Elegir carpeta de la biblioteca",
@@ -937,35 +885,35 @@ fn es(key: Key) -> &'static str {
         Key::LibraryContinueEmpty => "Nada en curso",
         Key::LibraryNoMatches => "Ningún cómic coincide con esta búsqueda.",
         Key::LibraryNoSupportedFiles => "Suelta archivos CBZ, CBR o CBT para añadirlos.",
+        Key::LibraryClearSearch => "Borrar búsqueda",
         Key::ReaderTitle => "Lector",
-        Key::ReaderBack => "Volver a la biblioteca",
+        Key::ReaderBack | Key::SettingsBackToLibrary => "Volver a la biblioteca",
         Key::ReaderLoading => "Abriendo cómic…",
         Key::ReaderOpenFailed => "No se pudo abrir este cómic",
-        Key::ReaderPrev => "Anterior",
-        Key::ReaderNext => "Siguiente",
-        Key::ReaderSinglePage => "1 página",
-        Key::ReaderTwoPage => "2 páginas",
-        Key::ReaderLtr => "Izq→Der",
-        Key::ReaderRtl => "Der→Izq",
-        Key::ReaderFitHeight | Key::SettingsFitHeight => "Ajustar alto",
-        Key::ReaderFitWidth | Key::SettingsFitWidth => "Ajustar ancho",
-        Key::ReaderOriginal | Key::SettingsOriginal => "Original",
-        Key::ReaderControls => "Controles",
+
+
+
+
+
+
+        Key::SettingsFitHeight => "Ajustar alto",
+        Key::SettingsFitWidth => "Ajustar ancho",
+        Key::SettingsOriginal => "Original",
+
         Key::ReaderFullscreen => "Pantalla completa",
         Key::ReaderExitFullscreen => "Salir de pantalla completa",
-        Key::ReaderAutoLevels => "Niveles auto",
-        Key::ReaderAutoContrast => "Contraste auto",
-        Key::ReaderAutoMatte => "Mate auto",
-        Key::ReaderScalingNothing => "Escala: GPU",
-        Key::ReaderScalingLanczos => "Escala: Lanczos3",
-        Key::ReaderScalingMitchell => "Escala: Mitchell",
-        Key::SettingsTitle => "Ajustes de la app",
-        Key::SettingsGeneral => "General",
+
+
+
+
+
+
+
         Key::SettingsReading | Key::SettingsReadingTitle => "Lectura",
         Key::SettingsImage => "Imagen",
         Key::SettingsAppearance | Key::SettingsAppearanceTitle => "Apariencia",
-        Key::SettingsUpdates => "Actualizaciones",
-        Key::SettingsSubtitle => "Biblioteca, lectura, imagen, apariencia y actualizaciones.",
+
+
         Key::SettingsGeneralTitle => "Biblioteca y general",
         Key::SettingsGeneralBody => {
             "Elige la carpeta de la biblioteca, el diseño predeterminado y el idioma."
@@ -1001,6 +949,9 @@ fn es(key: Key) -> &'static str {
         Key::SettingsAutoLevels => "Niveles automáticos",
         Key::SettingsAutoContrast => "Contraste automático (CLAHE)",
         Key::SettingsAutoMatte => "Mate automático de página",
+        Key::SettingsAutoLevelsCaption => "Estira los tonos de la página para usar todo el rango.",
+        Key::SettingsAutoContrastCaption => "Aumenta el contraste local en escaneos tenues.",
+        Key::SettingsAutoMatteCaption => "Rellena los bordes restantes con el color de papel detectado.",
         Key::SettingsAppearanceBody => "Tema, paletas, color de acento y densidad.",
         Key::SettingsThemeMode => "Modo del tema",
         Key::SettingsThemeLight => "Claro",
@@ -1011,7 +962,7 @@ fn es(key: Key) -> &'static str {
         Key::SettingsPalettePaper => "Papel",
         Key::SettingsPaletteWarm => "Cálido",
         Key::SettingsPaletteNight => "Noche",
-        Key::SettingsPaletteOled => "Oled",
+        Key::SettingsPaletteOled => "OLED",
         Key::SettingsAccent => "Color de acento",
         Key::SettingsAccentCobalt => "Cobalto",
         Key::SettingsAccentCoral => "Coral",
@@ -1032,6 +983,7 @@ fn es(key: Key) -> &'static str {
         Key::SettingsGithubRepo => "Abrir repositorio en GitHub",
         Key::SettingsCheckNow => "Buscar actualizaciones",
         Key::SettingsCheckOnStartup => "Buscar actualizaciones al iniciar",
+        Key::SettingsCheckOnStartupCaption => "Busca un AppImage más nuevo al abrir Pelta.",
         Key::SettingsStatusIdle => "Aún no se ha buscado una actualización.",
         Key::SettingsStatusChecking => "Consultando GitHub Releases…",
         Key::SettingsStatusUpToDate => "Estás al día",
@@ -1059,6 +1011,6 @@ mod tests {
                 );
             }
         }
-        assert_eq!(ALL_KEYS.len(), 168);
+        assert_eq!(ALL_KEYS.len(), 148);
     }
 }

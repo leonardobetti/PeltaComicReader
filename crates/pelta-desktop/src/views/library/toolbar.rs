@@ -1,14 +1,16 @@
-//! Artcraft-style library toolbar: breadcrumbs, search, pills, and actions.
+//! Minimal library toolbar: breadcrumbs, search, layout toggle, and Add Comics.
 
 use gpui::ElementInputHandler;
 use gpui::{
     canvas, div, px, rgb, AnyElement, Context, Entity, FocusHandle, FontWeight, InteractiveElement,
     IntoElement, ParentElement, SharedString, StatefulInteractiveElement, Styled, Window,
 };
+use gpui_kit::assets::IconName;
 
-use super::{BrowsePill, InputTarget};
+use super::InputTarget;
 use crate::app::PeltaApp;
 use crate::i18n::{t, Key};
+use crate::icons::icon;
 use crate::prefs::LibraryLayout;
 use crate::theme::ThemePalette;
 
@@ -40,13 +42,9 @@ pub(crate) fn render(
                 .text_color(rgb(if is_last {
                     palette.text
                 } else {
-                    palette.accent
+                    palette.accent_text
                 }))
-                .font_weight(if is_last {
-                    FontWeight::SEMIBOLD
-                } else {
-                    FontWeight::NORMAL
-                })
+                .font_weight(FontWeight::MEDIUM)
                 .on_click(cx.listener(move |this, _, _, cx| {
                     if rel.is_empty() {
                         this.show_library(cx);
@@ -58,6 +56,12 @@ pub(crate) fn render(
         );
     }
 
+    let scanning_label = if app.library_view.is_scanning {
+        t(lang, Key::LibraryScanning)
+    } else {
+        ""
+    };
+
     div()
         .flex()
         .flex_col()
@@ -65,102 +69,44 @@ pub(crate) fn render(
         .px(px(24.0))
         .pt(px(20.0))
         .pb(px(12.0))
-        .child(
-            div()
-                .text_xl()
-                .font_weight(FontWeight::SEMIBOLD)
-                .child(t(lang, Key::LibraryTitle)),
-        )
         .child(crumb_row)
         .child(
             div()
-                .text_sm()
-                .text_color(rgb(palette.text_muted))
-                .child(t(lang, Key::LibraryPlaceholder)),
-        )
-        .child(
-            div()
                 .flex()
-                .flex_wrap()
                 .items_center()
                 .gap(px(8.0))
                 .child(search_box(app, palette, cx))
-                .child(pill(
-                    "pill-recent",
-                    t(lang, Key::LibrarySortRecent),
-                    if app.library_view.active_pill() == BrowsePill::Recent {
-                        PillState::Active
-                    } else {
-                        PillState::Idle
-                    },
-                    palette,
-                    cx.listener(|this, _, _, cx| this.apply_library_pill(BrowsePill::Recent, cx)),
-                ))
-                .child(pill(
-                    "pill-az",
-                    t(lang, Key::LibrarySortAz),
-                    if app.library_view.active_pill() == BrowsePill::TitleAsc {
-                        PillState::Active
-                    } else {
-                        PillState::Idle
-                    },
-                    palette,
-                    cx.listener(|this, _, _, cx| this.apply_library_pill(BrowsePill::TitleAsc, cx)),
-                ))
-                .child(pill(
-                    "pill-progress",
-                    t(lang, Key::LibraryFilterInProgress),
-                    if app.library_view.active_pill() == BrowsePill::InProgress {
-                        PillState::Active
-                    } else {
-                        PillState::Idle
-                    },
-                    palette,
-                    cx.listener(|this, _, _, cx| {
-                        this.apply_library_pill(BrowsePill::InProgress, cx);
-                    }),
-                ))
-                .child(pill(
-                    "pill-unread",
-                    t(lang, Key::LibraryFilterUnread),
-                    if app.library_view.active_pill() == BrowsePill::Unread {
-                        PillState::Active
-                    } else {
-                        PillState::Idle
-                    },
-                    palette,
-                    cx.listener(|this, _, _, cx| this.apply_library_pill(BrowsePill::Unread, cx)),
-                ))
                 .child(layout_toggle(app, palette, cx))
+                .child(
+                    div()
+                        .w(px(220.0))
+                        .h(px(40.0))
+                        .flex()
+                        .items_center()
+                        .overflow_hidden()
+                        .text_sm()
+                        .text_color(rgb(palette.accent_text))
+                        .child(scanning_label),
+                )
                 .child(div().flex_1())
-                .child(action_button(
-                    "tb-add",
-                    t(lang, Key::LibraryAddComics),
-                    palette,
-                    ButtonKind::Primary,
-                    cx.listener(|this, _, _, cx| this.add_comics(cx)),
-                ))
-                .child(action_button(
-                    "tb-new-folder",
-                    t(lang, Key::LibraryNewFolder),
-                    palette,
-                    ButtonKind::Secondary,
-                    cx.listener(|this, _, window, cx| this.open_new_folder_dialog(window, cx)),
-                ))
-                .child(action_button(
-                    "tb-rescan",
-                    t(lang, Key::LibraryRescan),
-                    palette,
-                    ButtonKind::Secondary,
-                    cx.listener(|this, _, _, cx| this.rescan_library(cx)),
-                ))
-                .child(action_button(
-                    "tb-open",
-                    t(lang, Key::LibraryOpenFile),
-                    palette,
-                    ButtonKind::Secondary,
-                    cx.listener(|this, _, _, cx| this.open_file(cx)),
-                )),
+                .child(
+                    div()
+                        .id("tb-new-folder")
+                        .h(px(40.0))
+                        .px(px(12.0))
+                        .flex()
+                        .items_center()
+                        .rounded(px(8.0))
+                        .text_sm()
+                        .text_color(rgb(palette.text_muted))
+                        .cursor_pointer()
+                        .hover(|style| style.bg(rgb(palette.surface_hover)))
+                        .on_click(cx.listener(|this, _, window, cx| {
+                            this.open_new_folder_dialog(window, cx);
+                        }))
+                        .child(t(lang, Key::LibraryNewFolder)),
+                )
+                .child(add_comics_button(lang, palette, cx)),
         )
 }
 
@@ -171,15 +117,8 @@ pub(crate) enum ButtonKind {
     Primary,
     /// Quiet surface fill.
     Secondary,
-}
-
-/// Whether a pill is the current choice.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-enum PillState {
-    /// Selected pill.
-    Active,
-    /// Unselected pill.
-    Idle,
+    /// Destructive fill.
+    Danger,
 }
 
 /// Placeholder versus typed text.
@@ -211,11 +150,14 @@ pub(crate) fn action_button(
     let (bg, fg, border) = match kind {
         ButtonKind::Primary => (palette.accent, palette.accent_fg, palette.accent),
         ButtonKind::Secondary => (palette.surface, palette.text, palette.border),
+        ButtonKind::Danger => (palette.danger, contrasting_on(palette.danger), palette.danger),
     };
     div()
         .id(id)
+        .h(px(40.0))
         .px(px(12.0))
-        .py(px(8.0))
+        .flex()
+        .items_center()
         .rounded(px(8.0))
         .bg(rgb(bg))
         .text_color(rgb(fg))
@@ -226,30 +168,35 @@ pub(crate) fn action_button(
         .child(label)
 }
 
-fn pill(
-    id: &'static str,
-    label: &'static str,
-    state: PillState,
+fn contrasting_on(color: u32) -> u32 {
+    if crate::theme::relative_luminance(color) > 0.179 {
+        0x0016_1614
+    } else {
+        0x00ff_ffff
+    }
+}
+
+fn add_comics_button(
+    lang: crate::prefs::Language,
     palette: ThemePalette,
-    on_click: impl Fn(&gpui::ClickEvent, &mut Window, &mut gpui::App) + 'static,
+    cx: &mut Context<'_, PeltaApp>,
 ) -> impl IntoElement {
-    let (bg, fg, border) = match state {
-        PillState::Active => (palette.accent, palette.accent_fg, palette.accent),
-        PillState::Idle => (palette.surface, palette.text, palette.border),
-    };
     div()
-        .id(id)
-        .px(px(10.0))
-        .py(px(6.0))
-        .rounded(px(999.0))
-        .bg(rgb(bg))
-        .text_color(rgb(fg))
-        .border_1()
-        .border_color(rgb(border))
+        .id("tb-add")
+        .h(px(40.0))
+        .pl(px(12.0))
+        .pr(px(16.0))
+        .flex()
+        .items_center()
+        .gap(px(6.0))
+        .rounded(px(8.0))
+        .bg(rgb(palette.accent))
+        .text_color(rgb(palette.accent_fg))
         .cursor_pointer()
-        .text_sm()
-        .on_click(on_click)
-        .child(label)
+        .hover(|style| style.bg(rgb(palette.accent_hover)))
+        .on_click(cx.listener(|this, _, _, cx| this.add_comics(cx)))
+        .child(icon(IconName::Plus, 16.0, palette.accent_fg))
+        .child(t(lang, Key::LibraryAddComics))
 }
 
 fn layout_toggle(
@@ -257,65 +204,152 @@ fn layout_toggle(
     palette: ThemePalette,
     cx: &mut Context<'_, PeltaApp>,
 ) -> impl IntoElement {
-    let lang = app.prefs.language;
     div()
         .flex()
-        .gap(px(4.0))
-        .child(pill(
+        .h(px(40.0))
+        .rounded(px(8.0))
+        .border_1()
+        .border_color(rgb(palette.border))
+        .overflow_hidden()
+        .child(layout_icon_button(
             "layout-grid",
-            t(lang, Key::OnboardingLayoutGrid),
-            if app.prefs.library_layout == LibraryLayout::Grid {
-                PillState::Active
-            } else {
-                PillState::Idle
-            },
+            IconName::LayoutGrid,
+            layout_state(app.prefs.library_layout, LibraryLayout::Grid),
             palette,
             cx.listener(|this, _, _, cx| this.persist_library_layout(LibraryLayout::Grid, cx)),
         ))
-        .child(pill(
+        .child(layout_icon_button(
             "layout-list",
-            t(lang, Key::OnboardingLayoutList),
-            if app.prefs.library_layout == LibraryLayout::List {
-                PillState::Active
-            } else {
-                PillState::Idle
-            },
+            IconName::List,
+            layout_state(app.prefs.library_layout, LibraryLayout::List),
             palette,
             cx.listener(|this, _, _, cx| this.persist_library_layout(LibraryLayout::List, cx)),
         ))
+}
+
+/// Whether a layout toggle is the current library layout.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum LayoutToggle {
+    /// This layout is selected.
+    Active,
+    /// This layout is not selected.
+    Idle,
+}
+
+fn layout_state(current: LibraryLayout, candidate: LibraryLayout) -> LayoutToggle {
+    if current == candidate {
+        LayoutToggle::Active
+    } else {
+        LayoutToggle::Idle
+    }
+}
+
+fn layout_icon_button(
+    id: &'static str,
+    glyph: IconName,
+    state: LayoutToggle,
+    palette: ThemePalette,
+    on_click: impl Fn(&gpui::ClickEvent, &mut Window, &mut gpui::App) + 'static,
+) -> impl IntoElement {
+    let (bg, fg) = if state == LayoutToggle::Active {
+        (palette.surface_elevated, palette.text)
+    } else {
+        (palette.surface, palette.text_muted)
+    };
+    div()
+        .id(id)
+        .w(px(40.0))
+        .h(px(40.0))
+        .flex()
+        .items_center()
+        .justify_center()
+        .bg(rgb(bg))
+        .cursor_pointer()
+        .hover(|style| style.bg(rgb(palette.surface_hover)))
+        .on_click(on_click)
+        .child(icon(glyph, 16.0, fg))
 }
 
 fn search_box(app: &PeltaApp, palette: ThemePalette, cx: &mut Context<'_, PeltaApp>) -> AnyElement {
     let lang = app.prefs.language;
     let query = app.library_view.search_query.clone();
     let placeholder = t(lang, Key::LibrarySearchPlaceholder);
-    let display = if query.is_empty() {
+    let empty = query.is_empty();
+    let display = if empty {
         placeholder.to_owned()
     } else {
         query
     };
-    let tone = if app.library_view.search_query.is_empty() {
-        TextTone::Muted
+    let color = if empty {
+        palette.text_muted
     } else {
-        TextTone::Normal
+        palette.text
     };
-    let focus_state = if app.library_view.input_target == InputTarget::Search {
-        FieldFocus::Active
+    let border = if app.library_view.input_target == InputTarget::Search {
+        palette.accent
     } else {
-        FieldFocus::Idle
+        palette.border
     };
-    text_field(TextField {
-        id: "library-search",
-        display,
-        tone,
-        palette,
-        focus: app.search_focus(cx),
-        focus_state,
-        view: cx.entity(),
-        on_click: cx.listener(|this, _, window, cx| this.focus_search(window, cx)),
-        on_key: cx.listener(|this, event, _, cx| this.on_library_key(event, cx)),
-    })
-    .into_any_element()
+    let focus = app.search_focus(cx);
+    let focus_for_paint = focus.clone();
+    let view = cx.entity();
+    let mut field = div()
+        .id("library-search")
+        .relative()
+        .h(px(40.0))
+        .min_w(px(220.0))
+        .flex_1()
+        .flex()
+        .items_center()
+        .gap(px(8.0))
+        .px(px(12.0))
+        .rounded(px(8.0))
+        .overflow_hidden()
+        .bg(rgb(palette.surface))
+        .border_1()
+        .border_color(rgb(border))
+        .text_color(rgb(color))
+        .track_focus(&focus)
+        .cursor_pointer()
+        .on_click(cx.listener(|this, _, window, cx| this.focus_search(window, cx)))
+        .on_key_down(cx.listener(|this, event, _, cx| this.on_library_key(event, cx)))
+        .child(icon(IconName::Search, 16.0, palette.text_muted))
+        .child(div().flex_1().min_w_0().truncate().child(display))
+        .child(
+            canvas(
+                |_, _, _| {},
+                move |bounds, (), window, cx| {
+                    window.handle_input(
+                        &focus_for_paint,
+                        ElementInputHandler::new(bounds, view.clone()),
+                        cx,
+                    );
+                },
+            )
+            .absolute()
+            .inset_0(),
+        );
+    if !empty {
+        field = field.child(
+            div()
+                .id("library-search-clear")
+                .w(px(28.0))
+                .h(px(28.0))
+                .flex()
+                .items_center()
+                .justify_center()
+                .rounded(px(6.0))
+                .cursor_pointer()
+                .hover(|style| style.bg(rgb(palette.surface_hover)))
+                .on_click(cx.listener(|this, event, _, cx| {
+                    cx.stop_propagation();
+                    this.clear_library_search(cx);
+                    let _ = event;
+                }))
+                .child(icon(IconName::X, 14.0, palette.text_muted)),
+        );
+    }
+    field.into_any_element()
 }
 
 /// Shared single-line text field with IME canvas.
@@ -361,8 +395,10 @@ where
         .relative()
         .min_w(px(220.0))
         .flex_1()
+        .h(px(40.0))
         .px(px(12.0))
-        .py(px(8.0))
+        .flex()
+        .items_center()
         .rounded(px(8.0))
         .bg(rgb(field.palette.surface))
         .border_1()

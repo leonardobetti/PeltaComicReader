@@ -3,7 +3,9 @@
 use gpui::{div, px, Context, IntoElement, ParentElement, Styled};
 use pelta_core::ScalingMode;
 
-use super::{card, chip, chip_row, field_label, section_intro, ChipState};
+use super::{
+    card, chip, chip_row, field_label, section_intro, toggle_row, ChipState, ToggleState,
+};
 use crate::app::PeltaApp;
 use crate::i18n::{t, Key};
 use crate::theme::ThemePalette;
@@ -72,35 +74,38 @@ pub(super) fn render(
         )
         .child(
             card(palette)
-                .child(chip(
+                .child(toggle_row(
                     "settings-auto-levels",
                     t(lang, Key::SettingsAutoLevels),
+                    t(lang, Key::SettingsAutoLevelsCaption),
                     if app.settings.image.auto_levels {
-                        ChipState::Active
+                        ToggleState::On
                     } else {
-                        ChipState::Idle
+                        ToggleState::Off
                     },
                     palette,
                     cx.listener(|this, _, _, cx| this.toggle_reader_auto_levels(cx)),
                 ))
-                .child(chip(
+                .child(toggle_row(
                     "settings-auto-contrast",
                     t(lang, Key::SettingsAutoContrast),
+                    t(lang, Key::SettingsAutoContrastCaption),
                     if app.settings.image.auto_contrast {
-                        ChipState::Active
+                        ToggleState::On
                     } else {
-                        ChipState::Idle
+                        ToggleState::Off
                     },
                     palette,
                     cx.listener(|this, _, _, cx| this.toggle_reader_auto_contrast(cx)),
                 ))
-                .child(chip(
+                .child(toggle_row(
                     "settings-auto-matte",
                     t(lang, Key::SettingsAutoMatte),
+                    t(lang, Key::SettingsAutoMatteCaption),
                     if app.settings.image.auto_matte {
-                        ChipState::Active
+                        ToggleState::On
                     } else {
-                        ChipState::Idle
+                        ToggleState::Off
                     },
                     palette,
                     cx.listener(|this, _, _, cx| this.toggle_reader_auto_matte(cx)),

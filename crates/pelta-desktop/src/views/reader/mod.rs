@@ -8,28 +8,31 @@
 )]
 
 mod canvas;
-mod controls;
 mod hud;
 
+use std::cell::Cell;
 use std::collections::HashMap;
+use std::rc::Rc;
 use std::sync::Arc;
 use std::time::Duration;
 
 use gpui::{
-    div, px, rgb, rgba, Context, InteractiveElement, IntoElement, KeyDownEvent, MouseButton,
-    MouseDownEvent, MouseMoveEvent, MouseUpEvent, ParentElement, RenderImage, ScrollDelta,
-    ScrollEvent, Styled, Window,
+    div, px, rgb, rgba, Bounds, Context, InteractiveElement, IntoElement, KeyDownEvent, MouseButton,
+    MouseDownEvent, MouseMoveEvent, MouseUpEvent, ParentElement, Pixels, RenderImage, ScrollDelta,
+    ScrollEvent, StatefulInteractiveElement, Styled, Window,
 };
+use gpui_kit::assets::IconName;
 use image::{Frame, RgbaImage};
 use pelta_core::{
     decode_rgba, detect_page, detect_spread, display_pages, next_anchor, prev_anchor,
     process_decoded_rgba, step_visual_left, step_visual_right, view_for_page, AppSettings, CacheKey,
     ComicArchive, FitMode, ImageProcessingSettings, PageView, ProcessCache, ProcessedPage,
-    ReadingDirection, ReadingMode, Rgb, ScalingMode,
+    ReadingDirection, ReadingMode, Rgb,
 };
 
 use crate::app::PeltaApp;
 use crate::i18n::{t, Key};
+use crate::icons::icon;
 use crate::nav::ComicSource;
 use crate::theme::ThemePalette;
 
@@ -75,15 +78,6 @@ pub(crate) enum HudVisibility {
     Hidden,
 }
 
-/// Reader settings popover.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(crate) enum ControlsPopover {
-    /// Popover is closed.
-    Closed,
-    /// Popover is open.
-    Open,
-}
-
 /// Progress write payload persisted to SQLite.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) struct ProgressPayload {
@@ -106,8 +100,6 @@ pub(crate) struct ReaderState {
     pub(crate) pan_offset: (f32, f32),
     /// HUD overlay visibility.
     pub(crate) hud: HudVisibility,
-    /// Settings popover.
-    pub(crate) controls: ControlsPopover,
 }
 
 impl ReaderState {
@@ -120,7 +112,6 @@ impl ReaderState {
             zoom: ZOOM_DEFAULT,
             pan_offset: (0.0, 0.0),
             hud: HudVisibility::Visible,
-            controls: ControlsPopover::Closed,
         }
     }
 
@@ -290,6 +281,8 @@ pub(crate) struct ReaderSession {
     pub(crate) generation: u64,
     /// Token so a slower earlier page reload cannot overwrite a later turn.
     pub(crate) reload_generation: u64,
+    /// Last painted scrubber track bounds, used for accurate click mapping.
+    pub(crate) scrubber_bounds: Rc<Cell<Option<Bounds<Pixels>>>>,
 }
 
 impl std::fmt::Debug for ReaderSession {
@@ -324,6 +317,7 @@ impl ReaderSession {
             drag: None,
             generation,
             reload_generation: 0,
+            scrubber_bounds: Rc::new(Cell::new(None)),
         }
     }
 
@@ -380,6 +374,33 @@ pub(crate) fn progress_payload(anchor_page: usize, page_count: usize) -> Progres
         current_page: u32::try_from(anchor_page).unwrap_or(u32::MAX),
         page_count: u32::try_from(page_count).unwrap_or(u32::MAX),
     }
+}
+
+/// Reading progress as a whole-number percent of pages seen.
+#[must_use]
+pub(crate) fn reading_percent(anchor: usize, count: usize) -> u32 {
+    if count == 0 {
+        0
+    } else {
+        let current = u32_to_f32(u32::try_from(anchor.saturating_add(1)).unwrap_or(u32::MAX));
+        let total = u32_to_f32(u32::try_from(count).unwrap_or(u32::MAX));
+        (current / total * 100.0).round() as u32
+    }
+}
+
+/// Map a window x-position onto a 0-based page using the painted scrubber track.
+#[must_use]
+pub(crate) fn page_from_scrubber_x(x: f32, bounds: Bounds<Pixels>, count: usize) -> usize {
+    if count == 0 {
+        return 0;
+    }
+    let left = f32::from(bounds.origin.x);
+    let width = f32::from(bounds.size.width).max(1.0);
+    let ratio = ((x - left) / width).clamp(0.0, 1.0);
+    let last = count.saturating_sub(1);
+    let last_f = f32::from(u16::try_from(last).unwrap_or(u16::MAX));
+    let page = (ratio * last_f).round();
+    usize::from(u16::try_from(page as i32).unwrap_or(0)).min(last)
 }
 
 /// Map a click x-position onto a hotspot.
@@ -834,31 +855,18 @@ pub(crate) fn render(
     let viewport = window.viewport_size();
     let viewport_size = (f32::from(viewport.width), f32::from(viewport.height));
     let Some(session) = app.reader.as_ref() else {
-        return div()
-            .size_full()
-            .flex()
-            .items_center()
-            .justify_center()
-            .child(t(lang, Key::ReaderLoading))
-            .into_any_element();
+        return reader_status_view(app, palette, t(lang, Key::ReaderLoading), cx).into_any_element();
     };
 
     match &session.status {
         LoadStatus::Failed(message) => {
             canvas::error_view(app, palette, message, cx).into_any_element()
         }
-        LoadStatus::Loading => div()
-            .size_full()
-            .flex()
-            .items_center()
-            .justify_center()
-            .bg(rgb(palette.bg))
-            .text_color(rgb(palette.text))
-            .child(t(lang, Key::ReaderLoading))
-            .into_any_element(),
+        LoadStatus::Loading => {
+            reader_status_view(app, palette, t(lang, Key::ReaderLoading), cx).into_any_element()
+        }
         LoadStatus::Ready => {
-            let hud_visible = session.state.hud == HudVisibility::Visible
-                || session.state.controls == ControlsPopover::Open;
+            let hud_visible = session.state.hud == HudVisibility::Visible;
             let mut root = div()
                 .id("reader-root")
                 .relative()
@@ -889,12 +897,57 @@ pub(crate) fn render(
                     .child(hud::top_bar(app, palette, window, cx))
                     .child(hud::bottom_bar(app, palette, cx));
             }
-            if session.state.controls == ControlsPopover::Open {
-                root = root.child(controls::render(app, palette, cx));
-            }
             root.into_any_element()
         }
     }
+}
+
+fn reader_status_view(
+    app: &PeltaApp,
+    palette: ThemePalette,
+    message: &'static str,
+    cx: &mut Context<'_, PeltaApp>,
+) -> impl IntoElement {
+    let lang = app.prefs.language;
+    div()
+        .id("reader-loading")
+        .size_full()
+        .flex()
+        .flex_col()
+        .items_center()
+        .justify_center()
+        .gap(px(16.0))
+        .bg(rgb(palette.bg))
+        .text_color(rgb(palette.text))
+        .track_focus(&app.reader_focus_handle(cx))
+        .on_key_down(cx.listener(|this, event: &KeyDownEvent, window, cx| {
+            this.on_reader_key(event, window, cx);
+        }))
+        .child(message)
+        .child(reader_back_button(lang, palette, cx))
+}
+
+/// Shared Back control for loading and error reader states.
+pub(crate) fn reader_back_button(
+    lang: crate::prefs::Language,
+    palette: ThemePalette,
+    cx: &mut Context<'_, PeltaApp>,
+) -> impl IntoElement {
+    div()
+        .id("reader-status-back")
+        .min_h(px(40.0))
+        .px(px(12.0))
+        .flex()
+        .items_center()
+        .gap(px(6.0))
+        .rounded(px(8.0))
+        .bg(rgb(palette.accent))
+        .text_color(rgb(palette.accent_fg))
+        .cursor_pointer()
+        .hover(|style| style.bg(rgb(palette.accent_hover)))
+        .on_click(cx.listener(|this, _, _, cx| this.close_reader(cx)))
+        .child(icon(IconName::ArrowLeft, 16.0, palette.accent_fg))
+        .child(t(lang, Key::ReaderBack))
 }
 
 /// Handle reader keyboard shortcuts.
@@ -913,7 +966,13 @@ pub(crate) fn handle_key(
         "home" => app.reader_first(cx),
         "end" => app.reader_last(cx),
         "f" | "f11" => app.toggle_reader_fullscreen(window, cx),
-        "escape" => app.close_reader(cx),
+        "escape" => {
+            if window.is_fullscreen() {
+                window.toggle_fullscreen();
+            } else {
+                app.close_reader(cx);
+            }
+        }
         "=" | "+" | "plus" => app.reader_zoom_by(ZOOM_STEP, cx),
         "-" | "minus" => app.reader_zoom_by(-ZOOM_STEP, cx),
         "0" => app.reader_reset_zoom(cx),
@@ -985,44 +1044,6 @@ pub(crate) fn handle_mouse_down(
     }
 }
 
-/// Cycle helper used by HUD toggles.
-#[must_use]
-pub(crate) fn next_fit(fit: FitMode) -> FitMode {
-    match fit {
-        FitMode::FitHeight => FitMode::FitWidth,
-        FitMode::FitWidth => FitMode::Original,
-        FitMode::Original => FitMode::FitHeight,
-    }
-}
-
-/// Opposite reading mode.
-#[must_use]
-pub(crate) fn toggle_mode(mode: ReadingMode) -> ReadingMode {
-    match mode {
-        ReadingMode::SinglePage => ReadingMode::TwoPageSpreads,
-        ReadingMode::TwoPageSpreads => ReadingMode::SinglePage,
-    }
-}
-
-/// Opposite reading direction.
-#[must_use]
-pub(crate) fn toggle_direction(direction: ReadingDirection) -> ReadingDirection {
-    match direction {
-        ReadingDirection::LeftToRight => ReadingDirection::RightToLeft,
-        ReadingDirection::RightToLeft => ReadingDirection::LeftToRight,
-    }
-}
-
-/// Next resampler in the Nothing → Lanczos3 → Mitchell cycle.
-#[must_use]
-pub(crate) fn next_scaling(scaling: ScalingMode) -> ScalingMode {
-    match scaling {
-        ScalingMode::Nothing => ScalingMode::Lanczos3,
-        ScalingMode::Lanczos3 => ScalingMode::MitchellNetravali,
-        ScalingMode::MitchellNetravali => ScalingMode::Nothing,
-    }
-}
-
 /// Schedule HUD auto-hide after pointer idle.
 pub(crate) fn schedule_hud_hide(app: &mut PeltaApp, cx: &mut Context<'_, PeltaApp>) {
     app.hud_hide_generation = app.hud_hide_generation.saturating_add(1);
@@ -1034,10 +1055,8 @@ pub(crate) fn schedule_hud_hide(app: &mut PeltaApp, cx: &mut Context<'_, PeltaAp
                 return;
             }
             if let Some(session) = app.reader.as_mut() {
-                if session.state.controls == ControlsPopover::Closed {
-                    session.state.hud = HudVisibility::Hidden;
-                    cx.notify();
-                }
+                session.state.hud = HudVisibility::Hidden;
+                cx.notify();
             }
         })
         .ok();
@@ -1150,6 +1169,29 @@ mod tests {
     }
 
     #[test]
+    fn reading_percent_rounds_from_one_based_page() {
+        assert_eq!(reading_percent(0, 0), 0);
+        assert_eq!(reading_percent(0, 1), 100);
+        assert_eq!(reading_percent(0, 10), 10);
+        assert_eq!(reading_percent(4, 10), 50);
+        assert_eq!(reading_percent(9, 10), 100);
+    }
+
+    #[test]
+    fn scrubber_maps_track_edges_to_first_and_last_page() {
+        let track = gpui::Bounds {
+            origin: gpui::point(gpui::px(100.0), gpui::px(0.0)),
+            size: gpui::size(gpui::px(200.0), gpui::px(40.0)),
+        };
+        assert_eq!(page_from_scrubber_x(100.0, track, 11), 0);
+        assert_eq!(page_from_scrubber_x(300.0, track, 11), 10);
+        assert_eq!(page_from_scrubber_x(200.0, track, 11), 5);
+        assert_eq!(page_from_scrubber_x(0.0, track, 11), 0);
+        assert_eq!(page_from_scrubber_x(400.0, track, 11), 10);
+        assert_eq!(page_from_scrubber_x(150.0, track, 0), 0);
+    }
+
+    #[test]
     fn hotspots_split_viewport() {
         assert_eq!(hotspot_at(10.0, 100.0), Hotspot::Left);
         assert_eq!(hotspot_at(50.0, 100.0), Hotspot::Center);
@@ -1176,20 +1218,9 @@ mod tests {
             for key in [
                 Key::ReaderLoading,
                 Key::ReaderOpenFailed,
-                Key::ReaderPrev,
-                Key::ReaderNext,
-                Key::ReaderSinglePage,
-                Key::ReaderTwoPage,
-                Key::ReaderLtr,
-                Key::ReaderRtl,
-                Key::ReaderFitHeight,
-                Key::ReaderFitWidth,
-                Key::ReaderOriginal,
-                Key::ReaderControls,
+                Key::ReaderBack,
                 Key::ReaderFullscreen,
-                Key::ReaderAutoLevels,
-                Key::ReaderAutoContrast,
-                Key::ReaderAutoMatte,
+                Key::ReaderExitFullscreen,
             ] {
                 assert!(!t(lang, key).trim().is_empty(), "{lang:?} {key:?}");
             }

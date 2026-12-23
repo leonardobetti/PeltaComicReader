@@ -2,6 +2,7 @@
 
 mod app;
 mod i18n;
+mod icons;
 mod nav;
 mod prefs;
 mod theme;

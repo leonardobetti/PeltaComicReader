@@ -4,12 +4,12 @@ use std::sync::Arc;
 
 use gpui::{
     div, img, prelude::*, px, rgb, Context, FontWeight, InteractiveElement, IntoElement,
-    MouseButton, MouseDownEvent, ObjectFit, ParentElement, ScrollEvent, StatefulInteractiveElement,
-    Styled,
+    KeyDownEvent, MouseButton, MouseDownEvent, ObjectFit, ParentElement, ScrollEvent, Styled,
 };
 
 use super::{
-    canvas_background, fit_page, handle_mouse_down, handle_scroll, u32_to_f32, DisplayPage,
+    canvas_background, fit_page, handle_mouse_down, handle_scroll, reader_back_button, u32_to_f32,
+    DisplayPage,
 };
 use crate::app::PeltaApp;
 use crate::i18n::{t, Key};
@@ -114,6 +114,10 @@ pub(crate) fn error_view(
         .gap(px(16.0))
         .bg(rgb(palette.bg))
         .text_color(rgb(palette.text))
+        .track_focus(&app.reader_focus_handle(cx))
+        .on_key_down(cx.listener(|this, event: &KeyDownEvent, window, cx| {
+            this.on_reader_key(event, window, cx);
+        }))
         .child(
             div()
                 .text_xl()
@@ -125,16 +129,5 @@ pub(crate) fn error_view(
                 .text_color(rgb(palette.text_muted))
                 .child(message.to_owned()),
         )
-        .child(
-            div()
-                .id("reader-error-back")
-                .cursor_pointer()
-                .px(px(16.0))
-                .py(px(8.0))
-                .rounded(px(8.0))
-                .bg(rgb(palette.accent))
-                .text_color(rgb(palette.accent_fg))
-                .on_click(cx.listener(|this, _, _, cx| this.close_reader(cx)))
-                .child(t(lang, Key::ReaderBack)),
-        )
+        .child(reader_back_button(lang, palette, cx))
 }

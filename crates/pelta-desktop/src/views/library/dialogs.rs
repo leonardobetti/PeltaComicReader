@@ -1,8 +1,8 @@
 //! Modal overlays for New Folder, Move, and Remove to Trash.
 
 use gpui::{
-    div, px, rgb, AnyElement, Context, FontWeight, InteractiveElement, IntoElement, ParentElement,
-    SharedString, StatefulInteractiveElement, Styled,
+    div, px, rgb, AnyElement, Context, FontWeight, InteractiveElement, IntoElement, KeyDownEvent,
+    ParentElement, SharedString, StatefulInteractiveElement, Styled,
 };
 
 use super::toolbar::{action_button, text_field, ButtonKind, FieldFocus, TextField, TextTone};
@@ -19,12 +19,18 @@ pub(crate) fn render(
 ) -> impl IntoElement {
     div()
         .id("library-dialog-backdrop")
+        .occlude()
         .absolute()
         .inset_0()
         .flex()
         .items_center()
         .justify_center()
         .bg(gpui::rgba(0x0000_0080))
+        .track_focus(&app.dialog_focus(cx))
+        .on_key_down(cx.listener(|this, event: &KeyDownEvent, _, cx| {
+            this.on_library_key(event, cx);
+        }))
+        .on_click(cx.listener(|this, _, _, cx| this.cancel_library_dialog(cx)))
         .child(match &app.library_view.dialog {
             LibraryDialog::NewFolder => new_folder_dialog(app, palette, cx),
             LibraryDialog::Move(_) => move_dialog(app, palette, cx),
@@ -33,8 +39,10 @@ pub(crate) fn render(
         })
 }
 
-fn panel(palette: ThemePalette) -> gpui::Div {
+fn panel(palette: ThemePalette, cx: &mut Context<'_, PeltaApp>) -> gpui::Stateful<gpui::Div> {
     div()
+        .id("library-dialog-panel")
+        .occlude()
         .w(px(420.0))
         .flex()
         .flex_col()
@@ -44,6 +52,9 @@ fn panel(palette: ThemePalette) -> gpui::Div {
         .bg(rgb(palette.surface_elevated))
         .border_1()
         .border_color(rgb(palette.border))
+        .on_click(cx.listener(|_, _, _, cx| {
+            cx.stop_propagation();
+        }))
 }
 
 fn new_folder_dialog(
@@ -68,7 +79,7 @@ fn new_folder_dialog(
     } else {
         FieldFocus::Idle
     };
-    panel(palette)
+    panel(palette, cx)
         .child(
             div()
                 .text_lg()
@@ -116,7 +127,7 @@ fn move_dialog(
 ) -> AnyElement {
     let lang = app.prefs.language;
     let LibraryDialog::Move(dialog) = &app.library_view.dialog else {
-        return panel(palette).into_any_element();
+        return panel(palette, cx).into_any_element();
     };
     let mut folder_list = div()
         .id("move-folder-list")
@@ -131,8 +142,10 @@ fn move_dialog(
         folder_list = folder_list.child(
             div()
                 .id(SharedString::from(format!("move-dest-{rel}")))
+                .min_h(px(36.0))
                 .px(px(10.0))
-                .py(px(6.0))
+                .flex()
+                .items_center()
                 .rounded(px(8.0))
                 .bg(rgb(if selected {
                     palette.accent
@@ -167,7 +180,7 @@ fn move_dialog(
     } else {
         FieldFocus::Idle
     };
-    panel(palette)
+    panel(palette, cx)
         .child(
             div()
                 .text_lg()
@@ -222,9 +235,9 @@ fn trash_dialog(
 ) -> AnyElement {
     let lang = app.prefs.language;
     let LibraryDialog::ConfirmTrash(dialog) = &app.library_view.dialog else {
-        return panel(palette).into_any_element();
+        return panel(palette, cx).into_any_element();
     };
-    panel(palette)
+    panel(palette, cx)
         .child(
             div()
                 .text_lg()
@@ -254,7 +267,7 @@ fn trash_dialog(
                     "trash-confirm",
                     t(lang, Key::LibraryTrashConfirm),
                     palette,
-                    ButtonKind::Primary,
+                    ButtonKind::Danger,
                     cx.listener(|this, _, _, cx| this.confirm_trash(cx)),
                 )),
         )

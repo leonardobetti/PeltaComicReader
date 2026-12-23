@@ -6,9 +6,9 @@ use gpui::{
 };
 use pelta_core::{ComicRecord, FolderSummary, LibraryNode};
 
-use super::{page_badge, progress_ratio};
+use super::{card_overflow_menu, list_ellipsis_button, page_badge, progress_ratio};
 use crate::app::PeltaApp;
-use crate::i18n::{t, Key};
+use crate::icons::tabular_nums;
 use crate::theme::ThemePalette;
 
 /// Render compact library rows.
@@ -48,7 +48,7 @@ fn folder_row(
         .border_1()
         .border_color(rgb(palette.border))
         .cursor_pointer()
-        .hover(|style| style.bg(rgb(palette.surface_elevated)))
+        .hover(|style| style.bg(rgb(palette.surface_hover)))
         .on_click(cx.listener(move |this, _, _, cx| {
             this.show_folder(rel.clone(), cx);
         }))
@@ -60,7 +60,7 @@ fn folder_row(
                 .flex_col()
                 .child(
                     div()
-                        .font_weight(FontWeight::SEMIBOLD)
+                        .font_weight(FontWeight::MEDIUM)
                         .child(folder.name.clone()),
                 )
                 .child(
@@ -74,6 +74,7 @@ fn folder_row(
             div()
                 .text_sm()
                 .text_color(rgb(palette.text_muted))
+                .font_features(tabular_nums())
                 .child(folder.item_count.to_string()),
         )
 }
@@ -93,8 +94,10 @@ fn comic_row(
     let rel = comic.rel_path.clone();
     let title = comic.title.clone();
     let folder = parent_folder(&comic.rel_path);
+    let menu_open = app.library_view.open_card_menu == Some(comic_id);
     div()
         .id(SharedString::from(format!("list-comic-{comic_id}")))
+        .relative()
         .flex()
         .items_center()
         .gap(px(12.0))
@@ -103,6 +106,7 @@ fn comic_row(
         .bg(rgb(palette.surface))
         .border_1()
         .border_color(rgb(palette.border))
+        .hover(|style| style.bg(rgb(palette.surface_hover)))
         .child(
             div()
                 .id(SharedString::from(format!("list-open-{comic_id}")))
@@ -112,6 +116,7 @@ fn comic_row(
                 .gap(px(12.0))
                 .cursor_pointer()
                 .on_click(cx.listener(move |this, _, _, cx| {
+                    this.close_card_menu(cx);
                     this.open_library_comic(comic_id, path.clone(), cx);
                 }))
                 .child(list_thumb(thumb, palette, &comic.format))
@@ -123,7 +128,7 @@ fn comic_row(
                         .gap(px(4.0))
                         .child(
                             div()
-                                .font_weight(FontWeight::SEMIBOLD)
+                                .font_weight(FontWeight::MEDIUM)
                                 .truncate()
                                 .child(comic.title.clone()),
                         )
@@ -142,29 +147,29 @@ fn comic_row(
                     div()
                         .text_sm()
                         .text_color(rgb(palette.text_muted))
+                        .font_features(tabular_nums())
                         .child(badge),
                 ),
         )
-        .child(row_button(
-            SharedString::from(format!("list-move-{comic_id}")),
-            t(lang, Key::LibraryMove),
-            palette,
-            cx.listener({
-                let rel = rel.clone();
-                let title = title.clone();
-                move |this, _, _, cx| {
-                    this.open_move_dialog(comic_id, rel.clone(), title.clone(), cx);
-                }
-            }),
-        ))
-        .child(row_button(
-            SharedString::from(format!("list-trash-{comic_id}")),
-            t(lang, Key::LibraryTrash),
-            palette,
-            cx.listener(move |this, _, _, cx| {
-                this.open_trash_dialog(rel.clone(), title.clone(), cx);
-            }),
-        ))
+        .child(
+            div()
+                .relative()
+                .child(list_ellipsis_button(
+                    SharedString::from(format!("list-menu-{comic_id}")),
+                    comic_id,
+                    if menu_open {
+                        super::OverflowMenu::Open
+                    } else {
+                        super::OverflowMenu::Closed
+                    },
+                    cx,
+                ))
+                .when(menu_open, |el| {
+                    el.child(card_overflow_menu(
+                        comic_id, rel, title, palette, lang, cx,
+                    ))
+                }),
+        )
 }
 
 fn parent_folder(rel_path: &str) -> String {
@@ -225,23 +230,4 @@ fn progress_track(ratio: f32, palette: ThemePalette) -> impl IntoElement {
                 .rounded(px(2.0))
                 .bg(rgb(palette.progress_fill)),
         )
-}
-
-fn row_button(
-    id: SharedString,
-    label: &'static str,
-    palette: ThemePalette,
-    on_click: impl Fn(&gpui::ClickEvent, &mut gpui::Window, &mut gpui::App) + 'static,
-) -> impl IntoElement {
-    div()
-        .id(id)
-        .px(px(8.0))
-        .py(px(4.0))
-        .rounded(px(6.0))
-        .border_1()
-        .border_color(rgb(palette.border))
-        .text_xs()
-        .cursor_pointer()
-        .on_click(on_click)
-        .child(label)
 }

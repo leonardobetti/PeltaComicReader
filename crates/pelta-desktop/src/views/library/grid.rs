@@ -3,14 +3,15 @@
 use std::path::PathBuf;
 
 use gpui::{
-    div, img, prelude::*, px, rgb, Context, FontWeight, InteractiveElement, IntoElement, ObjectFit,
-    ParentElement, SharedString, StatefulInteractiveElement, Styled,
+    div, img, prelude::*, px, rgb, rgba, Context, FontWeight, InteractiveElement, IntoElement,
+    ObjectFit, ParentElement, SharedString, StatefulInteractiveElement, Styled,
 };
 use pelta_core::{ComicRecord, FolderSummary, LibraryNode};
 
-use super::{page_badge, progress_ratio};
+use super::{card_overflow_menu, ellipsis_button, page_badge, progress_ratio, OverflowMenu};
 use crate::app::PeltaApp;
 use crate::i18n::{t, Key};
+use crate::icons::tabular_nums;
 use crate::theme::ThemePalette;
 
 const CARD_WIDTH: f32 = 148.0;
@@ -58,8 +59,9 @@ fn folder_card(
         .child(stack_cover(cover, palette, &count))
         .child(
             div()
+                .h(px(36.0))
                 .text_sm()
-                .font_weight(FontWeight::SEMIBOLD)
+                .font_weight(FontWeight::MEDIUM)
                 .line_clamp(2)
                 .child(folder.name.clone()),
         )
@@ -94,7 +96,15 @@ fn stack_cover(cover: Option<PathBuf>, palette: ThemePalette, count: &str) -> im
                 .border_1()
                 .border_color(rgb(palette.border)),
         )
-        .child(cover_face(cover, palette, None, None))
+        .child(cover_face(
+            cover,
+            palette,
+            None,
+            None,
+            CARD_WIDTH - 8.0,
+            COVER_HEIGHT - 8.0,
+            None,
+        ))
         .child(
             div()
                 .absolute()
@@ -106,6 +116,7 @@ fn stack_cover(cover: Option<PathBuf>, palette: ThemePalette, count: &str) -> im
                 .bg(rgb(palette.accent))
                 .text_color(rgb(palette.accent_fg))
                 .text_xs()
+                .font_features(tabular_nums())
                 .child(count.to_owned()),
         )
 }
@@ -125,6 +136,8 @@ fn comic_card(
     let title = comic.title.clone();
     let rel = comic.rel_path.clone();
     let format = comic.format.to_uppercase();
+    let menu_open = app.library_view.open_card_menu == Some(comic_id);
+    let group = SharedString::from(format!("comic-card-{comic_id}"));
     div()
         .w(px(CARD_WIDTH))
         .flex()
@@ -133,10 +146,11 @@ fn comic_card(
         .child(
             div()
                 .id(SharedString::from(format!("comic-{comic_id}")))
+                .group(group.clone())
                 .relative()
                 .cursor_pointer()
-                .hover(|style| style.border_color(rgb(palette.accent)))
                 .on_click(cx.listener(move |this, _, _, cx| {
+                    this.close_card_menu(cx);
                     this.open_library_comic(comic_id, path.clone(), cx);
                 }))
                 .child(cover_face(
@@ -144,14 +158,10 @@ fn comic_card(
                     palette,
                     Some(format),
                     Some(comic.title.clone()),
+                    CARD_WIDTH,
+                    COVER_HEIGHT,
+                    Some(&(ratio, group)),
                 ))
-                .child(
-                    div()
-                        .absolute()
-                        .bottom(px(0.0))
-                        .left(px(0.0))
-                        .child(progress_bar(ratio, palette)),
-                )
                 .child(
                     div()
                         .absolute()
@@ -160,19 +170,41 @@ fn comic_card(
                         .px(px(6.0))
                         .py(px(2.0))
                         .rounded(px(6.0))
-                        .bg(rgb(palette.surface))
+                        .bg(rgba(0x0000_00a6))
+                        .text_color(rgb(0x00ff_ffff))
                         .text_xs()
+                        .font_features(tabular_nums())
                         .child(badge),
-                ),
+                )
+                .child(ellipsis_button(
+                    SharedString::from(format!("comic-menu-{comic_id}")),
+                    comic_id,
+                    if menu_open {
+                        OverflowMenu::Open
+                    } else {
+                        OverflowMenu::Closed
+                    },
+                    cx,
+                ))
+                .when(menu_open, |el| {
+                    el.child(card_overflow_menu(
+                        comic_id,
+                        rel.clone(),
+                        title.clone(),
+                        palette,
+                        lang,
+                        cx,
+                    ))
+                }),
         )
         .child(
             div()
+                .h(px(36.0))
                 .text_sm()
-                .font_weight(FontWeight::SEMIBOLD)
+                .font_weight(FontWeight::MEDIUM)
                 .line_clamp(2)
-                .child(title.clone()),
+                .child(title),
         )
-        .child(card_actions(comic_id, rel, title, palette, lang, cx))
 }
 
 fn cover_face(
@@ -180,16 +212,22 @@ fn cover_face(
     palette: ThemePalette,
     format: Option<String>,
     title: Option<String>,
+    width: f32,
+    height: f32,
+    progress: Option<&(f32, SharedString)>,
 ) -> impl IntoElement {
     let mut face = div()
         .relative()
-        .w(px(CARD_WIDTH))
-        .h(px(COVER_HEIGHT))
+        .w(px(width))
+        .h(px(height))
         .rounded(px(10.0))
         .overflow_hidden()
         .bg(rgb(palette.sidebar_bg))
         .border_1()
         .border_color(rgb(palette.border));
+    if let Some((_, group)) = progress {
+        face = face.group_hover(group.clone(), |style| style.border_color(rgb(palette.accent)));
+    }
     if let Some(path) = thumb {
         face = face.child(img(path).size_full().object_fit(ObjectFit::Cover));
     } else {
@@ -224,67 +262,23 @@ fn cover_face(
                 }),
         );
     }
+    if let Some((ratio, _)) = progress {
+        face = face.child(
+            div()
+                .absolute()
+                .bottom(px(0.0))
+                .left(px(0.0))
+                .child(progress_bar(*ratio, width, palette)),
+        );
+    }
     face
 }
 
-fn progress_bar(ratio: f32, palette: ThemePalette) -> impl IntoElement {
-    let fill = (CARD_WIDTH * ratio).max(0.0);
+fn progress_bar(ratio: f32, width: f32, palette: ThemePalette) -> impl IntoElement {
+    let fill = (width * ratio).max(0.0);
     div()
-        .w(px(CARD_WIDTH))
+        .w(px(width))
         .h(px(4.0))
         .bg(rgb(palette.progress_track))
         .child(div().h(px(4.0)).w(px(fill)).bg(rgb(palette.progress_fill)))
-}
-
-fn card_actions(
-    comic_id: i64,
-    rel_path: String,
-    title: String,
-    palette: ThemePalette,
-    lang: crate::prefs::Language,
-    cx: &mut Context<'_, PeltaApp>,
-) -> impl IntoElement {
-    let move_rel = rel_path.clone();
-    let trash_rel = rel_path;
-    let move_title = title.clone();
-    let trash_title = title;
-    div()
-        .flex()
-        .gap(px(6.0))
-        .child(mini_button(
-            SharedString::from(format!("move-{comic_id}")),
-            t(lang, Key::LibraryMove),
-            palette,
-            cx.listener(move |this, _, _, cx| {
-                this.open_move_dialog(comic_id, move_rel.clone(), move_title.clone(), cx);
-            }),
-        ))
-        .child(mini_button(
-            SharedString::from(format!("trash-{comic_id}")),
-            t(lang, Key::LibraryTrash),
-            palette,
-            cx.listener(move |this, _, _, cx| {
-                this.open_trash_dialog(trash_rel.clone(), trash_title.clone(), cx);
-            }),
-        ))
-}
-
-fn mini_button(
-    id: SharedString,
-    label: &'static str,
-    palette: ThemePalette,
-    on_click: impl Fn(&gpui::ClickEvent, &mut gpui::Window, &mut gpui::App) + 'static,
-) -> impl IntoElement {
-    div()
-        .id(id)
-        .px(px(8.0))
-        .py(px(4.0))
-        .rounded(px(6.0))
-        .bg(rgb(palette.surface))
-        .border_1()
-        .border_color(rgb(palette.border))
-        .text_xs()
-        .cursor_pointer()
-        .on_click(on_click)
-        .child(label)
 }

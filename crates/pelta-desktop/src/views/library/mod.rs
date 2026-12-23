@@ -10,15 +10,17 @@ use std::fs;
 use std::path::{Path, PathBuf};
 
 use gpui::{
-    div, prelude::*, px, rgb, Context, ExternalPaths, InteractiveElement, IntoElement,
-    ParentElement, StatefulInteractiveElement, Styled,
+    div, prelude::*, px, rgb, rgba, Context, ExternalPaths, InteractiveElement, IntoElement,
+    KeyDownEvent, ParentElement, SharedString, StatefulInteractiveElement, Styled,
 };
+use gpui_kit::assets::IconName;
 use pelta_core::{
     library::is_supported_comic, ComicRecord, FolderSummary, LibraryNode, LibrarySort, ReadStatus,
 };
 
 use crate::app::PeltaApp;
 use crate::i18n::{t, Key};
+use crate::icons::icon;
 use crate::prefs::LibraryLayout;
 use crate::theme::ThemePalette;
 
@@ -107,6 +109,8 @@ pub(crate) struct LibraryViewState {
     pub(crate) input_target: InputTarget,
     /// True after the first listing for the current library handle.
     pub(crate) listed: bool,
+    /// Comic id whose overflow menu is open, if any.
+    pub(crate) open_card_menu: Option<i64>,
 }
 
 impl Default for LibraryViewState {
@@ -127,6 +131,7 @@ impl Default for LibraryViewState {
             sidebar_folders: Vec::new(),
             input_target: InputTarget::None,
             listed: false,
+            open_card_menu: None,
         }
     }
 }
@@ -137,6 +142,7 @@ impl LibraryViewState {
         self.dialog = LibraryDialog::NewFolder;
         self.new_folder_name.clear();
         self.input_target = InputTarget::NewFolder;
+        self.open_card_menu = None;
     }
 
     /// Open the Move dialog for `comic`.
@@ -150,12 +156,28 @@ impl LibraryViewState {
         });
         self.move_folders = folders;
         self.input_target = InputTarget::None;
+        self.open_card_menu = None;
     }
 
     /// Open the Trash confirmation for `rel_path`.
     pub(crate) fn open_trash(&mut self, rel_path: String, title: String) {
         self.dialog = LibraryDialog::ConfirmTrash(ConfirmTrashDialog { rel_path, title });
         self.input_target = InputTarget::None;
+        self.open_card_menu = None;
+    }
+
+    /// Toggle the overflow menu for `comic_id`.
+    pub(crate) fn toggle_card_menu(&mut self, comic_id: i64) {
+        self.open_card_menu = if self.open_card_menu == Some(comic_id) {
+            None
+        } else {
+            Some(comic_id)
+        };
+    }
+
+    /// Close any open comic overflow menu.
+    pub(crate) fn close_card_menu(&mut self) {
+        self.open_card_menu = None;
     }
 
     /// Close any open dialog and return typing to the search box.
@@ -163,38 +185,7 @@ impl LibraryViewState {
         self.dialog = LibraryDialog::None;
         self.new_folder_name.clear();
         self.input_target = InputTarget::Search;
-    }
-
-    /// Apply a toolbar sort / filter pill.
-    pub(crate) fn apply_pill(&mut self, pill: BrowsePill) {
-        match pill {
-            BrowsePill::Recent => {
-                self.sort = LibrarySort::Recent;
-                self.filter.status = None;
-            }
-            BrowsePill::TitleAsc => {
-                self.sort = LibrarySort::TitleAsc;
-                self.filter.status = None;
-            }
-            BrowsePill::InProgress => {
-                self.sort = LibrarySort::InProgress;
-                self.filter.status = Some(ReadStatus::Reading);
-            }
-            BrowsePill::Unread => {
-                self.sort = LibrarySort::UnreadFirst;
-                self.filter.status = Some(ReadStatus::Unread);
-            }
-        }
-    }
-
-    /// Currently selected browse pill.
-    pub(crate) fn active_pill(&self) -> BrowsePill {
-        match (self.sort, self.filter.status) {
-            (_, Some(ReadStatus::Reading)) => BrowsePill::InProgress,
-            (_, Some(ReadStatus::Unread)) => BrowsePill::Unread,
-            (LibrarySort::TitleAsc | LibrarySort::TitleDesc, _) => BrowsePill::TitleAsc,
-            _ => BrowsePill::Recent,
-        }
+        self.open_card_menu = None;
     }
 
     /// Mutable access to the text buffer for the active input.
@@ -224,17 +215,13 @@ impl LibraryViewState {
     }
 }
 
-/// Toolbar sort / filter pills.
+/// Whether a comic overflow menu is open.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(crate) enum BrowsePill {
-    /// Recently read / added.
-    Recent,
-    /// Title A to Z.
-    TitleAsc,
-    /// Currently reading.
-    InProgress,
-    /// Never opened.
-    Unread,
+pub(super) enum OverflowMenu {
+    /// Menu is open for this comic.
+    Open,
+    /// Menu is closed.
+    Closed,
 }
 
 /// One breadcrumb segment: display label and folder relative path.
@@ -564,6 +551,8 @@ pub(crate) fn render(
         };
         let actions = if show_continue {
             EmptyActions::Hide
+        } else if !app.library_view.search_query.trim().is_empty() {
+            EmptyActions::ClearSearch
         } else {
             EmptyActions::Show
         };
@@ -584,17 +573,16 @@ pub(crate) fn render(
         .on_drop(cx.listener(|this, paths: &ExternalPaths, _, cx| {
             this.add_dropped_comics(paths.paths(), cx);
         }))
+        .track_focus(&app.library_focus_handle(cx))
+        .on_key_down(cx.listener(|this, event: &KeyDownEvent, _, cx| {
+            this.on_library_key(event, cx);
+        }))
+        .on_click(cx.listener(|this, _, _, cx| {
+            if this.library_view.open_card_menu.is_some() {
+                this.close_card_menu(cx);
+            }
+        }))
         .child(toolbar::render(app, palette, cx))
-        .when(scanning, |el| {
-            el.child(
-                div()
-                    .px(px(24.0))
-                    .pb(px(8.0))
-                    .text_sm()
-                    .text_color(rgb(palette.accent))
-                    .child(t(lang, Key::LibraryScanning)),
-            )
-        })
         .when_some(banner, |el, status| {
             el.child(
                 div()
@@ -618,6 +606,8 @@ enum EmptyActions {
     Show,
     /// Hide the call-to-action buttons.
     Hide,
+    /// Search yielded no matches.
+    ClearSearch,
 }
 
 fn empty_state(
@@ -644,6 +634,14 @@ fn empty_state(
         .when(actions == EmptyActions::Show, |el| {
             el.child(
                 div()
+                    .text_sm()
+                    .text_color(rgb(palette.text_muted))
+                    .child(t(lang, Key::LibraryPlaceholder)),
+            )
+        })
+        .when(actions == EmptyActions::Show, |el| {
+            el.child(
+                div()
                     .flex()
                     .gap(px(12.0))
                     .mt(px(8.0))
@@ -663,6 +661,170 @@ fn empty_state(
                     )),
             )
         })
+        .when(actions == EmptyActions::ClearSearch, |el| {
+            el.child(
+                div().mt(px(8.0)).child(toolbar::action_button(
+                    "empty-clear-search",
+                    t(lang, Key::LibraryClearSearch),
+                    palette,
+                    toolbar::ButtonKind::Primary,
+                    cx.listener(|this, _, _, cx| this.clear_library_search(cx)),
+                )),
+            )
+        })
+}
+
+/// Always-visible overflow button over a comic cover or list row.
+pub(super) fn ellipsis_button(
+    id: SharedString,
+    comic_id: i64,
+    menu: OverflowMenu,
+    cx: &mut Context<'_, PeltaApp>,
+) -> impl IntoElement {
+    let scrim = if menu == OverflowMenu::Open {
+        rgba(0x0000_00cc)
+    } else {
+        rgba(0x0000_0088)
+    };
+    div()
+        .id(id)
+        .absolute()
+        .top(px(6.0))
+        .right(px(6.0))
+        .w(px(32.0))
+        .h(px(32.0))
+        .flex()
+        .items_center()
+        .justify_center()
+        .rounded(px(8.0))
+        .bg(scrim)
+        .border_1()
+        .border_color(rgba(0xffff_ff28))
+        .cursor_pointer()
+        .hover(|style| style.bg(rgba(0x0000_00cc)))
+        .on_click(cx.listener(move |this, _, window, cx| {
+            cx.stop_propagation();
+            this.toggle_card_menu(comic_id, window, cx);
+        }))
+        .child(icon(IconName::Ellipsis, 16.0, 0x00ff_ffff))
+}
+
+/// Compact overflow button for list rows (not absolutely positioned).
+pub(super) fn list_ellipsis_button(
+    id: SharedString,
+    comic_id: i64,
+    menu: OverflowMenu,
+    cx: &mut Context<'_, PeltaApp>,
+) -> impl IntoElement {
+    let scrim = if menu == OverflowMenu::Open {
+        rgba(0x0000_00cc)
+    } else {
+        rgba(0x0000_0088)
+    };
+    div()
+        .id(id)
+        .w(px(32.0))
+        .h(px(32.0))
+        .flex()
+        .items_center()
+        .justify_center()
+        .rounded(px(8.0))
+        .bg(scrim)
+        .border_1()
+        .border_color(rgba(0xffff_ff28))
+        .cursor_pointer()
+        .hover(|style| style.bg(rgba(0x0000_00cc)))
+        .on_click(cx.listener(move |this, _, window, cx| {
+            cx.stop_propagation();
+            this.toggle_card_menu(comic_id, window, cx);
+        }))
+        .child(icon(IconName::Ellipsis, 16.0, 0x00ff_ffff))
+}
+
+/// Floating Move / Trash menu anchored under the overflow button.
+pub(super) fn card_overflow_menu(
+    comic_id: i64,
+    rel_path: String,
+    title: String,
+    palette: ThemePalette,
+    lang: crate::prefs::Language,
+    cx: &mut Context<'_, PeltaApp>,
+) -> impl IntoElement {
+    let move_rel = rel_path.clone();
+    let trash_rel = rel_path;
+    let move_title = title.clone();
+    let trash_title = title;
+    div()
+        .id(SharedString::from(format!("comic-menu-pop-{comic_id}")))
+        .occlude()
+        .absolute()
+        .top(px(42.0))
+        .right(px(6.0))
+        .w(px(188.0))
+        .flex()
+        .flex_col()
+        .p(px(4.0))
+        .rounded(px(10.0))
+        .bg(rgb(palette.surface_elevated))
+        .border_1()
+        .border_color(rgb(palette.border))
+        .on_click(cx.listener(|_, _, _, cx| cx.stop_propagation()))
+        .on_mouse_down(
+            gpui::MouseButton::Left,
+            cx.listener(|_, _, _, cx| cx.stop_propagation()),
+        )
+        .child(menu_row(
+            SharedString::from(format!("menu-move-{comic_id}")),
+            IconName::Folder,
+            t(lang, Key::LibraryMove),
+            palette.text,
+            palette,
+            cx.listener(move |this, _, window, cx| {
+                cx.stop_propagation();
+                this.open_move_dialog(
+                    comic_id,
+                    move_rel.clone(),
+                    move_title.clone(),
+                    window,
+                    cx,
+                );
+            }),
+        ))
+        .child(menu_row(
+            SharedString::from(format!("menu-trash-{comic_id}")),
+            IconName::Trash,
+            t(lang, Key::LibraryTrash),
+            palette.danger,
+            palette,
+            cx.listener(move |this, _, window, cx| {
+                cx.stop_propagation();
+                this.open_trash_dialog(trash_rel.clone(), trash_title.clone(), window, cx);
+            }),
+        ))
+}
+
+fn menu_row(
+    id: SharedString,
+    glyph: IconName,
+    label: &'static str,
+    color: u32,
+    palette: ThemePalette,
+    on_click: impl Fn(&gpui::ClickEvent, &mut gpui::Window, &mut gpui::App) + 'static,
+) -> impl IntoElement {
+    div()
+        .id(id)
+        .min_h(px(36.0))
+        .px(px(8.0))
+        .flex()
+        .items_center()
+        .gap(px(8.0))
+        .rounded(px(6.0))
+        .text_color(rgb(color))
+        .cursor_pointer()
+        .hover(|style| style.bg(rgb(palette.surface_hover)))
+        .on_click(on_click)
+        .child(icon(glyph, 16.0, color))
+        .child(label)
 }
 
 #[cfg(test)]
@@ -786,19 +948,21 @@ mod tests {
     }
 
     #[test]
-    fn browse_pills_update_sort_and_filter() {
+    fn card_menu_toggles_and_closes_with_dialogs() {
         let mut state = LibraryViewState::default();
-        state.apply_pill(BrowsePill::TitleAsc);
-        assert_eq!(state.sort, LibrarySort::TitleAsc);
-        assert_eq!(state.active_pill(), BrowsePill::TitleAsc);
-        state.apply_pill(BrowsePill::InProgress);
-        assert_eq!(state.filter.status, Some(ReadStatus::Reading));
-        assert_eq!(state.active_pill(), BrowsePill::InProgress);
-        state.apply_pill(BrowsePill::Unread);
-        assert_eq!(state.filter.status, Some(ReadStatus::Unread));
-        state.apply_pill(BrowsePill::Recent);
-        assert_eq!(state.sort, LibrarySort::Recent);
-        assert_eq!(state.filter.status, None);
+        assert_eq!(state.open_card_menu, None);
+        state.toggle_card_menu(4);
+        assert_eq!(state.open_card_menu, Some(4));
+        state.toggle_card_menu(4);
+        assert_eq!(state.open_card_menu, None);
+        state.toggle_card_menu(7);
+        state.toggle_card_menu(9);
+        assert_eq!(state.open_card_menu, Some(9));
+        state.open_trash("Nemo.cbz".into(), "Nemo".into());
+        assert_eq!(state.open_card_menu, None);
+        state.toggle_card_menu(3);
+        state.close_card_menu();
+        assert_eq!(state.open_card_menu, None);
     }
 
     #[test]
