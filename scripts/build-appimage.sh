@@ -96,8 +96,8 @@ fi
 echo "== ldd $binary"
 ldd_out="$(ldd "$binary")"
 printf '%s\n' "$ldd_out"
-if printf '%s\n' "$ldd_out" | grep -Eq 'libarchive|libX11|libxcb'; then
-  echo "build-appimage.sh: pelta-desktop must not link libarchive, libX11, or libxcb" >&2
+if printf '%s\n' "$ldd_out" | grep -Eq 'libarchive'; then
+  echo "build-appimage.sh: pelta-desktop must not link libarchive" >&2
   exit 1
 fi
 

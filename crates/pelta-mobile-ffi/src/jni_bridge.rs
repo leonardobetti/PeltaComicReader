@@ -172,6 +172,36 @@ pub(crate) extern "system" fn Java_com_pelta_comicreader_PeltaCoreNative_closeCo
     finish(&mut env, result)
 }
 
+/// `markRead(rootDir, dataDir, cacheDir, comicId)`
+#[no_mangle]
+pub(crate) extern "system" fn Java_com_pelta_comicreader_PeltaCoreNative_markRead<'local>(
+    mut env: JNIEnv<'local>,
+    _class: JClass<'local>,
+    root_dir: JString<'local>,
+    data_dir: JString<'local>,
+    cache_dir: JString<'local>,
+    comic_id: jlong,
+) -> jstring {
+    let result = library_paths(&mut env, &root_dir, &data_dir, &cache_dir)
+        .map(|paths| global_engine().mark_read(&paths, comic_id));
+    finish(&mut env, result)
+}
+
+/// `markUnread(rootDir, dataDir, cacheDir, comicId)`
+#[no_mangle]
+pub(crate) extern "system" fn Java_com_pelta_comicreader_PeltaCoreNative_markUnread<'local>(
+    mut env: JNIEnv<'local>,
+    _class: JClass<'local>,
+    root_dir: JString<'local>,
+    data_dir: JString<'local>,
+    cache_dir: JString<'local>,
+    comic_id: jlong,
+) -> jstring {
+    let result = library_paths(&mut env, &root_dir, &data_dir, &cache_dir)
+        .map(|paths| global_engine().mark_unread(&paths, comic_id));
+    finish(&mut env, result)
+}
+
 /// `saveProgress(rootDir, dataDir, cacheDir, comicId, currentPage, pageCount)`
 #[allow(
     clippy::too_many_arguments,

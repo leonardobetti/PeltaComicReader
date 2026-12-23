@@ -18,11 +18,11 @@ use fast_image_resize::images::Image as FirImage;
 use fast_image_resize::{
     create_srgb_mapper, FilterType, PixelType, ResizeAlg, ResizeOptions, Resizer,
 };
-use image::RgbaImage;
 #[cfg(test)]
 use image::imageops::FilterType as ImageFilter;
 #[cfg(test)]
 use image::DynamicImage;
+use image::RgbaImage;
 
 use crate::auto_levels::auto_levels;
 use crate::settings::{ImageProcessingSettings, ScalingMode};
@@ -135,14 +135,58 @@ pub fn fit_contain(src_w: u32, src_h: u32, max_w: u32, max_h: u32) -> (u32, u32)
     (w, h)
 }
 
+/// JPEG SOI + marker prefix (`FF D8 FF`).
+const JPEG_MAGIC: &[u8] = &[0xFF, 0xD8, 0xFF];
+
 /// Decode encoded page bytes → RGBA8.
+///
+/// JPEG payloads (`FF D8 FF`) take a `zune-jpeg` SIMD fast path that emits
+/// packed RGBA. Any decode error, unexpected colorspace, or non-JPEG format
+/// (PNG/WebP/GIF/BMP, plus CMYK/12-bit JPEG) falls back to
+/// [`image::load_from_memory`].
 ///
 /// # Errors
 ///
 /// Returns [`ProcessError::Decode`] if `bytes` is not a supported image.
 pub fn decode_rgba(bytes: &[u8]) -> Result<RgbaImage, ProcessError> {
+    if bytes.starts_with(JPEG_MAGIC) {
+        if let Some(rgba) = decode_jpeg_rgba(bytes) {
+            return Ok(rgba);
+        }
+    }
     let img = image::load_from_memory(bytes)?;
     Ok(img.to_rgba8())
+}
+
+/// Fast-path JPEG decode to RGBA8. Returns `None` so the caller can fall back.
+fn decode_jpeg_rgba(bytes: &[u8]) -> Option<RgbaImage> {
+    use std::io::Cursor;
+
+    use zune_jpeg::zune_core::colorspace::ColorSpace;
+    use zune_jpeg::zune_core::options::DecoderOptions;
+    use zune_jpeg::JpegDecoder;
+
+    let options = DecoderOptions::default().jpeg_set_out_colorspace(ColorSpace::RGBA);
+    let mut decoder = JpegDecoder::new_with_options(Cursor::new(bytes), options);
+    decoder.decode_headers().ok()?;
+    if decoder.output_colorspace() != Some(ColorSpace::RGBA) {
+        return None;
+    }
+    let info = decoder.info()?;
+    let width = u32::from(info.width);
+    let height = u32::from(info.height);
+    if width == 0 || height == 0 {
+        return None;
+    }
+    let pixels = decoder.decode().ok()?;
+    let expected = usize::try_from(width)
+        .ok()?
+        .checked_mul(usize::try_from(height).ok()?)?
+        .checked_mul(4)?;
+    if pixels.len() != expected {
+        return None;
+    }
+    RgbaImage::from_raw(width, height, pixels)
 }
 
 /// Full pipeline: decode → [`process_decoded_rgba`].
@@ -399,6 +443,23 @@ pub mod fixtures {
         })
     }
 
+    /// Encodes `img` as JPEG.
+    ///
+    /// # Panics
+    ///
+    /// Panics if the in-memory JPEG encoder fails, which indicates a bug in
+    /// the `image` crate rather than bad test input.
+    pub fn jpeg(img: &RgbaImage) -> Vec<u8> {
+        let mut buf = Vec::new();
+        DynamicImage::ImageRgb8(DynamicImage::ImageRgba8(img.clone()).to_rgb8())
+            .write_to(
+                &mut std::io::Cursor::new(&mut buf),
+                image::ImageFormat::Jpeg,
+            )
+            .expect("encode jpeg");
+        buf
+    }
+
     /// Encodes `img` as PNG.
     ///
     /// # Panics
@@ -509,7 +570,10 @@ mod tests {
             image_settings(ScalingMode::Nothing, false, false),
         )
         .expect("nothing");
-        assert_eq!((out.width, out.height), (fixtures::PAGE_W, fixtures::PAGE_H));
+        assert_eq!(
+            (out.width, out.height),
+            (fixtures::PAGE_W, fixtures::PAGE_H)
+        );
         let decoded = decode_rgba(&bytes).expect("decode");
         let again = process_decoded_rgba(
             &decoded,
@@ -553,6 +617,38 @@ mod tests {
         });
         clahe_luminance(&mut img, 4, 4, 2.0);
         assert_eq!(img.width(), 64);
+    }
+
+    #[test]
+    fn zune_jpeg_matches_image_crate_dimensions() {
+        let jpeg = fixtures::jpeg(&fixtures::grey_scan());
+        assert!(
+            jpeg.starts_with(&[0xFF, 0xD8, 0xFF]),
+            "fixture must be a JPEG"
+        );
+        let fast = decode_rgba(&jpeg).expect("zune-jpeg decode");
+        let fallback = image::load_from_memory(&jpeg)
+            .expect("image crate decode")
+            .to_rgba8();
+        assert_eq!(
+            (fast.width(), fast.height()),
+            (fallback.width(), fallback.height())
+        );
+        assert_eq!(
+            (fast.width(), fast.height()),
+            (fixtures::PAGE_W, fixtures::PAGE_H)
+        );
+        assert_eq!(fast.as_raw().len(), fallback.as_raw().len());
+    }
+
+    #[test]
+    fn png_decode_still_uses_image_crate() {
+        let png = fixtures::png(&fixtures::grey_scan());
+        let decoded = decode_rgba(&png).expect("png decode");
+        assert_eq!(
+            (decoded.width(), decoded.height()),
+            (fixtures::PAGE_W, fixtures::PAGE_H)
+        );
     }
 
     #[test]

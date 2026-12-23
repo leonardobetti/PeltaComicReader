@@ -3,9 +3,7 @@
 use gpui::{div, px, Context, IntoElement, ParentElement, Styled};
 use pelta_core::ScalingMode;
 
-use super::{
-    card, chip, chip_row, field_label, section_intro, toggle_row, ChipState, ToggleState,
-};
+use super::{card, chip, chip_row, field_label, section_intro, toggle_row, ChipState, ToggleState};
 use crate::app::PeltaApp;
 use crate::i18n::{t, Key};
 use crate::theme::ThemePalette;

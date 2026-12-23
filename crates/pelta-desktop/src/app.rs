@@ -696,6 +696,10 @@ impl PeltaApp {
             status: pelta_core::ReadStatus::Unread,
             last_read_at: None,
             added_at: 0,
+            series: None,
+            issue_number: None,
+            writer: None,
+            year: None,
         };
         let folders = move_folder_choices(
             t(self.prefs.language, Key::SidebarLibrary),
@@ -1017,7 +1021,9 @@ impl PeltaApp {
         cx.notify();
         cx.spawn(async move |this, cx| {
             let result = cx
-                .background_spawn(async move { reader::load_comic(&path, resume, &settings, raster) })
+                .background_spawn(
+                    async move { reader::load_comic(&path, resume, &settings, raster) },
+                )
                 .await;
             this.update(cx, |app, cx| {
                 app.apply_loaded_comic(generation, result, cx);
@@ -1257,9 +1263,9 @@ impl PeltaApp {
             }
         }
         let now = Instant::now();
-        let should_reschedule = self.last_hud_activity.is_none_or(|previous| {
-            now.duration_since(previous) > Duration::from_millis(250)
-        });
+        let should_reschedule = self
+            .last_hud_activity
+            .is_none_or(|previous| now.duration_since(previous) > Duration::from_millis(250));
         if should_reschedule {
             self.last_hud_activity = Some(now);
             reader::schedule_hud_hide(self, cx);

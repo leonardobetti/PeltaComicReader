@@ -2,9 +2,7 @@
 
 use gpui::{div, px, rgb, AnyElement, Context, IntoElement, ParentElement, Styled};
 
-use super::{
-    action_button, card, field_label, section_intro, toggle_row, ActionKind, ToggleState,
-};
+use super::{action_button, card, field_label, section_intro, toggle_row, ActionKind, ToggleState};
 use crate::app::PeltaApp;
 use crate::i18n::{t, Key};
 use crate::theme::ThemePalette;

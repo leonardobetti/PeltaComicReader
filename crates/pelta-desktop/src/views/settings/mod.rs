@@ -153,7 +153,13 @@ fn category_rail(
                         .child(t(lang, Key::SettingsBackToLibrary)),
                 ),
         )
-        .child(div().h(px(1.0)).w_full().bg(rgb(palette.border)).my(px(8.0)))
+        .child(
+            div()
+                .h(px(1.0))
+                .w_full()
+                .bg(rgb(palette.border))
+                .my(px(8.0)),
+        )
         .child(
             div()
                 .px(px(10.0))
@@ -410,7 +416,11 @@ pub(super) fn toggle_row(
     on_click: impl Fn(&gpui::ClickEvent, &mut gpui::Window, &mut gpui::App) + 'static,
 ) -> impl IntoElement {
     let on = state == ToggleState::On;
-    let track = if on { palette.accent } else { palette.progress_track };
+    let track = if on {
+        palette.accent
+    } else {
+        palette.progress_track
+    };
     let knob_left = if on { 18.0 } else { 2.0 };
     div()
         .id(id)

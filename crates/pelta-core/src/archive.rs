@@ -22,6 +22,9 @@ pub const MAX_PAGE_BYTES: usize = 64 * 1024 * 1024;
 /// Largest number of image entries listed from one archive.
 pub const MAX_PAGES: usize = 10_000;
 
+/// Largest `ComicInfo.xml` payload accepted from an archive.
+pub const MAX_COMIC_INFO_BYTES: usize = 512 * 1024;
+
 const IMAGE_EXTS: &[&str] = &["jpg", "jpeg", "png", "gif", "webp", "bmp"];
 const SNIFF_LEN: usize = 512;
 
@@ -125,6 +128,31 @@ fn is_image(name: &str) -> bool {
     }
     let ext = name.rsplit('.').next().unwrap_or("").to_ascii_lowercase();
     IMAGE_EXTS.contains(&ext.as_str())
+}
+
+fn is_comic_info_name(name: &str) -> bool {
+    if is_junk(name) || name.ends_with('/') || name.ends_with('\\') {
+        return false;
+    }
+    let base = name.rsplit(['/', '\\']).next().unwrap_or(name);
+    base.eq_ignore_ascii_case("comicinfo.xml")
+}
+
+fn comic_info_too_large(size: u64) -> bool {
+    size > u64::try_from(MAX_COMIC_INFO_BYTES).unwrap_or(u64::MAX)
+}
+
+fn read_comic_info_limited(reader: impl Read) -> Option<Vec<u8>> {
+    let limit = u64::try_from(MAX_COMIC_INFO_BYTES)
+        .unwrap_or(u64::MAX)
+        .saturating_add(1);
+    let mut buf = Vec::new();
+    reader.take(limit).read_to_end(&mut buf).ok()?;
+    if buf.len() > MAX_COMIC_INFO_BYTES {
+        None
+    } else {
+        Some(buf)
+    }
 }
 
 fn normalize_name(name: &str) -> String {
@@ -635,6 +663,86 @@ impl ComicArchive {
             Backend::Rar => read_rar_pages(&self.path, &wanted),
         }
     }
+
+    /// Reads and parses `ComicInfo.xml` when the archive contains one.
+    ///
+    /// The filename match is case-insensitive and may live in any folder.
+    /// Missing, oversized, unreadable, or malformed metadata returns `None`
+    /// without failing the archive open.
+    #[must_use]
+    pub fn read_comic_info(&self) -> Option<crate::ComicMetadata> {
+        let bytes = match &self.backend {
+            Backend::Zip(archive) => read_zip_comic_info(archive),
+            Backend::Tar => read_tar_comic_info(&self.path),
+            Backend::Rar => read_rar_comic_info(&self.path),
+        }?;
+        crate::parse_comic_info_xml(&bytes)
+    }
+}
+
+fn read_zip_comic_info(archive: &Mutex<ZipArchive<File>>) -> Option<Vec<u8>> {
+    let mut zip = archive.lock().ok()?;
+    for i in 0..zip.len() {
+        let entry = zip.by_index(i).ok()?;
+        if entry.encrypted() || entry.is_dir() {
+            continue;
+        }
+        let name = normalize_name(entry.name());
+        if !is_comic_info_name(&name) {
+            continue;
+        }
+        if comic_info_too_large(entry.size()) {
+            return None;
+        }
+        return read_comic_info_limited(entry);
+    }
+    None
+}
+
+fn read_tar_comic_info(path: &Path) -> Option<Vec<u8>> {
+    let file = File::open(path).ok()?;
+    let mut archive = TarArchive::new(file);
+    let entries = archive.entries().ok()?;
+    for entry in entries {
+        let mut entry = entry.ok()?;
+        if !entry.header().entry_type().is_file() {
+            continue;
+        }
+        let name = normalize_name(&entry.path().ok()?.to_string_lossy());
+        if !is_comic_info_name(&name) {
+            continue;
+        }
+        let size = entry.header().size().ok()?;
+        if comic_info_too_large(size) {
+            return None;
+        }
+        return read_comic_info_limited(&mut entry);
+    }
+    None
+}
+
+fn read_rar_comic_info(path: &Path) -> Option<Vec<u8>> {
+    let mut archive = unrar_ng::Archive::new(path).open_for_processing().ok()?;
+    loop {
+        let Ok(Some(header)) = archive.read_header() else {
+            return None;
+        };
+        if header.entry().is_encrypted() {
+            return None;
+        }
+        let name = normalize_name(&header.entry().filename.to_string_lossy());
+        if is_comic_info_name(&name) {
+            if comic_info_too_large(header.entry().unpacked_size) {
+                return None;
+            }
+            let (data, _) = header.read().ok()?;
+            if data.len() > MAX_COMIC_INFO_BYTES {
+                return None;
+            }
+            return Some(data);
+        }
+        archive = header.skip().ok()?;
+    }
 }
 
 #[cfg(test)]
@@ -814,5 +922,54 @@ mod tests {
             ),
             "{err}"
         );
+    }
+
+    #[test]
+    fn read_comic_info_finds_case_insensitive_nested_xml() {
+        let path = temp_path("comicinfo.cbz");
+        {
+            let file = File::create(&path).expect("create");
+            let mut zip = zip::ZipWriter::new(file);
+            let opts = zip::write::SimpleFileOptions::default()
+                .compression_method(zip::CompressionMethod::Stored);
+            zip.start_file("page_1.png", opts).expect("page");
+            zip.write_all(b"\x89PNG\r\n\x1a\n").expect("png");
+            zip.start_file("Meta/comicinfo.xml", opts).expect("xml");
+            zip.write_all(
+                br"<ComicInfo><Series>Saga</Series><Writer>Vaughan</Writer><Year>2012</Year></ComicInfo>",
+            )
+            .expect("write xml");
+            zip.finish().expect("finish");
+        }
+        let comic = ComicArchive::open(&path).expect("open");
+        let meta = comic.read_comic_info().expect("comicinfo");
+        let _ = fs::remove_file(&path);
+        assert_eq!(meta.series.as_deref(), Some("Saga"));
+        assert_eq!(meta.writer.as_deref(), Some("Vaughan"));
+        assert_eq!(meta.year, Some(2012));
+    }
+
+    #[test]
+    fn read_comic_info_missing_or_malformed_is_none() {
+        let tiny = ComicArchive::open(fixture("tiny.cbz")).expect("tiny");
+        assert_eq!(tiny.read_comic_info(), None);
+
+        let path = temp_path("bad-comicinfo.cbz");
+        {
+            let file = File::create(&path).expect("create");
+            let mut zip = zip::ZipWriter::new(file);
+            let opts = zip::write::SimpleFileOptions::default()
+                .compression_method(zip::CompressionMethod::Stored);
+            zip.start_file("page_1.png", opts).expect("page");
+            zip.write_all(b"\x89PNG\r\n\x1a\n").expect("png");
+            zip.start_file("ComicInfo.xml", opts).expect("xml");
+            zip.write_all(b"<ComicInfo><Title>Broken")
+                .expect("write xml");
+            zip.finish().expect("finish");
+        }
+        let comic = ComicArchive::open(&path).expect("open");
+        let meta = comic.read_comic_info();
+        let _ = fs::remove_file(&path);
+        assert_eq!(meta, None);
     }
 }

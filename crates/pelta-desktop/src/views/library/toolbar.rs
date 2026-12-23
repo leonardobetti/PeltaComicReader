@@ -150,7 +150,11 @@ pub(crate) fn action_button(
     let (bg, fg, border) = match kind {
         ButtonKind::Primary => (palette.accent, palette.accent_fg, palette.accent),
         ButtonKind::Secondary => (palette.surface, palette.text, palette.border),
-        ButtonKind::Danger => (palette.danger, contrasting_on(palette.danger), palette.danger),
+        ButtonKind::Danger => (
+            palette.danger,
+            contrasting_on(palette.danger),
+            palette.danger,
+        ),
     };
     div()
         .id(id)
@@ -275,11 +279,7 @@ fn search_box(app: &PeltaApp, palette: ThemePalette, cx: &mut Context<'_, PeltaA
     let query = app.library_view.search_query.clone();
     let placeholder = t(lang, Key::LibrarySearchPlaceholder);
     let empty = query.is_empty();
-    let display = if empty {
-        placeholder.to_owned()
-    } else {
-        query
-    };
+    let display = if empty { placeholder.to_owned() } else { query };
     let color = if empty {
         palette.text_muted
     } else {

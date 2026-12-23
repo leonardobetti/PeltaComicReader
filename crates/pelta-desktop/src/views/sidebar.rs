@@ -194,7 +194,11 @@ fn settings_nav_item(
         .hover(|style| style.bg(rgb(palette.surface_hover)))
         .on_click(cx.listener(|this, _, _, cx| this.show_settings(SettingsSection::General, cx)))
         .child(icon(IconName::Settings, 16.0, palette.text))
-        .child(div().flex_1().child(t(lang, Key::SidebarSettings).to_owned()));
+        .child(
+            div()
+                .flex_1()
+                .child(t(lang, Key::SidebarSettings).to_owned()),
+        );
     if update_ready {
         row = row.child(
             div()

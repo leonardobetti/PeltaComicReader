@@ -17,17 +17,17 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use gpui::{
-    div, px, rgb, rgba, Bounds, Context, InteractiveElement, IntoElement, KeyDownEvent, MouseButton,
-    MouseDownEvent, MouseMoveEvent, MouseUpEvent, ParentElement, Pixels, RenderImage, ScrollDelta,
-    ScrollEvent, StatefulInteractiveElement, Styled, Window,
+    div, px, rgb, rgba, Bounds, Context, InteractiveElement, IntoElement, KeyDownEvent,
+    MouseButton, MouseDownEvent, MouseMoveEvent, MouseUpEvent, ParentElement, Pixels, RenderImage,
+    ScrollDelta, ScrollEvent, StatefulInteractiveElement, Styled, Window,
 };
 use gpui_kit::assets::IconName;
 use image::{Frame, RgbaImage};
 use pelta_core::{
     decode_rgba, detect_page, detect_spread, display_pages, next_anchor, prev_anchor,
-    process_decoded_rgba, step_visual_left, step_visual_right, view_for_page, AppSettings, CacheKey,
-    ComicArchive, FitMode, ImageProcessingSettings, PageView, ProcessCache, ProcessedPage,
-    ReadingDirection, ReadingMode, Rgb,
+    process_decoded_rgba, step_visual_left, step_visual_right, view_for_page, AppSettings,
+    CacheKey, ComicArchive, FitMode, ImageProcessingSettings, PageView, ProcessCache,
+    ProcessedPage, ReadingDirection, ReadingMode, Rgb,
 };
 
 use crate::app::PeltaApp;
@@ -740,14 +740,7 @@ fn process_view(
             .get(index)
             .ok_or_else(|| format!("missing page {index}"))?;
         let src = decode_rgba(bytes).map_err(|err| err.to_string())?;
-        let page = process_or_cached(
-            cache,
-            *index,
-            &src,
-            slot_w,
-            raster,
-            settings.image,
-        )?;
+        let page = process_or_cached(cache, *index, &src, slot_w, raster, settings.image)?;
         decoded.push(src);
         processed.push((*index, page));
     }
@@ -800,7 +793,8 @@ fn process_or_cached(
     if let Some(page) = cache.get(&key) {
         return Ok(page);
     }
-    let page = process_decoded_rgba(src, target.0, target.1, image).map_err(|err| err.to_string())?;
+    let page =
+        process_decoded_rgba(src, target.0, target.1, image).map_err(|err| err.to_string())?;
     cache.insert(key, page.clone());
     Ok(page)
 }
@@ -855,7 +849,8 @@ pub(crate) fn render(
     let viewport = window.viewport_size();
     let viewport_size = (f32::from(viewport.width), f32::from(viewport.height));
     let Some(session) = app.reader.as_ref() else {
-        return reader_status_view(app, palette, t(lang, Key::ReaderLoading), cx).into_any_element();
+        return reader_status_view(app, palette, t(lang, Key::ReaderLoading), cx)
+            .into_any_element();
     };
 
     match &session.status {

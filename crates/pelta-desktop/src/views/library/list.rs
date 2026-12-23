@@ -165,9 +165,7 @@ fn comic_row(
                     cx,
                 ))
                 .when(menu_open, |el| {
-                    el.child(card_overflow_menu(
-                        comic_id, rel, title, palette, lang, cx,
-                    ))
+                    el.child(card_overflow_menu(comic_id, rel, title, palette, lang, cx))
                 }),
         )
 }

@@ -662,15 +662,13 @@ fn empty_state(
             )
         })
         .when(actions == EmptyActions::ClearSearch, |el| {
-            el.child(
-                div().mt(px(8.0)).child(toolbar::action_button(
-                    "empty-clear-search",
-                    t(lang, Key::LibraryClearSearch),
-                    palette,
-                    toolbar::ButtonKind::Primary,
-                    cx.listener(|this, _, _, cx| this.clear_library_search(cx)),
-                )),
-            )
+            el.child(div().mt(px(8.0)).child(toolbar::action_button(
+                "empty-clear-search",
+                t(lang, Key::LibraryClearSearch),
+                palette,
+                toolbar::ButtonKind::Primary,
+                cx.listener(|this, _, _, cx| this.clear_library_search(cx)),
+            )))
         })
 }
 
@@ -781,13 +779,7 @@ pub(super) fn card_overflow_menu(
             palette,
             cx.listener(move |this, _, window, cx| {
                 cx.stop_propagation();
-                this.open_move_dialog(
-                    comic_id,
-                    move_rel.clone(),
-                    move_title.clone(),
-                    window,
-                    cx,
-                );
+                this.open_move_dialog(comic_id, move_rel.clone(), move_title.clone(), window, cx);
             }),
         ))
         .child(menu_row(
@@ -846,6 +838,10 @@ mod tests {
             status,
             last_read_at: last_read,
             added_at: id,
+            series: None,
+            issue_number: None,
+            writer: None,
+            year: None,
         }
     }
 

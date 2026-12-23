@@ -41,6 +41,12 @@ impl PageView {
     }
 }
 
+/// True when a page is wider than it is tall (typical double-page splash).
+#[must_use]
+pub const fn is_wide_page(width: u32, height: u32) -> bool {
+    width > height
+}
+
 /// Resolve which view should display `page` given total `count`.
 ///
 /// Two-page rule: page 0 (cover) and page `count-1` (back cover) are always
@@ -73,6 +79,32 @@ pub fn view_for_page(page: usize, count: usize, mode: ReadingMode) -> Option<Pag
         Some(PageView::Single(left))
     } else {
         Some(PageView::Spread(left, right))
+    }
+}
+
+/// Like [`view_for_page`], but keeps wide splash pages alone in two-page mode.
+///
+/// In [`ReadingMode::TwoPageSpreads`], if `anchor` is wide or its paired
+/// neighbor is wide, the result is [`PageView::Single`] for `anchor` so a
+/// double-page spread is not squished into half a viewport.
+#[must_use]
+pub fn view_for_page_with_wide(
+    anchor: usize,
+    page_count: usize,
+    mode: ReadingMode,
+    is_wide: impl Fn(usize) -> bool,
+) -> Option<PageView> {
+    let view = view_for_page(anchor, page_count, mode)?;
+    match view {
+        PageView::Spread(left, right) => {
+            let neighbor = if anchor == left { right } else { left };
+            if is_wide(anchor) || is_wide(neighbor) {
+                Some(PageView::Single(anchor))
+            } else {
+                Some(view)
+            }
+        }
+        PageView::Single(_) => Some(view),
     }
 }
 
@@ -241,5 +273,44 @@ mod tests {
         assert_eq!(step_visual_right(5, 6, TWO, RTL), Some(3));
         assert!(!can_go_next(5, 6, TWO), "last spread cannot go next");
         assert!(!can_go_prev(0, 6, TWO), "cover cannot go prev");
+    }
+
+    #[test]
+    fn wide_splash_pages_stay_single_ltr_and_rtl() {
+        // 6 pages: 0 | 1-2 | 3-4 | 5. Page 3 is a wide splash.
+        let wide = |page: usize| page == 3;
+        assert_eq!(
+            view_for_page_with_wide(1, 6, TWO, wide),
+            Some(PageView::Spread(1, 2))
+        );
+        assert_eq!(
+            view_for_page_with_wide(3, 6, TWO, wide),
+            Some(PageView::Single(3))
+        );
+        assert_eq!(
+            view_for_page_with_wide(4, 6, TWO, wide),
+            Some(PageView::Single(4)),
+            "neighbor of a wide page stays alone"
+        );
+        let splash = view_for_page_with_wide(3, 6, TWO, wide).expect("splash");
+        assert_eq!(display_pages(splash, LTR), PageView::Single(3));
+        assert_eq!(display_pages(splash, RTL), PageView::Single(3));
+
+        let wide_pair_left = |page: usize| page == 1;
+        assert_eq!(
+            view_for_page_with_wide(2, 6, TWO, wide_pair_left),
+            Some(PageView::Single(2))
+        );
+        let neighbor = view_for_page_with_wide(2, 6, TWO, wide_pair_left).expect("neighbor");
+        assert_eq!(display_pages(neighbor, LTR), PageView::Single(2));
+        assert_eq!(display_pages(neighbor, RTL), PageView::Single(2));
+
+        assert!(is_wide_page(2000, 1000));
+        assert!(!is_wide_page(1000, 2000));
+        assert!(!is_wide_page(1000, 1000));
+        assert_eq!(
+            view_for_page_with_wide(1, 6, ONE, |_| true),
+            Some(PageView::Single(1))
+        );
     }
 }

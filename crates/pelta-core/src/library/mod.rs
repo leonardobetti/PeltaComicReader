@@ -268,7 +268,7 @@ impl Library {
         self.lock_db()?.list_nodes_in_folder(&folder, filter, sort)
     }
 
-    /// Comics whose title or path contains `query`.
+    /// Comics whose title, series, or writer contains `query`.
     ///
     /// # Errors
     ///
@@ -279,6 +279,24 @@ impl Library {
         sort: LibrarySort,
     ) -> Result<Vec<ComicRecord>, LibraryError> {
         self.lock_db()?.search_comics(query, sort)
+    }
+
+    /// Mark `comic_id` finished and park the cursor on the last page.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`LibraryError::NotFound`] if the comic id is unknown.
+    pub fn mark_read(&self, comic_id: i64) -> Result<(), LibraryError> {
+        self.lock_db()?.mark_read(comic_id)
+    }
+
+    /// Reset `comic_id` to unread at page 0 and clear `last_read_at`.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`LibraryError::NotFound`] if the comic id is unknown.
+    pub fn mark_unread(&self, comic_id: i64) -> Result<(), LibraryError> {
+        self.lock_db()?.mark_unread(comic_id)
     }
 
     /// Persist library reading progress for `comic_id`.
@@ -433,7 +451,7 @@ impl Library {
         Ok(())
     }
 
-    /// Schema `user_version` (1 after a successful open).
+    /// Schema `user_version` (2 after a successful open).
     ///
     /// # Errors
     ///

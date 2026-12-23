@@ -13,7 +13,13 @@ publish = false
 image = { version = "0.25", default-features = false, features = ["jpeg", "png", "gif", "webp", "bmp"] }
 fast_image_resize = "6"
 thiserror = "2"
-zip = "2"
+# Deflate-only: drop bzip2/lzma/xz so Linux binaries do not link liblzma/libbz2.
+# `deflate` enables `deflate-flate2` plus the flate2 rust backend zip needs.
+# `aes-crypto` keeps encrypted-archive detection working in tests and at open.
+zip = { version = "2", default-features = false, features = [
+    "deflate",
+    "aes-crypto",
+] }
 tar = "0.4"
 unrar-ng = "0.7.7"
 serde = { version = "1", features = ["derive"] }
@@ -23,11 +29,8 @@ rusqlite = { version = "0.34", features = ["bundled"] }
 trash = "5"
 walkdir = "2"
 blake3 = "1"
-
-# gpui-kit 1.1.0 enables gpui's default features, which include x11. This
-# vendored gpui 0.3.0 keeps the same sources with Wayland-only defaults.
-[patch.crates-io]
-gpui = { path = "vendor/gpui" }
+zune-jpeg = "0.5"
+quick-xml = "0.41"
 
 # The window's own machinery with optimisations: GPUI layout is slow in plain
 # debug builds. Our own crates stay unoptimised for fast iteration.

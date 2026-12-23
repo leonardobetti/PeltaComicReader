@@ -1,6 +1,7 @@
 //! Library integration tests: scan, progress, thumbs, and file operations.
 
 use std::fs::{self, File};
+use std::io::Write;
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
@@ -342,13 +343,13 @@ fn continue_reading_lists_in_progress_comics() {
 }
 
 #[test]
-fn schema_version_is_one_after_open() {
+fn schema_version_is_two_after_open() {
     let root = temp_root("schema");
     let library = open_library(&root);
-    assert_eq!(library.schema_version().expect("version"), 1);
+    assert_eq!(library.schema_version().expect("version"), 2);
     drop(library);
     let library = open_library(&root);
-    assert_eq!(library.schema_version().expect("reopen"), 1);
+    assert_eq!(library.schema_version().expect("reopen"), 2);
     let _ = fs::remove_dir_all(&root);
 }
 
@@ -385,6 +386,88 @@ fn warm_rescan_fifty_cbz_under_100ms() {
             "warm rescan took {warm_elapsed:?}, gate is 100 ms"
         );
     }
+
+    let _ = fs::remove_dir_all(&root);
+}
+
+fn write_cbz_with_comic_info(dest: &Path, series: &str, writer: &str) {
+    let comic = crate::ComicArchive::open(fixture("tiny.cbz")).expect("open tiny");
+    let page0 = comic.read_page(0).expect("page 0");
+    let file = File::create(dest).expect("create cbz");
+    let mut zip = zip::ZipWriter::new(file);
+    let opts =
+        zip::write::SimpleFileOptions::default().compression_method(zip::CompressionMethod::Stored);
+    zip.start_file("page_1.png", opts).expect("page");
+    zip.write_all(&page0).expect("write page");
+    zip.start_file("ComicInfo.xml", opts).expect("xml");
+    let xml = format!(
+        "<ComicInfo><Series>{series}</Series><Writer>{writer}</Writer><Number>3</Number><Year>2020</Year></ComicInfo>"
+    );
+    zip.write_all(xml.as_bytes()).expect("write xml");
+    zip.finish().expect("finish");
+}
+
+#[test]
+fn scan_indexes_comic_info_and_search_matches_series_or_writer() {
+    let root = temp_root("comicinfo");
+    write_cbz_with_comic_info(&root.join("issue.cbz"), "Saga", "Vaughan");
+    copy_fixture("tiny.cbz", &root.join("plain.cbz"));
+
+    let library = open_library(&root);
+    library.scan().expect("scan");
+    let issue = library
+        .search_comics("issue", LibrarySort::TitleAsc)
+        .expect("search title")
+        .into_iter()
+        .next()
+        .expect("issue");
+    assert_eq!(issue.series.as_deref(), Some("Saga"));
+    assert_eq!(issue.writer.as_deref(), Some("Vaughan"));
+    assert_eq!(issue.issue_number.as_deref(), Some("3"));
+    assert_eq!(issue.year, Some(2020));
+
+    let by_series = library
+        .search_comics("saga", LibrarySort::TitleAsc)
+        .expect("search series");
+    assert_eq!(by_series.len(), 1, "{by_series:?}");
+    assert_eq!(by_series[0].id, issue.id);
+
+    let by_writer = library
+        .search_comics("vaughan", LibrarySort::TitleAsc)
+        .expect("search writer");
+    assert_eq!(by_writer.len(), 1, "{by_writer:?}");
+    assert_eq!(by_writer[0].id, issue.id);
+
+    let _ = fs::remove_dir_all(&root);
+}
+
+#[test]
+fn mark_read_and_mark_unread_update_status_and_page() {
+    let root = temp_root("marks");
+    copy_fixture("tiny.cbz", &root.join("book.cbz"));
+    let library = open_library(&root);
+    library.scan().expect("scan");
+    let comic = library
+        .search_comics("book", LibrarySort::TitleAsc)
+        .expect("search")
+        .into_iter()
+        .next()
+        .expect("comic");
+    library.update_progress(comic.id, 0, 2).expect("progress");
+
+    library.mark_read(comic.id).expect("mark read");
+    let read = library.get_comic(comic.id).expect("get").expect("row");
+    assert_eq!(read.status, ReadStatus::Finished);
+    assert_eq!(read.current_page, 1);
+
+    library.mark_unread(comic.id).expect("mark unread");
+    let unread = library.get_comic(comic.id).expect("get").expect("row");
+    assert_eq!(unread.status, ReadStatus::Unread);
+    assert_eq!(unread.current_page, 0);
+    assert_eq!(unread.last_read_at, None);
+
+    let missing = library.mark_read(9_999).unwrap_err();
+    assert!(matches!(missing, LibraryError::NotFound(_)), "{missing}");
 
     let _ = fs::remove_dir_all(&root);
 }

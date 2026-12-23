@@ -226,7 +226,9 @@ fn cover_face(
         .border_1()
         .border_color(rgb(palette.border));
     if let Some((_, group)) = progress {
-        face = face.group_hover(group.clone(), |style| style.border_color(rgb(palette.accent)));
+        face = face.group_hover(group.clone(), |style| {
+            style.border_color(rgb(palette.accent))
+        });
     }
     if let Some(path) = thumb {
         face = face.child(img(path).size_full().object_fit(ObjectFit::Cover));

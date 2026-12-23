@@ -14,13 +14,9 @@ path = "src/main.rs"
 
 [dependencies]
 pelta-core = { path = "../pelta-core" }
-# Wayland-only on Linux. gpui-kit defaults enable x11, so default-features stay
-# off and the platform crate is pinned to wayland + font-kit.
-gpui-kit = { version = "1.1.0", default-features = false, features = [
-    "gpui-pre",
-    "component",
-    "assets",
-] }
+# Clean upstream gpui-kit 1.1.0. Defaults enable x11; gpui_platform still
+# enables wayland on Linux so Wayland sessions keep working.
+gpui-kit = "1.1.0"
 gpui = { version = "=0.3.0", default-features = false, features = [
     "font-kit",
     "wayland",

@@ -10,6 +10,7 @@ pub mod auto_levels;
 pub mod image_proc;
 pub mod library;
 pub mod matte;
+pub mod metadata;
 pub mod reading;
 pub mod settings;
 
@@ -23,9 +24,11 @@ pub use library::{
     LibrarySort, ReadStatus, ScanSummary, StandaloneProgress,
 };
 pub use matte::{detect_page, detect_spread, Detection, Rgb};
+pub use metadata::{parse_comic_info_xml, ComicMetadata};
 pub use reading::{
-    can_go_next, can_go_prev, display_pages, next_anchor, prev_anchor, step_visual_left,
-    step_visual_right, view_for_page, PageView, ReadingDirection,
+    can_go_next, can_go_prev, display_pages, is_wide_page, next_anchor, prev_anchor,
+    step_visual_left, step_visual_right, view_for_page, view_for_page_with_wide, PageView,
+    ReadingDirection,
 };
 pub use settings::{
     AppSettings, FitMode, ImageProcessingSettings, ReadingMode, ReadingSettings, ScalingMode,

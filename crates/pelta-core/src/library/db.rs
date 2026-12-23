@@ -9,7 +9,9 @@ use rusqlite::{params, Connection, OptionalExtension};
 use super::scanner::{compute_fingerprint, ScannedComic};
 use super::{LibraryError, LibraryFilter, LibrarySort, ReadStatus, ScanSummary};
 
-const SCHEMA_VERSION: i32 = 1;
+const SCHEMA_VERSION: i32 = 2;
+
+const COMIC_COLUMNS: &str = "id, rel_path, title, format, file_size, modified_at, fingerprint, page_count, current_page, status, last_read_at, added_at, series, issue_number, writer, year";
 
 /// One indexed comic in the library.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -38,6 +40,22 @@ pub struct ComicRecord {
     pub last_read_at: Option<i64>,
     /// First time this comic was indexed, Unix milliseconds.
     pub added_at: i64,
+    /// Series name from `ComicInfo.xml`, if present.
+    pub series: Option<String>,
+    /// Issue number from `ComicInfo.xml`, if present.
+    pub issue_number: Option<String>,
+    /// Writer credit from `ComicInfo.xml`, if present.
+    pub writer: Option<String>,
+    /// Publication year from `ComicInfo.xml`, if present.
+    pub year: Option<i32>,
+}
+
+#[derive(Debug, Default)]
+struct ComicInfoCols {
+    series: Option<String>,
+    issue_number: Option<String>,
+    writer: Option<String>,
+    year: Option<i32>,
 }
 
 /// Direct child folder shown as a stack.
@@ -129,16 +147,21 @@ impl LibraryDb {
 
             let fingerprint = compute_fingerprint(&comic.abs_path, comic.file_size)?;
             let file_size_i = u64_to_i64(comic.file_size)?;
+            let meta = comic_info_cols(&comic.abs_path);
 
             if let Some(row) = by_path.get(&comic.rel_path).cloned() {
                 tx.execute(
-                    "UPDATE comics SET title = ?1, format = ?2, file_size = ?3, modified_at = ?4, fingerprint = ?5 WHERE id = ?6",
+                    "UPDATE comics SET title = ?1, format = ?2, file_size = ?3, modified_at = ?4, fingerprint = ?5, series = ?6, issue_number = ?7, writer = ?8, year = ?9 WHERE id = ?10",
                     params![
                         comic.title,
                         comic.format,
                         file_size_i,
                         comic.modified_at,
                         fingerprint,
+                        meta.series,
+                        meta.issue_number,
+                        meta.writer,
+                        meta.year,
                         row.id
                     ],
                 )?;
@@ -170,8 +193,8 @@ impl LibraryDb {
             }
 
             tx.execute(
-                "INSERT INTO comics (rel_path, title, format, file_size, modified_at, fingerprint, page_count, current_page, status, last_read_at, added_at)
-                 VALUES (?1, ?2, ?3, ?4, ?5, ?6, NULL, 0, 'unread', NULL, ?7)",
+                "INSERT INTO comics (rel_path, title, format, file_size, modified_at, fingerprint, page_count, current_page, status, last_read_at, added_at, series, issue_number, writer, year)
+                 VALUES (?1, ?2, ?3, ?4, ?5, ?6, NULL, 0, 'unread', NULL, ?7, ?8, ?9, ?10, ?11)",
                 params![
                     comic.rel_path,
                     comic.title,
@@ -179,7 +202,11 @@ impl LibraryDb {
                     file_size_i,
                     comic.modified_at,
                     fingerprint,
-                    now
+                    now,
+                    meta.series,
+                    meta.issue_number,
+                    meta.writer,
+                    meta.year
                 ],
             )?;
             summary.added = summary.added.saturating_add(1);
@@ -265,15 +292,25 @@ impl LibraryDb {
         query: &str,
         sort: LibrarySort,
     ) -> Result<Vec<ComicRecord>, LibraryError> {
-        let filter = LibraryFilter {
-            status: None,
-            query: Some(query.to_owned()),
+        let needle = query.trim();
+        let mut comics = if needle.is_empty() {
+            self.load_all_comics()?
+        } else {
+            let pattern = like_contains(needle);
+            let sql = format!(
+                "SELECT {COMIC_COLUMNS} FROM comics
+                 WHERE title LIKE ?1 ESCAPE '\\'
+                    OR IFNULL(series, '') LIKE ?1 ESCAPE '\\'
+                    OR IFNULL(writer, '') LIKE ?1 ESCAPE '\\'"
+            );
+            let mut stmt = self.conn.prepare(&sql)?;
+            let rows = stmt.query_map(params![pattern], comic_from_row)?;
+            let mut found = Vec::new();
+            for row in rows {
+                found.push(row?);
+            }
+            found
         };
-        let mut comics: Vec<ComicRecord> = self
-            .load_all_comics()?
-            .into_iter()
-            .filter(|comic| comic_matches(comic, &filter))
-            .collect();
         sort_comics(&mut comics, sort);
         Ok(comics)
     }
@@ -295,6 +332,36 @@ impl LibraryDb {
                 now,
                 comic_id
             ],
+        )?;
+        if changed == 0 {
+            return Err(LibraryError::NotFound(std::path::PathBuf::from(format!(
+                "comic id {comic_id}"
+            ))));
+        }
+        Ok(())
+    }
+
+    pub(crate) fn mark_read(&self, comic_id: i64) -> Result<(), LibraryError> {
+        let comic = self.get_comic(comic_id)?.ok_or_else(|| {
+            LibraryError::NotFound(std::path::PathBuf::from(format!("comic id {comic_id}")))
+        })?;
+        let last_page = comic.page_count.unwrap_or(0).saturating_sub(1);
+        let changed = self.conn.execute(
+            "UPDATE comics SET status = 'finished', current_page = ?1 WHERE id = ?2",
+            params![i64::from(last_page), comic_id],
+        )?;
+        if changed == 0 {
+            return Err(LibraryError::NotFound(std::path::PathBuf::from(format!(
+                "comic id {comic_id}"
+            ))));
+        }
+        Ok(())
+    }
+
+    pub(crate) fn mark_unread(&self, comic_id: i64) -> Result<(), LibraryError> {
+        let changed = self.conn.execute(
+            "UPDATE comics SET status = 'unread', current_page = 0, last_read_at = NULL WHERE id = ?1",
+            params![comic_id],
         )?;
         if changed == 0 {
             return Err(LibraryError::NotFound(std::path::PathBuf::from(format!(
@@ -376,8 +443,7 @@ impl LibraryDb {
         let row = self
             .conn
             .query_row(
-                "SELECT id, rel_path, title, format, file_size, modified_at, fingerprint, page_count, current_page, status, last_read_at, added_at
-                 FROM comics WHERE id = ?1",
+                &format!("SELECT {COMIC_COLUMNS} FROM comics WHERE id = ?1"),
                 params![comic_id],
                 comic_from_row,
             )
@@ -426,10 +492,9 @@ impl LibraryDb {
     }
 
     fn load_all_comics(&self) -> Result<Vec<ComicRecord>, LibraryError> {
-        let mut stmt = self.conn.prepare(
-            "SELECT id, rel_path, title, format, file_size, modified_at, fingerprint, page_count, current_page, status, last_read_at, added_at
-             FROM comics",
-        )?;
+        let mut stmt = self
+            .conn
+            .prepare(&format!("SELECT {COMIC_COLUMNS} FROM comics"))?;
         let rows = stmt.query_map([], comic_from_row)?;
         let mut comics = Vec::new();
         for row in rows {
@@ -462,7 +527,11 @@ fn migrate(conn: &Connection) -> Result<(), LibraryError> {
             current_page INTEGER NOT NULL DEFAULT 0,
             status TEXT NOT NULL DEFAULT 'unread',
             last_read_at INTEGER,
-            added_at INTEGER NOT NULL
+            added_at INTEGER NOT NULL,
+            series TEXT,
+            issue_number TEXT,
+            writer TEXT,
+            year INTEGER
         );
         CREATE TABLE IF NOT EXISTS standalone_progress (
             canonical_path TEXT PRIMARY KEY,
@@ -476,8 +545,39 @@ fn migrate(conn: &Connection) -> Result<(), LibraryError> {
         CREATE INDEX IF NOT EXISTS idx_comics_status ON comics(status);
         ",
     )?;
+    if version < 2 {
+        migrate_v1_to_v2(conn)?;
+    }
     conn.pragma_update(None, "user_version", SCHEMA_VERSION)?;
     Ok(())
+}
+
+fn migrate_v1_to_v2(conn: &Connection) -> Result<(), LibraryError> {
+    add_column_if_missing(conn, "series", "TEXT")?;
+    add_column_if_missing(conn, "issue_number", "TEXT")?;
+    add_column_if_missing(conn, "writer", "TEXT")?;
+    add_column_if_missing(conn, "year", "INTEGER")?;
+    Ok(())
+}
+
+fn add_column_if_missing(conn: &Connection, name: &str, decl: &str) -> Result<(), LibraryError> {
+    if comic_column_exists(conn, name)? {
+        return Ok(());
+    }
+    conn.execute(&format!("ALTER TABLE comics ADD COLUMN {name} {decl}"), [])?;
+    Ok(())
+}
+
+fn comic_column_exists(conn: &Connection, name: &str) -> Result<bool, LibraryError> {
+    let mut stmt = conn.prepare("PRAGMA table_info(comics)")?;
+    let mut rows = stmt.query([])?;
+    while let Some(row) = rows.next()? {
+        let column: String = row.get(1)?;
+        if column == name {
+            return Ok(true);
+        }
+    }
+    Ok(false)
 }
 
 fn comic_from_row(row: &rusqlite::Row<'_>) -> rusqlite::Result<ComicRecord> {
@@ -495,7 +595,39 @@ fn comic_from_row(row: &rusqlite::Row<'_>) -> rusqlite::Result<ComicRecord> {
         status: ReadStatus::parse(&row.get::<_, String>(9)?),
         last_read_at: row.get(10)?,
         added_at: row.get(11)?,
+        series: row.get(12)?,
+        issue_number: row.get(13)?,
+        writer: row.get(14)?,
+        year: row.get(15)?,
     })
+}
+
+fn comic_info_cols(path: &Path) -> ComicInfoCols {
+    let Some(meta) = crate::ComicArchive::open(path)
+        .ok()
+        .and_then(|archive| archive.read_comic_info())
+    else {
+        return ComicInfoCols::default();
+    };
+    ComicInfoCols {
+        series: meta.series,
+        issue_number: meta.issue_number,
+        writer: meta.writer,
+        year: meta.year,
+    }
+}
+
+fn like_contains(query: &str) -> String {
+    let mut escaped = String::with_capacity(query.len() + 2);
+    escaped.push('%');
+    for ch in query.chars() {
+        if matches!(ch, '%' | '_' | '\\') {
+            escaped.push('\\');
+        }
+        escaped.push(ch);
+    }
+    escaped.push('%');
+    escaped
 }
 
 fn find_fingerprint_match(
@@ -520,7 +652,13 @@ fn comic_matches(comic: &ComicRecord, filter: &LibraryFilter) -> bool {
         if !needle.is_empty() {
             let title = comic.title.to_ascii_lowercase();
             let path = comic.rel_path.to_ascii_lowercase();
-            if !title.contains(&needle) && !path.contains(&needle) {
+            let series = comic.series.as_deref().unwrap_or("").to_ascii_lowercase();
+            let writer = comic.writer.as_deref().unwrap_or("").to_ascii_lowercase();
+            if !title.contains(&needle)
+                && !path.contains(&needle)
+                && !series.contains(&needle)
+                && !writer.contains(&needle)
+            {
                 return false;
             }
         }
@@ -625,13 +763,13 @@ mod tests {
     }
 
     #[test]
-    fn schema_version_is_one_and_migration_is_idempotent() {
+    fn schema_version_is_two_and_migration_is_idempotent() {
         let path = temp_db();
         let db = LibraryDb::open(&path).expect("open");
-        assert_eq!(db.schema_version().expect("version"), 1);
+        assert_eq!(db.schema_version().expect("version"), 2);
         drop(db);
         let db = LibraryDb::open(&path).expect("reopen");
-        assert_eq!(db.schema_version().expect("version again"), 1);
+        assert_eq!(db.schema_version().expect("version again"), 2);
         let tables: i64 = db
             .conn
             .query_row(
@@ -641,6 +779,62 @@ mod tests {
             )
             .expect("tables");
         assert_eq!(tables, 2, "comics and standalone_progress must exist");
+        let _ = fs::remove_file(&path);
+        let _ = fs::remove_file(path.with_extension("sqlite-wal"));
+        let _ = fs::remove_file(path.with_extension("sqlite-shm"));
+    }
+
+    #[test]
+    fn migrates_real_v1_database_to_v2() {
+        let path = temp_db();
+        {
+            let conn = rusqlite::Connection::open(&path).expect("create v1");
+            conn.execute_batch(
+                "
+                CREATE TABLE comics (
+                    id INTEGER PRIMARY KEY,
+                    rel_path TEXT UNIQUE NOT NULL,
+                    title TEXT NOT NULL,
+                    format TEXT NOT NULL,
+                    file_size INTEGER NOT NULL,
+                    modified_at INTEGER NOT NULL,
+                    fingerprint TEXT NOT NULL,
+                    page_count INTEGER,
+                    current_page INTEGER NOT NULL DEFAULT 0,
+                    status TEXT NOT NULL DEFAULT 'unread',
+                    last_read_at INTEGER,
+                    added_at INTEGER NOT NULL
+                );
+                CREATE TABLE standalone_progress (
+                    canonical_path TEXT PRIMARY KEY,
+                    title TEXT NOT NULL,
+                    page_count INTEGER,
+                    current_page INTEGER NOT NULL DEFAULT 0,
+                    status TEXT NOT NULL DEFAULT 'unread',
+                    last_read_at INTEGER NOT NULL
+                );
+                INSERT INTO comics (rel_path, title, format, file_size, modified_at, fingerprint, page_count, current_page, status, last_read_at, added_at)
+                VALUES ('book.cbz', 'book', 'cbz', 10, 1, 'fp', 2, 1, 'reading', 5, 1);
+                PRAGMA user_version = 1;
+                ",
+            )
+            .expect("v1 schema");
+        }
+
+        let db = LibraryDb::open(&path).expect("migrate");
+        assert_eq!(db.schema_version().expect("version"), 2);
+        let comic = db.get_comic(1).expect("get").expect("row");
+        assert_eq!(comic.title, "book");
+        assert_eq!(comic.current_page, 1);
+        assert_eq!(comic.status, ReadStatus::Reading);
+        assert_eq!(comic.series, None);
+        assert_eq!(comic.issue_number, None);
+        assert_eq!(comic.writer, None);
+        assert_eq!(comic.year, None);
+        drop(db);
+
+        let db = LibraryDb::open(&path).expect("reopen v2");
+        assert_eq!(db.schema_version().expect("version again"), 2);
         let _ = fs::remove_file(&path);
         let _ = fs::remove_file(path.with_extension("sqlite-wal"));
         let _ = fs::remove_file(path.with_extension("sqlite-shm"));

@@ -145,10 +145,12 @@ mod tests {
         assert!(sidebar_visible(&AppRoute::Library {
             folder: Some("Series".into())
         }));
-        assert!(!sidebar_visible(&AppRoute::Settings(SettingsSection::General)));
+        assert!(!sidebar_visible(&AppRoute::Settings(
+            SettingsSection::General
+        )));
         assert!(!sidebar_visible(&AppRoute::Onboarding));
-        assert!(!sidebar_visible(&AppRoute::Reader(ComicSource::Standalone(
-            PathBuf::from("/tmp/book.cbz")
-        ))));
+        assert!(!sidebar_visible(&AppRoute::Reader(
+            ComicSource::Standalone(PathBuf::from("/tmp/book.cbz"))
+        )));
     }
 }

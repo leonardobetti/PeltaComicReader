@@ -209,6 +209,28 @@ impl MobileEngine {
         })
     }
 
+    /// Mark a library comic finished.
+    #[must_use]
+    pub fn mark_read(&self, paths: &LibraryPaths, comic_id: i64) -> String {
+        json_call(|| {
+            let library = open_library(paths)?;
+            library.mark_read(comic_id).map_err(|err| err.to_string())?;
+            Ok(json!({}))
+        })
+    }
+
+    /// Reset a library comic to unread.
+    #[must_use]
+    pub fn mark_unread(&self, paths: &LibraryPaths, comic_id: i64) -> String {
+        json_call(|| {
+            let library = open_library(paths)?;
+            library
+                .mark_unread(comic_id)
+                .map_err(|err| err.to_string())?;
+            Ok(json!({}))
+        })
+    }
+
     /// Persist library reading progress.
     #[must_use]
     pub fn save_progress(
@@ -415,6 +437,10 @@ fn comic_json(comic: &ComicRecord) -> Value {
         "status": status_str(comic.status),
         "lastReadAt": comic.last_read_at,
         "addedAt": comic.added_at,
+        "series": comic.series,
+        "issueNumber": comic.issue_number,
+        "writer": comic.writer,
+        "year": comic.year,
     })
 }
 
@@ -589,6 +615,25 @@ mod tests {
             cache_dir: paths.cache_dir.clone(),
         }));
         assert_eq!(bad_handle["ok"], false, "{bad_handle}");
+
+        let marked = parse(&engine.mark_read(&paths, comic_id));
+        assert_eq!(marked["ok"], true, "{marked}");
+        let after_read = parse(&engine.search_comics(&paths, "tiny"));
+        let finished = after_read["comics"]
+            .as_array()
+            .and_then(|comics| comics.iter().find(|comic| comic["id"] == comic_id))
+            .expect("finished comic");
+        assert_eq!(finished["status"], "finished", "{finished}");
+
+        let unmarked = parse(&engine.mark_unread(&paths, comic_id));
+        assert_eq!(unmarked["ok"], true, "{unmarked}");
+        let after_unread = parse(&engine.search_comics(&paths, "tiny"));
+        let unread = after_unread["comics"]
+            .as_array()
+            .and_then(|comics| comics.iter().find(|comic| comic["id"] == comic_id))
+            .expect("unread comic");
+        assert_eq!(unread["status"], "unread", "{unread}");
+        assert_eq!(unread["currentPage"], 0, "{unread}");
 
         let thumb = parse(&engine.ensure_thumb(&paths, comic_id));
         assert_eq!(thumb["ok"], true, "{thumb}");
