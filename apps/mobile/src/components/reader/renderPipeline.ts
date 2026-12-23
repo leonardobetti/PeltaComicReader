@@ -1,7 +1,6 @@
-import { Paths } from "expo-file-system"
 import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 
-import { type ImageProcessingSettings, type LibraryPaths, peltaBridge } from "@/bridge"
+import { type ImageProcessingSettings, peltaBridge } from "@/bridge"
 
 import { toImageUri } from "./gestureMath"
 import {
@@ -16,24 +15,6 @@ export type { RenderedPage }
 export { mapScalingMode, prefsToImageSettings, stripFileScheme, withHexAlpha }
 
 const MAX_CACHED_PAGES = 28
-
-export function resolveLibraryPaths(libraryRoot: string | null): LibraryPaths {
-  let dataDir = "/data/pelta"
-  let cacheDir = "/cache/pelta"
-  try {
-    if (Paths.document?.uri) {
-      dataDir = stripFileScheme(Paths.document.uri)
-    }
-    if (Paths.cache?.uri) {
-      cacheDir = stripFileScheme(Paths.cache.uri)
-    }
-  } catch {
-    // Fallback paths for non-native unit test environments.
-  }
-
-  const rootDir = libraryRoot ? stripFileScheme(libraryRoot) : `${dataDir}/library`
-  return { rootDir, dataDir, cacheDir }
-}
 
 type UsePageRendererArgs = {
   handleId: number

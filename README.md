@@ -36,6 +36,17 @@ APPIMAGE_EXTRACT_AND_RUN=1 ./dist/PeltaComicReader-0.2.0-x86_64.AppImage
 
 Build the AppImage on Ubuntu 22.04 or another glibc 2.35 host when you need a portable binary. A newer build host raises the minimum glibc of the resulting AppImage.
 
+## Android app (v0.2)
+
+The Android app lives in `apps/mobile` (Expo / React Native + `pelta-core`). Build a local sideload APK from the repo root. This needs `ANDROID_HOME`, NDK `27.3.13750724`, Java 17, and `cargo-ndk`:
+
+```bash
+bash scripts/build-android-apk.sh
+adb install -r dist/PeltaComicReader-0.2.0-android.apk
+```
+
+Pass `--clean` to regenerate `apps/mobile/android` before Gradle. The release APK is signed with the Android debug keystore so `adb install` works for local testing.
+
 Pelta is a comic reader for people who want to open a file and read. Its emphasis is on speed, a small surface area also staying out of the way. There is no library, no sync, and no account. Pelta does not keep a catalogue of your comics — on the contrary, each file opens on its own, and the only thing retained is how far you got, and only until you close the file.
 
 It reads CBR, CBZ, CBT, and PDF comics on a native desktop app (macOS, Windows), as a Linux Flatpak (GNOME / Wayland), or in the browser with no installation.

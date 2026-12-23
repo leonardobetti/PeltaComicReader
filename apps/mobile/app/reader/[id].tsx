@@ -7,13 +7,10 @@ import { useReducedMotion } from "react-native-reanimated"
 import { SafeAreaView } from "react-native-safe-area-context"
 
 import { type LibraryPaths, peltaBridge } from "@/bridge"
+import { getRuntimeLibraryPaths } from "@/components/library/storage"
 import { PagedReader } from "@/components/reader/PagedReader"
 import { ReaderHud } from "@/components/reader/ReaderHud"
-import {
-  prefsToImageSettings,
-  resolveLibraryPaths,
-  stripFileScheme,
-} from "@/components/reader/renderPipeline"
+import { prefsToImageSettings, stripFileScheme } from "@/components/reader/renderPipeline"
 import { WebtoonReader } from "@/components/reader/WebtoonReader"
 import { t } from "@/i18n"
 import { usePrefs } from "@/prefs"
@@ -133,7 +130,7 @@ export default function ReaderScreen() {
   const { palette, dark } = useTheme()
   const reducedMotion = Boolean(useReducedMotion())
 
-  const libraryPaths = useMemo(() => resolveLibraryPaths(prefs.libraryRoot), [prefs.libraryRoot])
+  const libraryPaths = useMemo(() => getRuntimeLibraryPaths(prefs.libraryRoot), [prefs.libraryRoot])
 
   const imageSettings = useMemo(
     () =>

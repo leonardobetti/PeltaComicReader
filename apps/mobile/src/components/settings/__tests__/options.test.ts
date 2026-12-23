@@ -114,8 +114,8 @@ describe("settings formatting helpers", () => {
       ),
     ).toEqual({
       rootDir: "/sdcard/Comics",
-      dataDir: "/data/user/0/com.pelta/files/",
-      cacheDir: "/data/user/0/com.pelta/cache/",
+      dataDir: "/data/user/0/com.pelta/files/pelta-data",
+      cacheDir: "/data/user/0/com.pelta/cache/pelta-cache",
     })
   })
 

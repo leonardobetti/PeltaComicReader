@@ -1,11 +1,11 @@
 import Constants from "expo-constants"
-import { Paths } from "expo-file-system"
 import { useRouter } from "expo-router"
 import { useCallback, useMemo, useState } from "react"
 import { Linking, Pressable, ScrollView, Text, View } from "react-native"
 import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context"
 
 import { peltaBridge } from "@/bridge"
+import { getRuntimeLibraryPaths } from "@/components/library/storage"
 import { t } from "@/i18n"
 import { usePrefs } from "@/prefs"
 import { useTheme } from "@/theme"
@@ -28,7 +28,6 @@ import {
   LICENSE_NAME,
   LIGHT_PRESET_OPTIONS,
   LIGHT_PRESET_SWATCH,
-  libraryPathsFromUris,
   READING_DIRECTION_OPTIONS,
   READING_MODE_OPTIONS,
   SCALING_OPTIONS,
@@ -73,9 +72,7 @@ export function SettingsScreen() {
     setScanning(true)
     setScanStatus(null)
     try {
-      const result = await peltaBridge.scanLibrary(
-        libraryPathsFromUris(prefs.libraryRoot, Paths.document.uri, Paths.cache.uri),
-      )
+      const result = await peltaBridge.scanLibrary(getRuntimeLibraryPaths(prefs.libraryRoot))
       setScanStatus(formatScanSummary(result.comics.length, translate("libraryItems")))
     } catch (error) {
       setScanStatus(error instanceof Error ? error.message : translate("settingsNoLibrary"))

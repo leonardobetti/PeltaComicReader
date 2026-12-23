@@ -119,6 +119,10 @@ export function nativePathFromUri(uri: string): string {
   }
 }
 
+function joinNativeDir(baseUri: string, child: string): string {
+  return `${nativePathFromUri(baseUri).replace(/\/+$/, "")}/${child}`
+}
+
 export function libraryPathsFromUris(
   rootDir: string,
   documentUri: string,
@@ -126,8 +130,8 @@ export function libraryPathsFromUris(
 ): { rootDir: string; dataDir: string; cacheDir: string } {
   return {
     rootDir: nativePathFromUri(rootDir),
-    dataDir: nativePathFromUri(documentUri),
-    cacheDir: nativePathFromUri(cacheUri),
+    dataDir: joinNativeDir(documentUri, "pelta-data"),
+    cacheDir: joinNativeDir(cacheUri, "pelta-cache"),
   }
 }
 
