@@ -3,7 +3,8 @@
 use gpui::{div, px, rgb, AnyElement, Context, IntoElement, ParentElement, Styled};
 
 use super::{
-    action_button, card, chip, chip_row, field_label, section_intro, ActionKind, ChipState,
+    action_button, card_row, chip, chip_row, field_label, grouped_card, row_divider, section_group,
+    section_intro, ActionKind, ChipState,
 };
 use crate::app::{CacheClearPrompt, PeltaApp};
 use crate::i18n::{t, Key};
@@ -30,108 +31,124 @@ pub(super) fn render(
             t(lang, Key::SettingsGeneralBody),
             palette,
         ))
-        .child(
-            card(palette)
-                .child(field_label(t(lang, Key::SettingsLibraryFolder), palette))
+        .child(section_group(
+            t(lang, Key::SidebarLibrary),
+            grouped_card(palette)
                 .child(
-                    div()
-                        .text_sm()
-                        .text_color(rgb(palette.text_muted))
-                        .child(folder),
+                    card_row()
+                        .child(field_label(t(lang, Key::SettingsLibraryFolder), palette))
+                        .child(
+                            div()
+                                .text_xs()
+                                .text_color(rgb(palette.text_muted))
+                                .child(folder),
+                        )
+                        .child(
+                            div()
+                                .flex()
+                                .flex_wrap()
+                                .items_center()
+                                .gap(px(8.0))
+                                .pt(px(2.0))
+                                .child(action_button(
+                                    "settings-change-folder",
+                                    t(lang, Key::SettingsChangeFolder),
+                                    ActionKind::Primary,
+                                    palette,
+                                    cx.listener(|this, _, _, cx| {
+                                        this.choose_library_folder_now(cx);
+                                    }),
+                                ))
+                                .child(action_button(
+                                    "settings-rescan",
+                                    t(lang, Key::SettingsRescanLibrary),
+                                    ActionKind::Secondary,
+                                    palette,
+                                    cx.listener(|this, _, _, cx| this.rescan_library(cx)),
+                                ))
+                                .child(clear_cache_controls(app, palette, lang, cx)),
+                        ),
                 )
+                .child(row_divider(palette))
                 .child(
-                    div()
-                        .flex()
-                        .flex_wrap()
-                        .gap(px(8.0))
-                        .child(action_button(
-                            "settings-change-folder",
-                            t(lang, Key::SettingsChangeFolder),
-                            ActionKind::Primary,
-                            palette,
-                            cx.listener(|this, _, _, cx| this.choose_library_folder_now(cx)),
-                        ))
-                        .child(action_button(
-                            "settings-rescan",
-                            t(lang, Key::SettingsRescanLibrary),
-                            ActionKind::Secondary,
-                            palette,
-                            cx.listener(|this, _, _, cx| this.rescan_library(cx)),
-                        ))
-                        .child(clear_cache_controls(app, palette, lang, cx)),
+                    card_row()
+                        .child(field_label(t(lang, Key::SettingsDefaultLayout), palette))
+                        .child(
+                            chip_row()
+                                .child(chip(
+                                    "settings-layout-grid",
+                                    t(lang, Key::OnboardingLayoutGrid),
+                                    if app.prefs.library_layout == LibraryLayout::Grid {
+                                        ChipState::Active
+                                    } else {
+                                        ChipState::Idle
+                                    },
+                                    palette,
+                                    cx.listener(|this, _, _, cx| {
+                                        this.persist_library_layout(LibraryLayout::Grid, cx);
+                                    }),
+                                ))
+                                .child(chip(
+                                    "settings-layout-list",
+                                    t(lang, Key::OnboardingLayoutList),
+                                    if app.prefs.library_layout == LibraryLayout::List {
+                                        ChipState::Active
+                                    } else {
+                                        ChipState::Idle
+                                    },
+                                    palette,
+                                    cx.listener(|this, _, _, cx| {
+                                        this.persist_library_layout(LibraryLayout::List, cx);
+                                    }),
+                                )),
+                        ),
                 ),
-        )
-        .child(
-            card(palette)
-                .child(field_label(t(lang, Key::SettingsDefaultLayout), palette))
-                .child(
-                    chip_row()
-                        .child(chip(
-                            "settings-layout-grid",
-                            t(lang, Key::OnboardingLayoutGrid),
-                            if app.prefs.library_layout == LibraryLayout::Grid {
-                                ChipState::Active
-                            } else {
-                                ChipState::Idle
-                            },
-                            palette,
-                            cx.listener(|this, _, _, cx| {
-                                this.persist_library_layout(LibraryLayout::Grid, cx);
-                            }),
-                        ))
-                        .child(chip(
-                            "settings-layout-list",
-                            t(lang, Key::OnboardingLayoutList),
-                            if app.prefs.library_layout == LibraryLayout::List {
-                                ChipState::Active
-                            } else {
-                                ChipState::Idle
-                            },
-                            palette,
-                            cx.listener(|this, _, _, cx| {
-                                this.persist_library_layout(LibraryLayout::List, cx);
-                            }),
-                        )),
-                ),
-        )
-        .child(
-            card(palette)
-                .child(field_label(t(lang, Key::SettingsLanguage), palette))
-                .child(
-                    chip_row()
-                        .child(language_chip(
-                            "settings-lang-en",
-                            Language::En,
-                            t(lang, Key::SettingsLangEn),
-                            app,
-                            palette,
-                            cx,
-                        ))
-                        .child(language_chip(
-                            "settings-lang-pt",
-                            Language::PtBr,
-                            t(lang, Key::SettingsLangPtBr),
-                            app,
-                            palette,
-                            cx,
-                        ))
-                        .child(language_chip(
-                            "settings-lang-es",
-                            Language::Es,
-                            t(lang, Key::SettingsLangEs),
-                            app,
-                            palette,
-                            cx,
-                        )),
-                ),
-        )
-        .child(card(palette).child(action_button(
-            "settings-rerun-onboarding",
-            t(lang, Key::SettingsRunOnboarding),
-            ActionKind::Secondary,
             palette,
-            cx.listener(|this, _, _, cx| this.rerun_onboarding(cx)),
-        )))
+        ))
+        .child(section_group(
+            t(lang, Key::SettingsGroupPreferences),
+            grouped_card(palette)
+                .child(
+                    card_row()
+                        .child(field_label(t(lang, Key::SettingsLanguage), palette))
+                        .child(
+                            chip_row()
+                                .child(language_chip(
+                                    "settings-lang-en",
+                                    Language::En,
+                                    t(lang, Key::SettingsLangEn),
+                                    app,
+                                    palette,
+                                    cx,
+                                ))
+                                .child(language_chip(
+                                    "settings-lang-pt",
+                                    Language::PtBr,
+                                    t(lang, Key::SettingsLangPtBr),
+                                    app,
+                                    palette,
+                                    cx,
+                                ))
+                                .child(language_chip(
+                                    "settings-lang-es",
+                                    Language::Es,
+                                    t(lang, Key::SettingsLangEs),
+                                    app,
+                                    palette,
+                                    cx,
+                                )),
+                        ),
+                )
+                .child(row_divider(palette))
+                .child(card_row().child(action_button(
+                    "settings-rerun-onboarding",
+                    t(lang, Key::SettingsRunOnboarding),
+                    ActionKind::Secondary,
+                    palette,
+                    cx.listener(|this, _, _, cx| this.rerun_onboarding(cx)),
+                ))),
+            palette,
+        ))
 }
 
 fn language_chip(

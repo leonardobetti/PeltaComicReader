@@ -75,6 +75,10 @@ pub(crate) enum Key {
     LibraryNoRootBody,
     /// Move action.
     LibraryMove,
+    /// Mark comic as read action.
+    LibraryMarkRead,
+    /// Mark comic as unread action.
+    LibraryMarkUnread,
     /// Trash action.
     LibraryTrash,
     /// Unread badge.
@@ -299,6 +303,20 @@ pub(crate) enum Key {
     SettingsReleaseNotes,
     /// Empty release notes.
     SettingsNoReleaseNotes,
+    /// General settings: preferences group heading.
+    SettingsGroupPreferences,
+    /// Image settings: resampling group heading.
+    SettingsGroupResampling,
+    /// Image settings: automatic corrections group heading.
+    SettingsGroupCorrections,
+    /// Appearance settings: theme & palettes group heading.
+    SettingsGroupTheme,
+    /// Appearance settings: accent & density group heading.
+    SettingsGroupInterface,
+    /// Updates settings: software updates group heading.
+    SettingsGroupUpdates,
+    /// Updates settings: about group heading.
+    SettingsGroupAbout,
     /// CLI help text.
     CliHelp,
 }
@@ -341,6 +359,8 @@ const ALL_KEYS: &[Key] = &[
     Key::LibraryNoRootTitle,
     Key::LibraryNoRootBody,
     Key::LibraryMove,
+    Key::LibraryMarkRead,
+    Key::LibraryMarkUnread,
     Key::LibraryTrash,
     Key::LibraryUnread,
     Key::LibraryDone,
@@ -453,6 +473,13 @@ const ALL_KEYS: &[Key] = &[
     Key::SettingsOpenDownload,
     Key::SettingsReleaseNotes,
     Key::SettingsNoReleaseNotes,
+    Key::SettingsGroupPreferences,
+    Key::SettingsGroupResampling,
+    Key::SettingsGroupCorrections,
+    Key::SettingsGroupTheme,
+    Key::SettingsGroupInterface,
+    Key::SettingsGroupUpdates,
+    Key::SettingsGroupAbout,
     Key::CliHelp,
 ];
 
@@ -511,7 +538,9 @@ fn en(key: Key) -> &'static str {
         Key::LibraryNoRootTitle => "Choose a library folder",
         Key::LibraryNoRootBody => "Pelta needs a folder to scan before the cover grid can fill in.",
         Key::LibraryMove | Key::LibraryMoveConfirm => "Move",
-        Key::LibraryTrash => "Trash",
+        Key::LibraryMarkRead => "Mark as Read",
+        Key::LibraryMarkUnread => "Mark as Unread",
+        Key::LibraryTrash | Key::LibraryTrashTitle => "Remove to Trash",
         Key::LibraryDone => "Done",
         Key::LibraryReading | Key::SettingsReading | Key::SettingsReadingTitle => "Reading",
         Key::LibraryPagePrefix => "p.",
@@ -521,7 +550,6 @@ fn en(key: Key) -> &'static str {
         Key::LibraryCancel => "Cancel",
         Key::LibraryMoveTitle => "Move Comic",
         Key::LibraryMoveNewFolder => "Or type a new folder name",
-        Key::LibraryTrashTitle => "Remove to Trash",
         Key::LibraryTrashBody => {
             "This moves the file to the system Trash. It is not permanently deleted."
         }
@@ -637,6 +665,13 @@ fn en(key: Key) -> &'static str {
         Key::SettingsOpenDownload => "Open Download",
         Key::SettingsReleaseNotes => "Release notes",
         Key::SettingsNoReleaseNotes => "No release notes were published.",
+        Key::SettingsGroupPreferences => "Preferences",
+        Key::SettingsGroupResampling => "Resampling",
+        Key::SettingsGroupCorrections => "Automatic Corrections",
+        Key::SettingsGroupTheme => "Theme & Palettes",
+        Key::SettingsGroupInterface => "Accent & Density",
+        Key::SettingsGroupUpdates => "Software Updates",
+        Key::SettingsGroupAbout => "About",
         Key::CliHelp => "Usage: pelta-desktop [comic.cbz]",
     }
 }
@@ -689,7 +724,11 @@ fn pt_br(key: Key) -> &'static str {
             "O Pelta precisa de uma pasta para varrer antes de preencher a grade de capas."
         }
         Key::LibraryMove | Key::LibraryMoveConfirm => "Mover",
-        Key::LibraryTrash => "Lixeira",
+        Key::LibraryMarkRead => "Marcar como lido",
+        Key::LibraryMarkUnread => "Marcar como não lido",
+        Key::LibraryTrash | Key::LibraryTrashTitle | Key::LibraryTrashConfirm => {
+            "Mover para a lixeira"
+        }
         Key::LibraryUnread => "Não lido",
         Key::LibraryDone => "Concluído",
         Key::LibraryReading => "Lendo",
@@ -700,7 +739,6 @@ fn pt_br(key: Key) -> &'static str {
         Key::LibraryCancel => "Cancelar",
         Key::LibraryMoveTitle => "Mover quadrinho",
         Key::LibraryMoveNewFolder => "Ou digite o nome de uma pasta nova",
-        Key::LibraryTrashTitle | Key::LibraryTrashConfirm => "Mover para a lixeira",
         Key::LibraryTrashBody => {
             "Isto move o arquivo para a lixeira do sistema. Ele não é apagado de forma permanente."
         }
@@ -815,6 +853,13 @@ fn pt_br(key: Key) -> &'static str {
         Key::SettingsOpenDownload => "Abrir download",
         Key::SettingsReleaseNotes => "Notas da versão",
         Key::SettingsNoReleaseNotes => "Nenhuma nota de versão foi publicada.",
+        Key::SettingsGroupPreferences => "Preferências",
+        Key::SettingsGroupResampling => "Reamostragem",
+        Key::SettingsGroupCorrections => "Correções automáticas",
+        Key::SettingsGroupTheme => "Tema e paletas",
+        Key::SettingsGroupInterface => "Destaque e densidade",
+        Key::SettingsGroupUpdates => "Atualizações",
+        Key::SettingsGroupAbout => "Sobre",
         Key::CliHelp => "Uso: pelta-desktop [quadrinho.cbz]",
     }
 }
@@ -867,7 +912,11 @@ fn es(key: Key) -> &'static str {
             "Pelta necesita una carpeta para explorar antes de llenar la cuadrícula de portadas."
         }
         Key::LibraryMove | Key::LibraryMoveConfirm => "Mover",
-        Key::LibraryTrash => "Papelera",
+        Key::LibraryMarkRead => "Marcar como leído",
+        Key::LibraryMarkUnread => "Marcar como no leído",
+        Key::LibraryTrash | Key::LibraryTrashTitle | Key::LibraryTrashConfirm => {
+            "Mover a la papelera"
+        }
         Key::LibraryDone => "Terminado",
         Key::LibraryReading => "Leyendo",
         Key::LibraryPagePrefix => "p.",
@@ -877,7 +926,6 @@ fn es(key: Key) -> &'static str {
         Key::LibraryCancel => "Cancelar",
         Key::LibraryMoveTitle => "Mover cómic",
         Key::LibraryMoveNewFolder => "O escribe el nombre de una carpeta nueva",
-        Key::LibraryTrashTitle | Key::LibraryTrashConfirm => "Mover a la papelera",
         Key::LibraryTrashBody => {
             "Esto mueve el archivo a la papelera del sistema. No se borra de forma permanente."
         }
@@ -992,6 +1040,13 @@ fn es(key: Key) -> &'static str {
         Key::SettingsOpenDownload => "Abrir descarga",
         Key::SettingsReleaseNotes => "Notas de la versión",
         Key::SettingsNoReleaseNotes => "No se publicaron notas de la versión.",
+        Key::SettingsGroupPreferences => "Preferencias",
+        Key::SettingsGroupResampling => "Remuestreo",
+        Key::SettingsGroupCorrections => "Correcciones automáticas",
+        Key::SettingsGroupTheme => "Tema y paletas",
+        Key::SettingsGroupInterface => "Acento y densidad",
+        Key::SettingsGroupUpdates => "Actualizaciones",
+        Key::SettingsGroupAbout => "Acerca de",
         Key::CliHelp => "Uso: pelta-desktop [comic.cbz]",
     }
 }
@@ -1011,6 +1066,15 @@ mod tests {
                 );
             }
         }
-        assert_eq!(ALL_KEYS.len(), 148);
+        assert_eq!(ALL_KEYS.len(), 157);
+        // Verify new Sprint 3 keys are explicitly translated per locale.
+        for key in [Key::LibraryMarkRead, Key::LibraryMarkUnread] {
+            let en_val = t(Language::En, key);
+            let pt_val = t(Language::PtBr, key);
+            let es_val = t(Language::Es, key);
+            assert_ne!(en_val, pt_val, "{key:?} EN vs PT-BR");
+            assert_ne!(en_val, es_val, "{key:?} EN vs ES");
+            assert_ne!(pt_val, es_val, "{key:?} PT-BR vs ES");
+        }
     }
 }

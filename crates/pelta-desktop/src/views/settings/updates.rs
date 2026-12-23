@@ -1,10 +1,14 @@
 //! Updates and About Settings section.
 
-use gpui::{div, px, rgb, AnyElement, Context, IntoElement, ParentElement, Styled};
+use gpui::{div, px, rgb, AnyElement, Context, FontWeight, IntoElement, ParentElement, Styled};
 
-use super::{action_button, card, field_label, section_intro, toggle_row, ActionKind, ToggleState};
+use super::{
+    action_button, card_row, field_label, grouped_card, row_divider, section_group, section_intro,
+    toggle_row, ActionKind, ToggleState,
+};
 use crate::app::PeltaApp;
 use crate::i18n::{t, Key};
+use crate::icons::tabular_nums;
 use crate::theme::ThemePalette;
 use crate::updates::UpdateStatus;
 
@@ -28,35 +32,21 @@ pub(super) fn render(
             t(lang, Key::SettingsUpdatesBody),
             palette,
         ))
-        .child(
-            card(palette)
-                .child(field_label(t(lang, Key::SettingsVersion), palette))
-                .child(div().child(version))
-                .child(field_label(t(lang, Key::SettingsLicense), palette))
+        .child(section_group(
+            t(lang, Key::SettingsGroupUpdates),
+            grouped_card(palette)
                 .child(
-                    div()
-                        .text_sm()
-                        .text_color(rgb(palette.text_muted))
-                        .child(t(lang, Key::SettingsLicenseBody)),
+                    card_row()
+                        .child(action_button(
+                            "settings-check-updates",
+                            t(lang, Key::SettingsCheckNow),
+                            ActionKind::Primary,
+                            palette,
+                            cx.listener(|this, _, _, cx| this.check_for_updates(cx)),
+                        ))
+                        .child(status_block(app, palette, lang, cx)),
                 )
-                .child(action_button(
-                    "settings-open-github",
-                    t(lang, Key::SettingsGithubRepo),
-                    ActionKind::Secondary,
-                    palette,
-                    cx.listener(|_, _, _, cx| cx.open_url(REPO_URL)),
-                )),
-        )
-        .child(
-            card(palette)
-                .child(action_button(
-                    "settings-check-updates",
-                    t(lang, Key::SettingsCheckNow),
-                    ActionKind::Primary,
-                    palette,
-                    cx.listener(|this, _, _, cx| this.check_for_updates(cx)),
-                ))
-                .child(status_block(app, palette, lang, cx))
+                .child(row_divider(palette))
                 .child(toggle_row(
                     "settings-check-startup",
                     t(lang, Key::SettingsCheckOnStartup),
@@ -69,7 +59,55 @@ pub(super) fn render(
                     palette,
                     cx.listener(|this, _, _, cx| this.toggle_check_updates_on_startup(cx)),
                 )),
-        )
+            palette,
+        ))
+        .child(section_group(
+            t(lang, Key::SettingsGroupAbout),
+            grouped_card(palette)
+                .child(
+                    div()
+                        .px(px(20.0))
+                        .py(px(16.0))
+                        .flex()
+                        .items_center()
+                        .justify_between()
+                        .gap(px(16.0))
+                        .child(field_label(t(lang, Key::SettingsVersion), palette))
+                        .child(
+                            div()
+                                .px(px(8.0))
+                                .py(px(3.0))
+                                .rounded(px(6.0))
+                                .bg(rgb(palette.surface_elevated))
+                                .border_1()
+                                .border_color(rgb(palette.border))
+                                .text_xs()
+                                .font_weight(FontWeight::MEDIUM)
+                                .text_color(rgb(palette.text_muted))
+                                .font_features(tabular_nums())
+                                .child(format!("v{version}")),
+                        ),
+                )
+                .child(row_divider(palette))
+                .child(
+                    card_row()
+                        .child(field_label(t(lang, Key::SettingsLicense), palette))
+                        .child(
+                            div()
+                                .text_xs()
+                                .text_color(rgb(palette.text_muted))
+                                .child(t(lang, Key::SettingsLicenseBody)),
+                        )
+                        .child(div().pt(px(2.0)).child(action_button(
+                            "settings-open-github",
+                            t(lang, Key::SettingsGithubRepo),
+                            ActionKind::Secondary,
+                            palette,
+                            cx.listener(|_, _, _, cx| cx.open_url(REPO_URL)),
+                        ))),
+                ),
+            palette,
+        ))
 }
 
 fn status_block(

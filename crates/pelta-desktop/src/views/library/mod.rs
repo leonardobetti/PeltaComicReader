@@ -8,10 +8,12 @@ mod toolbar;
 use std::collections::HashMap;
 use std::fs;
 use std::path::{Path, PathBuf};
+use std::sync::Arc;
 
 use gpui::{
-    div, prelude::*, px, rgb, rgba, Context, ExternalPaths, InteractiveElement, IntoElement,
-    KeyDownEvent, ParentElement, SharedString, StatefulInteractiveElement, Styled,
+    deferred, div, prelude::*, px, rgb, rgba, Context, ExternalPaths, InteractiveElement,
+    IntoElement, KeyDownEvent, ParentElement, SharedString, StatefulInteractiveElement, Styled,
+    UniformListScrollHandle, Window,
 };
 use gpui_kit::assets::IconName;
 use pelta_core::{
@@ -111,6 +113,10 @@ pub(crate) struct LibraryViewState {
     pub(crate) listed: bool,
     /// Comic id whose overflow menu is open, if any.
     pub(crate) open_card_menu: Option<i64>,
+    /// Persistent scroll handle for the virtualized grid view.
+    pub(crate) grid_scroll: UniformListScrollHandle,
+    /// Persistent scroll handle for the virtualized list view.
+    pub(crate) list_scroll: UniformListScrollHandle,
 }
 
 impl Default for LibraryViewState {
@@ -132,6 +138,8 @@ impl Default for LibraryViewState {
             input_target: InputTarget::None,
             listed: false,
             open_card_menu: None,
+            grid_scroll: UniformListScrollHandle::new(),
+            list_scroll: UniformListScrollHandle::new(),
         }
     }
 }
@@ -213,6 +221,71 @@ impl LibraryViewState {
             },
         }
     }
+}
+
+/// Visibility of the Mark as Read / Unread actions in a comic's overflow menu.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) struct ReadMenuActions {
+    /// Show "Mark as Read" when status != `Finished`.
+    pub(crate) show_mark_read: bool,
+    /// Show "Mark as Unread" when status != `Unread`.
+    pub(crate) show_mark_unread: bool,
+}
+
+/// Decide which Mark Read / Unread menu items should appear for `status`.
+#[must_use]
+pub(crate) fn comic_read_actions(status: ReadStatus) -> ReadMenuActions {
+    ReadMenuActions {
+        show_mark_read: status != ReadStatus::Finished,
+        show_mark_unread: status != ReadStatus::Unread,
+    }
+}
+
+/// Concise `ComicInfo.xml` subtitle for grid cards (`Series #Issue` or `Writer`).
+#[must_use]
+pub(crate) fn comic_card_subtitle(comic: &ComicRecord) -> Option<String> {
+    if let Some(series_issue) = format_series_issue(comic) {
+        return Some(series_issue);
+    }
+    if let Some(writer) = trimmed_non_empty(comic.writer.as_deref()) {
+        return Some(writer.to_owned());
+    }
+    comic.year.filter(|&y| y > 0).map(|y| y.to_string())
+}
+
+/// Metadata summary for compact list rows (`Series #Issue · Writer · Year`).
+#[must_use]
+pub(crate) fn comic_list_metadata(comic: &ComicRecord) -> Option<String> {
+    let mut parts = Vec::new();
+    if let Some(series_issue) = format_series_issue(comic) {
+        parts.push(series_issue);
+    }
+    if let Some(writer) = trimmed_non_empty(comic.writer.as_deref()) {
+        parts.push(writer.to_owned());
+    }
+    if let Some(year) = comic.year.filter(|&y| y > 0) {
+        parts.push(year.to_string());
+    }
+    if parts.is_empty() {
+        None
+    } else {
+        Some(parts.join(" · "))
+    }
+}
+
+fn format_series_issue(comic: &ComicRecord) -> Option<String> {
+    let series = trimmed_non_empty(comic.series.as_deref());
+    let issue = trimmed_non_empty(comic.issue_number.as_deref());
+    match (series, issue) {
+        (Some(s), Some(n)) => Some(format!("{s} #{n}")),
+        (Some(s), None) => Some(s.to_owned()),
+        (None, Some(n)) => Some(format!("#{n}")),
+        (None, None) => None,
+    }
+}
+
+fn trimmed_non_empty(value: Option<&str>) -> Option<&str> {
+    value.map(str::trim).filter(|s| !s.is_empty())
 }
 
 /// Whether a comic overflow menu is open.
@@ -310,6 +383,14 @@ fn comic_visible(comic: &ComicRecord, needle: &str, status: Option<ReadStatus>) 
     needle.is_empty()
         || comic.title.to_lowercase().contains(needle)
         || comic.rel_path.to_lowercase().contains(needle)
+        || comic
+            .series
+            .as_deref()
+            .is_some_and(|s| s.to_lowercase().contains(needle))
+        || comic
+            .writer
+            .as_deref()
+            .is_some_and(|w| w.to_lowercase().contains(needle))
 }
 
 fn folder_name(node: &LibraryNode) -> &str {
@@ -490,13 +571,14 @@ pub(crate) fn progress_ratio(current_page: u32, page_count: Option<u32>) -> f32 
 pub(crate) fn render(
     app: &PeltaApp,
     palette: ThemePalette,
+    window: &Window,
     cx: &mut Context<'_, PeltaApp>,
 ) -> impl IntoElement {
     let lang = app.prefs.language;
     let layout = app.prefs.library_layout;
     let has_root = app.library.is_some();
     let show_continue = app.show_continue;
-    let visible = if show_continue {
+    let visible: Arc<[LibraryNode]> = if show_continue {
         visible_continue_reading(
             &app.library_view.continue_reading,
             &app.library_view.search_query,
@@ -504,6 +586,7 @@ pub(crate) fn render(
         .into_iter()
         .map(LibraryNode::Comic)
         .collect::<Vec<_>>()
+        .into()
     } else {
         visible_nodes(
             &app.library_view.nodes,
@@ -511,6 +594,7 @@ pub(crate) fn render(
             app.library_view.sort,
             app.library_view.filter.status,
         )
+        .into()
     };
     let empty = visible.is_empty();
     let scanning = app.library_view.is_scanning;
@@ -520,12 +604,13 @@ pub(crate) fn render(
         .clone()
         .or_else(|| app.status.clone());
 
-    let mut body = div()
-        .id("library-body")
-        .flex_1()
-        .overflow_y_scroll()
-        .px(px(24.0))
-        .pb(px(24.0));
+    let showing_empty = !has_root || (empty && !scanning);
+    let mut body = div().id("library-body").flex_1().min_h_0().px(px(24.0));
+    if showing_empty {
+        body = body.overflow_y_scroll().pb(px(24.0));
+    } else {
+        body = body.overflow_hidden();
+    }
 
     if !has_root {
         body = body.child(empty_state(
@@ -558,9 +643,9 @@ pub(crate) fn render(
         };
         body = body.child(empty_state(palette, lang, title, detail, actions, cx));
     } else if layout == LibraryLayout::Grid {
-        body = body.child(grid::render(app, palette, &visible, cx));
+        body = body.child(grid::render(app, palette, window, visible, cx));
     } else {
-        body = body.child(list::render(app, palette, &visible, cx));
+        body = body.child(list::render(app, palette, visible, cx));
     }
 
     div()
@@ -739,11 +824,14 @@ pub(super) fn list_ellipsis_button(
         .child(icon(IconName::Ellipsis, 16.0, 0x00ff_ffff))
 }
 
-/// Floating Move / Trash menu anchored under the overflow button.
+/// Floating Mark Read/Unread, Move, and Remove to Trash menu anchored under
+/// the overflow button. Wrapped in [`deferred`] so it paints above sibling
+/// rows inside virtualized `uniform_list` containers.
 pub(super) fn card_overflow_menu(
     comic_id: i64,
     rel_path: String,
     title: String,
+    status: ReadStatus,
     palette: ThemePalette,
     lang: crate::prefs::Language,
     cx: &mut Context<'_, PeltaApp>,
@@ -752,13 +840,14 @@ pub(super) fn card_overflow_menu(
     let trash_rel = rel_path;
     let move_title = title.clone();
     let trash_title = title;
-    div()
+    let actions = comic_read_actions(status);
+    let mut menu = div()
         .id(SharedString::from(format!("comic-menu-pop-{comic_id}")))
         .occlude()
         .absolute()
         .top(px(42.0))
         .right(px(6.0))
-        .w(px(188.0))
+        .w(px(212.0))
         .flex()
         .flex_col()
         .p(px(4.0))
@@ -770,7 +859,34 @@ pub(super) fn card_overflow_menu(
         .on_mouse_down(
             gpui::MouseButton::Left,
             cx.listener(|_, _, _, cx| cx.stop_propagation()),
-        )
+        );
+    if actions.show_mark_read {
+        menu = menu.child(menu_row(
+            SharedString::from(format!("menu-mark-read-{comic_id}")),
+            IconName::CircleCheck,
+            t(lang, Key::LibraryMarkRead),
+            palette.text,
+            palette,
+            cx.listener(move |this, _, _, cx| {
+                cx.stop_propagation();
+                this.mark_comic_read(comic_id, cx);
+            }),
+        ));
+    }
+    if actions.show_mark_unread {
+        menu = menu.child(menu_row(
+            SharedString::from(format!("menu-mark-unread-{comic_id}")),
+            IconName::RotateCcw,
+            t(lang, Key::LibraryMarkUnread),
+            palette.text,
+            palette,
+            cx.listener(move |this, _, _, cx| {
+                cx.stop_propagation();
+                this.mark_comic_unread(comic_id, cx);
+            }),
+        ));
+    }
+    menu = menu
         .child(menu_row(
             SharedString::from(format!("menu-move-{comic_id}")),
             IconName::Folder,
@@ -782,6 +898,13 @@ pub(super) fn card_overflow_menu(
                 this.open_move_dialog(comic_id, move_rel.clone(), move_title.clone(), window, cx);
             }),
         ))
+        .child(
+            div()
+                .h(px(1.0))
+                .w_full()
+                .my(px(4.0))
+                .bg(rgb(palette.border_subtle)),
+        )
         .child(menu_row(
             SharedString::from(format!("menu-trash-{comic_id}")),
             IconName::Trash,
@@ -792,7 +915,8 @@ pub(super) fn card_overflow_menu(
                 cx.stop_propagation();
                 this.open_trash_dialog(trash_rel.clone(), trash_title.clone(), window, cx);
             }),
-        ))
+        ));
+    deferred(menu).with_priority(1)
 }
 
 fn menu_row(
@@ -982,5 +1106,57 @@ mod tests {
         assert!((progress_ratio(0, Some(10)) - 0.1).abs() < f32::EPSILON);
         assert!((progress_ratio(9, Some(10)) - 1.0).abs() < f32::EPSILON);
         assert!((progress_ratio(0, None) - 0.0).abs() < f32::EPSILON);
+    }
+
+    #[test]
+    fn mark_read_unread_menu_visibility_matches_status() {
+        assert_eq!(
+            comic_read_actions(ReadStatus::Unread),
+            ReadMenuActions {
+                show_mark_read: true,
+                show_mark_unread: false,
+            }
+        );
+        assert_eq!(
+            comic_read_actions(ReadStatus::Reading),
+            ReadMenuActions {
+                show_mark_read: true,
+                show_mark_unread: true,
+            }
+        );
+        assert_eq!(
+            comic_read_actions(ReadStatus::Finished),
+            ReadMenuActions {
+                show_mark_read: false,
+                show_mark_unread: true,
+            }
+        );
+    }
+
+    #[test]
+    fn comic_info_metadata_formatting_and_search() {
+        let mut book = comic(1, "Issue One", ReadStatus::Unread, None);
+        assert_eq!(comic_card_subtitle(&book), None);
+        assert_eq!(comic_list_metadata(&book), None);
+
+        book.series = Some("Saga".into());
+        book.issue_number = Some("1".into());
+        book.writer = Some("Brian K. Vaughan".into());
+        book.year = Some(2012);
+        assert_eq!(comic_card_subtitle(&book).as_deref(), Some("Saga #1"));
+        assert_eq!(
+            comic_list_metadata(&book).as_deref(),
+            Some("Saga #1 · Brian K. Vaughan · 2012")
+        );
+
+        let nodes = vec![LibraryNode::Comic(book)];
+        assert_eq!(
+            visible_nodes(&nodes, "vaughan", LibrarySort::Recent, None).len(),
+            1
+        );
+        assert_eq!(
+            visible_nodes(&nodes, "saga", LibrarySort::Recent, None).len(),
+            1
+        );
     }
 }

@@ -24,11 +24,13 @@ use gpui::{
 use gpui_kit::assets::IconName;
 use image::{Frame, RgbaImage};
 use pelta_core::{
-    decode_rgba, detect_page, detect_spread, display_pages, next_anchor, prev_anchor,
-    process_decoded_rgba, step_visual_left, step_visual_right, view_for_page, AppSettings,
-    CacheKey, ComicArchive, FitMode, ImageProcessingSettings, PageView, ProcessCache,
-    ProcessedPage, ReadingDirection, ReadingMode, Rgb,
+    decode_rgba, detect_page, detect_spread, display_pages, is_wide_page, next_anchor,
+    process_decoded_rgba, view_for_page, view_for_page_with_wide, AppSettings, CacheKey,
+    ComicArchive, FitMode, ImageProcessingSettings, PageView, ProcessCache, ProcessedPage,
+    ReadingDirection, ReadingMode, Rgb,
 };
+#[cfg(test)]
+use pelta_core::{prev_anchor, step_visual_left, step_visual_right};
 
 use crate::app::PeltaApp;
 use crate::i18n::{t, Key};
@@ -46,6 +48,10 @@ pub(crate) const ZOOM_DEFAULT: f32 = 1.0;
 pub(crate) const ZOOM_STEP: f32 = 0.1;
 /// Idle delay before the HUD hides itself.
 const HUD_HIDE_AFTER: Duration = Duration::from_millis(2500);
+/// Maximum pre-converted BGRA `RenderImage` entries kept per session.
+const RENDER_CACHE_CAP: usize = 8;
+/// Maximum raw encoded page payloads retained around the current anchor.
+const ENCODED_CACHE_CAP: usize = 16;
 
 /// Click zone on the reader canvas.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -116,6 +122,7 @@ impl ReaderState {
     }
 
     /// Visual-left hotspot / arrow, honouring LTR vs RTL.
+    #[cfg(test)]
     #[must_use]
     pub(crate) fn step_visual_left(
         &self,
@@ -126,6 +133,7 @@ impl ReaderState {
     }
 
     /// Visual-right hotspot / arrow, honouring LTR vs RTL.
+    #[cfg(test)]
     #[must_use]
     pub(crate) fn step_visual_right(
         &self,
@@ -136,12 +144,14 @@ impl ReaderState {
     }
 
     /// Next page or spread in logical reading order.
+    #[cfg(test)]
     #[must_use]
     pub(crate) fn next_page(&self, mode: ReadingMode) -> Option<usize> {
         next_anchor(self.anchor_page, self.page_count, mode)
     }
 
     /// Previous page or spread in logical reading order.
+    #[cfg(test)]
     #[must_use]
     pub(crate) fn prev_page(&self, mode: ReadingMode) -> Option<usize> {
         prev_anchor(self.anchor_page, self.page_count, mode)
@@ -269,6 +279,14 @@ pub(crate) struct ReaderSession {
     pub(crate) status: LoadStatus,
     /// Processed-page cache reused across turns.
     pub(crate) process_cache: ProcessCache,
+    /// Pre-converted BGRA GPUI images keyed by [`CacheKey`] for zero-copy instant turns.
+    pub(crate) render_cache: HashMap<CacheKey, DisplayPage>,
+    /// Insertion order for bounding [`Self::render_cache`].
+    render_cache_order: Vec<CacheKey>,
+    /// Natural `(width, height)` of decoded pages, used for wide-splash layout and cache keys.
+    pub(crate) page_dims: HashMap<usize, (u32, u32)>,
+    /// Cached matte colors per resolved [`PageView`].
+    pub(crate) view_mattes: HashMap<PageView, Option<Rgb>>,
     /// Encoded page bytes kept for reprocessing after a settings change.
     pub(crate) encoded: HashMap<usize, Vec<u8>>,
     /// Last known viewport size in logical pixels.
@@ -281,6 +299,8 @@ pub(crate) struct ReaderSession {
     pub(crate) generation: u64,
     /// Token so a slower earlier page reload cannot overwrite a later turn.
     pub(crate) reload_generation: u64,
+    /// Token so stale speculative prefetch jobs drop cleanly.
+    pub(crate) prefetch_generation: u64,
     /// Last painted scrubber track bounds, used for accurate click mapping.
     pub(crate) scrubber_bounds: Rc<Cell<Option<Bounds<Pixels>>>>,
 }
@@ -311,13 +331,105 @@ impl ReaderSession {
             pages: Vec::new(),
             status: LoadStatus::Loading,
             process_cache: ProcessCache::default(),
+            render_cache: HashMap::new(),
+            render_cache_order: Vec::new(),
+            page_dims: HashMap::new(),
+            view_mattes: HashMap::new(),
             encoded: HashMap::new(),
             viewport: (1100.0, 720.0),
             scale_factor: 1.0,
             drag: None,
             generation,
             reload_generation: 0,
+            prefetch_generation: 0,
             scrubber_bounds: Rc::new(Cell::new(None)),
+        }
+    }
+
+    /// Insert a ready-to-paint [`DisplayPage`] into the bounded session cache.
+    pub(crate) fn insert_render_page(&mut self, key: CacheKey, page: DisplayPage) {
+        if let std::collections::hash_map::Entry::Occupied(mut slot) = self.render_cache.entry(key)
+        {
+            slot.insert(page);
+            if let Some(pos) = self.render_cache_order.iter().position(|k| k == &key) {
+                let k = self.render_cache_order.remove(pos);
+                self.render_cache_order.push(k);
+            }
+            return;
+        }
+        while self.render_cache.len() >= RENDER_CACHE_CAP {
+            if let Some(oldest) = self.render_cache_order.first().copied() {
+                self.render_cache_order.remove(0);
+                self.render_cache.remove(&oldest);
+            } else {
+                break;
+            }
+        }
+        self.render_cache_order.push(key);
+        self.render_cache.insert(key, page);
+    }
+
+    /// Drop rendered caches (used when resetting an archive open).
+    pub(crate) fn clear_render_cache(&mut self) {
+        self.render_cache.clear();
+        self.render_cache_order.clear();
+    }
+
+    /// Keep raw encoded bytes bounded around the current anchor page.
+    pub(crate) fn prune_encoded(&mut self) {
+        if self.encoded.len() <= ENCODED_CACHE_CAP {
+            return;
+        }
+        let anchor = self.state.anchor_page;
+        self.encoded
+            .retain(|&idx, _| idx.abs_diff(anchor) <= ENCODED_CACHE_CAP / 2);
+    }
+
+    /// Next page or spread anchor, respecting wide splash pages in two-page mode.
+    #[must_use]
+    pub(crate) fn next_page(&self, mode: ReadingMode) -> Option<usize> {
+        next_anchor_with_wide(
+            self.state.anchor_page,
+            self.state.page_count,
+            mode,
+            &self.page_dims,
+        )
+    }
+
+    /// Previous page or spread anchor, respecting wide splash pages in two-page mode.
+    #[must_use]
+    pub(crate) fn prev_page(&self, mode: ReadingMode) -> Option<usize> {
+        prev_anchor_with_wide(
+            self.state.anchor_page,
+            self.state.page_count,
+            mode,
+            &self.page_dims,
+        )
+    }
+
+    /// Visual-left step, respecting wide splash pages and LTR/RTL reading direction.
+    #[must_use]
+    pub(crate) fn step_visual_left(
+        &self,
+        mode: ReadingMode,
+        direction: ReadingDirection,
+    ) -> Option<usize> {
+        match direction {
+            ReadingDirection::LeftToRight => self.prev_page(mode),
+            ReadingDirection::RightToLeft => self.next_page(mode),
+        }
+    }
+
+    /// Visual-right step, respecting wide splash pages and LTR/RTL reading direction.
+    #[must_use]
+    pub(crate) fn step_visual_right(
+        &self,
+        mode: ReadingMode,
+        direction: ReadingDirection,
+    ) -> Option<usize> {
+        match direction {
+            ReadingDirection::LeftToRight => self.next_page(mode),
+            ReadingDirection::RightToLeft => self.prev_page(mode),
         }
     }
 
@@ -446,6 +558,77 @@ pub(crate) fn detect_matte(images: &[RgbaImage], settings: ImageProcessingSettin
     }
 }
 
+/// True when `page` has known dimensions wider than tall.
+#[must_use]
+pub(crate) fn is_page_wide(dims: &HashMap<usize, (u32, u32)>, page: usize) -> bool {
+    dims.get(&page).is_some_and(|&(w, h)| is_wide_page(w, h))
+}
+
+/// Resolve the active [`PageView`] using known page dimensions so wide double-page
+/// splashes render centered alone in [`ReadingMode::TwoPageSpreads`].
+#[must_use]
+pub(crate) fn resolve_view(
+    anchor: usize,
+    count: usize,
+    mode: ReadingMode,
+    dims: &HashMap<usize, (u32, u32)>,
+) -> Option<PageView> {
+    view_for_page_with_wide(anchor, count, mode, |page| is_page_wide(dims, page))
+}
+
+/// Next navigation anchor in logical reading order, respecting wide splash pages.
+#[must_use]
+pub(crate) fn next_anchor_with_wide(
+    current: usize,
+    count: usize,
+    mode: ReadingMode,
+    dims: &HashMap<usize, (u32, u32)>,
+) -> Option<usize> {
+    let view = resolve_view(current, count, mode, dims)?;
+    let next = match view {
+        PageView::Single(page) => page + 1,
+        PageView::Spread(_, right) => right + 1,
+    };
+    if next < count {
+        Some(resolve_view(next, count, mode, dims)?.anchor())
+    } else {
+        None
+    }
+}
+
+/// Previous navigation anchor in logical reading order, respecting wide splash pages.
+#[must_use]
+pub(crate) fn prev_anchor_with_wide(
+    current: usize,
+    count: usize,
+    mode: ReadingMode,
+    dims: &HashMap<usize, (u32, u32)>,
+) -> Option<usize> {
+    let view = resolve_view(current, count, mode, dims)?;
+    let anchor = view.anchor();
+    if anchor == 0 {
+        return None;
+    }
+    Some(resolve_view(anchor - 1, count, mode, dims)?.anchor())
+}
+
+/// Slot width for one rendered page: wide splash pages shown alone get the full
+/// viewport width even in two-page mode so they are never squished into half a screen.
+#[must_use]
+pub(crate) fn slot_width_for_page(
+    viewport_w: f32,
+    mode: ReadingMode,
+    pages_in_view: usize,
+    natural_w: u32,
+    natural_h: u32,
+) -> f32 {
+    if !mode.is_two_page() || (pages_in_view == 1 && is_wide_page(natural_w, natural_h)) {
+        viewport_w.max(1.0)
+    } else {
+        (viewport_w * 0.5).max(1.0)
+    }
+}
+
 /// Fitted on-screen size of the current page images.
 #[must_use]
 pub(crate) fn fitted_content_size(
@@ -457,14 +640,17 @@ pub(crate) fn fitted_content_size(
     if pages.is_empty() {
         return viewport;
     }
-    let slot_w = if pages.len() > 1 || mode.is_two_page() {
-        viewport.0 * 0.5
-    } else {
-        viewport.0
-    };
+    let pages_in_view = pages.len();
     let mut total_w = 0.0;
     let mut max_h: f32 = 0.0;
     for page in pages {
+        let slot_w = slot_width_for_page(
+            viewport.0,
+            mode,
+            pages_in_view,
+            page.natural_width,
+            page.natural_height,
+        );
         let (w, h) = fit_page(
             u32_to_f32(page.natural_width),
             u32_to_f32(page.natural_height),
@@ -489,18 +675,6 @@ pub(crate) struct RasterParams {
     pub(crate) zoom: f32,
     /// Window scale factor.
     pub(crate) scale_factor: f32,
-}
-
-impl RasterParams {
-    /// Slot width for one page in the current reading mode.
-    #[must_use]
-    pub(crate) fn slot_width(self, mode: ReadingMode) -> f32 {
-        if mode.is_two_page() {
-            (self.viewport.0 * 0.5).max(1.0)
-        } else {
-            self.viewport.0.max(1.0)
-        }
-    }
 }
 
 /// Physical pixel target for one page at the current fit, zoom, and scale.
@@ -558,63 +732,88 @@ pub(crate) fn fit_page(
     }
 }
 
-/// Indices to read for the current view plus prefetch neighbours.
-#[must_use]
-pub(crate) fn pages_to_load(anchor: usize, count: usize, mode: ReadingMode) -> Vec<usize> {
-    let mut indices = Vec::new();
-    push_view_pages(&mut indices, anchor, count, mode);
-    if let Some(next) = next_anchor(anchor, count, mode) {
-        push_view_pages(&mut indices, next, count, mode);
-        if let Some(next2) = next_anchor(next, count, mode) {
-            push_view_pages(&mut indices, next2, count, mode);
-        }
-    }
-    if let Some(prev) = prev_anchor(anchor, count, mode) {
-        push_view_pages(&mut indices, prev, count, mode);
-    }
-    indices.sort_unstable();
-    indices.dedup();
-    indices
-}
-
-fn push_view_pages(out: &mut Vec<usize>, anchor: usize, count: usize, mode: ReadingMode) {
-    match view_for_page(anchor, count, mode) {
-        Some(PageView::Single(page)) => out.push(page),
-        Some(PageView::Spread(a, b)) => {
-            out.push(a);
-            out.push(b);
-        }
-        None => {}
+fn view_indices(view: PageView) -> Vec<usize> {
+    match view {
+        PageView::Single(page) => vec![page],
+        PageView::Spread(left, right) => vec![left, right],
     }
 }
 
-/// Processed pages for one reader view.
-pub(crate) type ProcessedView = (
-    Vec<(usize, ProcessedPage)>,
-    Vec<(CacheKey, ProcessedPage)>,
-    Option<Rgb>,
-);
+/// One processed page paired with its cache key and pre-swapped GPUI [`RenderImage`].
+#[derive(Clone)]
+pub(crate) struct ReadyPage {
+    /// 0-based page index.
+    pub(crate) index: usize,
+    /// Cache key for [`ProcessCache`] and `render_cache`.
+    pub(crate) key: CacheKey,
+    /// Processed RGBA bitmap and natural dimensions.
+    pub(crate) processed: ProcessedPage,
+    /// Pre-swapped BGRA image ready to paint.
+    pub(crate) image: Arc<RenderImage>,
+}
 
-/// Encoded cache plus a processed view after a reload.
-pub(crate) type ReloadedView = (HashMap<usize, Vec<u8>>, ProcessedView, ProcessCache);
+impl ReadyPage {
+    /// Convert into a painted [`DisplayPage`].
+    #[must_use]
+    pub(crate) fn to_display(&self) -> DisplayPage {
+        DisplayPage {
+            index: self.index,
+            natural_width: self.processed.natural_width,
+            natural_height: self.processed.natural_height,
+            width: self.processed.width,
+            height: self.processed.height,
+            image: Arc::clone(&self.image),
+        }
+    }
+}
 
-/// Result of a background open + decode job.
+/// Result of a background open + current-view decode job.
 pub(crate) struct LoadedComic {
     /// Opened archive.
     pub(crate) archive: Arc<ComicArchive>,
     /// Resume page after clamping.
     pub(crate) anchor: usize,
-    /// Encoded bytes for current + prefetch pages.
+    /// Resolved current [`PageView`].
+    pub(crate) view: PageView,
+    /// Encoded bytes read for the current view.
     pub(crate) encoded: HashMap<usize, Vec<u8>>,
-    /// Processed current-view pages, in archive order.
-    pub(crate) processed: Vec<(usize, ProcessedPage)>,
-    /// Prefetch cache entries.
-    pub(crate) cached: Vec<(CacheKey, ProcessedPage)>,
-    /// Detected matte.
+    /// Natural `(width, height)` for decoded pages.
+    pub(crate) dims: HashMap<usize, (u32, u32)>,
+    /// Processed current-view pages, in display order.
+    pub(crate) ready: Vec<ReadyPage>,
+    /// Detected matte for the current view.
     pub(crate) matte: Option<Rgb>,
 }
 
-/// Open `path`, resume at `resume_page`, and decode the first view.
+/// Result of a background current-view reload (cache miss).
+pub(crate) struct ReloadedView {
+    /// Resolved current [`PageView`].
+    pub(crate) view: PageView,
+    /// Encoded bytes read for the current view.
+    pub(crate) encoded: HashMap<usize, Vec<u8>>,
+    /// Natural `(width, height)` for decoded pages.
+    pub(crate) dims: HashMap<usize, (u32, u32)>,
+    /// Processed current-view pages, in display order.
+    pub(crate) ready: Vec<ReadyPage>,
+    /// Detected matte for the current view.
+    pub(crate) matte: Option<Rgb>,
+}
+
+/// Result of a low-priority speculative background prefetch (`+1`, `+2`, `-1`).
+pub(crate) struct PrefetchedBatch {
+    /// Newly read encoded payloads for neighbor pages.
+    pub(crate) encoded: HashMap<usize, Vec<u8>>,
+    /// Discovered natural `(width, height)` for neighbor pages.
+    pub(crate) dims: HashMap<usize, (u32, u32)>,
+    /// Prefetched entries ordered lowest-priority first (`+2`, `-1`, `+1`) so
+    /// inserting them into [`ProcessCache`] keeps `+1` and `-1` freshest in LRU.
+    pub(crate) entries: Vec<ReadyPage>,
+    /// Detected mattes per neighbor view.
+    pub(crate) mattes: Vec<(PageView, Option<Rgb>)>,
+}
+
+/// Open `path`, resume at `resume_page`, and decode only the current view so
+/// first paint is never delayed by neighbor prefetching.
 ///
 /// # Errors
 ///
@@ -629,21 +828,31 @@ pub(crate) fn load_comic(
     let archive = ComicArchive::open(path).map_err(|err| err.to_string())?;
     let count = archive.page_count();
     let anchor = clamp_anchor(resume_page, count);
-    let encoded = read_encoded(&archive, anchor, settings.reading.mode)?;
+    let mut encoded = HashMap::new();
+    let mut dims = HashMap::new();
     let mut cache = ProcessCache::default();
-    let (processed, cached, matte) =
-        process_view(&encoded, anchor, count, settings, raster, &mut cache)?;
+    let (view, ready, matte) = load_single_view(
+        &archive,
+        &mut encoded,
+        &mut dims,
+        anchor,
+        count,
+        settings,
+        raster,
+        &mut cache,
+    )?;
     Ok(LoadedComic {
         archive: Arc::new(archive),
         anchor,
+        view,
         encoded,
-        processed,
-        cached,
+        dims,
+        ready,
         matte,
     })
 }
 
-/// Re-read and re-process the current view from an already open archive.
+/// Re-read and re-process only the current view on a cache miss.
 ///
 /// # Errors
 ///
@@ -651,47 +860,73 @@ pub(crate) fn load_comic(
 pub(crate) fn reload_view(
     archive: &ComicArchive,
     encoded_cache: &HashMap<usize, Vec<u8>>,
+    known_dims: &HashMap<usize, (u32, u32)>,
     anchor: usize,
     settings: &AppSettings,
     raster: RasterParams,
     process_cache: &ProcessCache,
 ) -> Result<ReloadedView, String> {
     let count = archive.page_count();
-    let mut encoded = encoded_cache.clone();
-    for index in pages_to_load(anchor, count, settings.reading.mode) {
-        if let std::collections::hash_map::Entry::Vacant(slot) = encoded.entry(index) {
-            let bytes = archive.read_page(index).map_err(|err| err.to_string())?;
-            slot.insert(bytes);
+    let mut encoded = HashMap::new();
+    let candidate = view_for_page(anchor, count, settings.reading.mode)
+        .ok_or_else(|| "page out of range".to_owned())?;
+    for idx in view_indices(candidate) {
+        if let Some(bytes) = encoded_cache.get(&idx) {
+            encoded.insert(idx, bytes.clone());
         }
     }
+    let mut dims = known_dims.clone();
     let mut cache = process_cache.clone();
-    let view = process_view(&encoded, anchor, count, settings, raster, &mut cache)?;
-    Ok((encoded, view, cache))
+    let (view, ready, matte) = load_single_view(
+        archive,
+        &mut encoded,
+        &mut dims,
+        anchor,
+        count,
+        settings,
+        raster,
+        &mut cache,
+    )?;
+    Ok(ReloadedView {
+        view,
+        encoded,
+        dims,
+        ready,
+        matte,
+    })
 }
 
-/// True when every current-view page is already in `cache` at the physical target.
+/// Serve the current view directly from `session.process_cache` without re-decoding.
+///
+/// Returns `None` if any candidate page's dimensions are unknown (so wide-splash
+/// detection cannot be guaranteed yet) or if any current-view page is absent
+/// from `process_cache` at the current physical HiDPI target.
 #[must_use]
-pub(crate) fn current_view_cached(
-    session: &ReaderSession,
+pub(crate) fn take_cached_view(
+    session: &mut ReaderSession,
     settings: &AppSettings,
     raster: RasterParams,
-) -> Option<Vec<(usize, ProcessedPage)>> {
-    let archive = session.archive.as_ref()?;
-    let count = archive.page_count();
-    let view = view_for_page(session.state.anchor_page, count, settings.reading.mode)?;
+) -> Option<(Vec<DisplayPage>, Option<Rgb>)> {
+    let count = session.state.page_count;
+    let anchor = session.state.anchor_page;
+    let mode = settings.reading.mode;
+    let base_view = view_for_page(anchor, count, mode)?;
+    for idx in view_indices(base_view) {
+        if !session.page_dims.contains_key(&idx) {
+            return None;
+        }
+    }
+    let view = resolve_view(anchor, count, mode, &session.page_dims)?;
     let display = spread_display_order(view, settings.reading.direction);
-    let current = match display {
-        PageView::Single(page) => vec![page],
-        PageView::Spread(left, right) => vec![left, right],
-    };
-    let slot_w = raster.slot_width(settings.reading.mode);
-    let mut pages = Vec::new();
-    let mut cache = session.process_cache.clone();
+    let current = view_indices(display);
+    let pages_in_view = current.len();
+    let mut pages = Vec::with_capacity(pages_in_view);
     for index in current {
-        let page = session.pages.iter().find(|page| page.index == index)?;
+        let &(nat_w, nat_h) = session.page_dims.get(&index)?;
+        let slot_w = slot_width_for_page(raster.viewport.0, mode, pages_in_view, nat_w, nat_h);
         let target = physical_target(
-            page.natural_width,
-            page.natural_height,
+            nat_w,
+            nat_h,
             slot_w,
             raster.viewport.1,
             raster.fit,
@@ -699,77 +934,280 @@ pub(crate) fn current_view_cached(
             raster.scale_factor,
         );
         let key = cache_key(index, target, settings.image);
-        let processed = cache.get(&key)?;
-        pages.push((index, processed));
+        if let Some(cached) = session.render_cache.get(&key).cloned() {
+            pages.push(cached);
+        } else {
+            let processed = session.process_cache.get(&key)?;
+            let image = render_image_from_rgba(&processed)?;
+            let display_page = DisplayPage {
+                index,
+                natural_width: processed.natural_width,
+                natural_height: processed.natural_height,
+                width: processed.width,
+                height: processed.height,
+                image,
+            };
+            session.insert_render_page(key, display_page.clone());
+            pages.push(display_page);
+        }
     }
-    Some(pages)
+    let matte = if settings.image.auto_matte {
+        session.view_mattes.get(&view).copied().flatten()
+    } else {
+        None
+    };
+    Some((pages, matte))
 }
 
-fn read_encoded(
+/// Speculatively decode and process `+1`, `+2`, and `-1` pages at the exact
+/// current physical HiDPI size on a background thread.
+#[must_use]
+pub(crate) fn prefetch_neighbors(
     archive: &ComicArchive,
+    encoded_cache: &HashMap<usize, Vec<u8>>,
+    known_dims: &HashMap<usize, (u32, u32)>,
     anchor: usize,
-    mode: ReadingMode,
-) -> Result<HashMap<usize, Vec<u8>>, String> {
-    let indices = pages_to_load(anchor, archive.page_count(), mode);
-    let pages = archive
-        .read_pages(&indices)
-        .map_err(|err| err.to_string())?;
-    Ok(pages.into_iter().collect())
+    settings: &AppSettings,
+    raster: RasterParams,
+    existing_cache: &ProcessCache,
+) -> PrefetchedBatch {
+    let count = archive.page_count();
+    let mode = settings.reading.mode;
+    let mut dims = known_dims.clone();
+    let mut encoded = HashMap::new();
+    let mut cache = existing_cache.clone();
+
+    let next1 = next_anchor_with_wide(anchor, count, mode, &dims);
+    let prev1 = prev_anchor_with_wide(anchor, count, mode, &dims);
+
+    // Pre-read all candidate neighbor pages in one pass so TAR/RAR archives
+    // do not rescan for each individual neighbor.
+    let mut prefetch_indices = Vec::new();
+    for neighbor in [next1, prev1].into_iter().flatten() {
+        if let Some(base) = view_for_page(neighbor, count, mode) {
+            prefetch_indices.extend(view_indices(base));
+        }
+    }
+    if let Some(n1) = next1 {
+        if let Some(n2_guess) = next_anchor(n1, count, mode) {
+            if let Some(base) = view_for_page(n2_guess, count, mode) {
+                prefetch_indices.extend(view_indices(base));
+            }
+        }
+        if n1 + 1 < count {
+            if let Some(base) = view_for_page(n1 + 1, count, mode) {
+                prefetch_indices.extend(view_indices(base));
+            }
+        }
+    }
+    prefetch_indices.sort_unstable();
+    prefetch_indices.dedup();
+    let missing: Vec<usize> = prefetch_indices
+        .into_iter()
+        .filter(|idx| !encoded_cache.contains_key(idx))
+        .collect();
+    if !missing.is_empty() {
+        if let Ok(pages) = archive.read_pages(&missing) {
+            for (idx, bytes) in pages {
+                encoded.insert(idx, bytes);
+            }
+        }
+    }
+
+    let lookup_bytes = |idx: usize, local: &HashMap<usize, Vec<u8>>| -> Option<Vec<u8>> {
+        local.get(&idx).or_else(|| encoded_cache.get(&idx)).cloned()
+    };
+
+    // Process +1 first so we discover its real dimensions before locating +2.
+    let next1_res = next1.and_then(|n1| {
+        prefetch_one_view(
+            archive,
+            &lookup_bytes,
+            &mut encoded,
+            &mut dims,
+            n1,
+            count,
+            settings,
+            raster,
+            &mut cache,
+        )
+    });
+    let next2 = next1.and_then(|n1| next_anchor_with_wide(n1, count, mode, &dims));
+    let next2_res = next2.and_then(|n2| {
+        prefetch_one_view(
+            archive,
+            &lookup_bytes,
+            &mut encoded,
+            &mut dims,
+            n2,
+            count,
+            settings,
+            raster,
+            &mut cache,
+        )
+    });
+    let prev1_res = prev1.and_then(|p1| {
+        prefetch_one_view(
+            archive,
+            &lookup_bytes,
+            &mut encoded,
+            &mut dims,
+            p1,
+            count,
+            settings,
+            raster,
+            &mut cache,
+        )
+    });
+
+    // Emit in reverse priority (+2, -1, +1) so inserting into ProcessCache's
+    // bounded LRU keeps +1 and -1 hot even in two-page spread mode.
+    let mut entries = Vec::new();
+    let mut mattes = Vec::new();
+    for res in [next2_res, prev1_res, next1_res].into_iter().flatten() {
+        mattes.push((res.0, res.2));
+        entries.extend(res.1);
+    }
+
+    PrefetchedBatch {
+        encoded,
+        dims,
+        entries,
+        mattes,
+    }
 }
 
-fn process_view(
-    encoded: &HashMap<usize, Vec<u8>>,
+#[expect(
+    clippy::too_many_arguments,
+    reason = "internal helper threading archive, caches, and raster params"
+)]
+fn prefetch_one_view(
+    archive: &ComicArchive,
+    lookup_bytes: &impl Fn(usize, &HashMap<usize, Vec<u8>>) -> Option<Vec<u8>>,
+    encoded: &mut HashMap<usize, Vec<u8>>,
+    dims: &mut HashMap<usize, (u32, u32)>,
     anchor: usize,
     count: usize,
     settings: &AppSettings,
     raster: RasterParams,
     cache: &mut ProcessCache,
-) -> Result<ProcessedView, String> {
+) -> Option<(PageView, Vec<ReadyPage>, Option<Rgb>)> {
     let mode = settings.reading.mode;
-    let view = view_for_page(anchor, count, mode).ok_or_else(|| "page out of range".to_owned())?;
+    let base = view_for_page(anchor, count, mode)?;
+    let mut decoded_map: HashMap<usize, RgbaImage> = HashMap::new();
+    for idx in view_indices(base) {
+        let bytes = if let Some(b) = lookup_bytes(idx, encoded) {
+            b
+        } else {
+            let b = archive.read_page(idx).ok()?;
+            encoded.insert(idx, b.clone());
+            b
+        };
+        let src = decode_rgba(&bytes).ok()?;
+        dims.insert(idx, (src.width().max(1), src.height().max(1)));
+        decoded_map.insert(idx, src);
+    }
+    let view = resolve_view(anchor, count, mode, dims)?;
     let display = spread_display_order(view, settings.reading.direction);
-    let current = match display {
-        PageView::Single(page) => vec![page],
-        PageView::Spread(left, right) => vec![left, right],
-    };
-    let slot_w = raster.slot_width(mode);
-    let mut decoded = Vec::new();
-    let mut processed = Vec::new();
-    for index in &current {
+    let current = view_indices(display);
+    let pages_in_view = current.len();
+    let mut decoded_for_matte = Vec::with_capacity(pages_in_view);
+    let mut ready = Vec::with_capacity(pages_in_view);
+    for idx in current {
+        let src = decoded_map.get(&idx)?;
+        let slot_w = slot_width_for_page(
+            raster.viewport.0,
+            mode,
+            pages_in_view,
+            src.width().max(1),
+            src.height().max(1),
+        );
+        let (key, processed) =
+            process_or_cached(cache, idx, src, slot_w, raster, settings.image).ok()?;
+        let image = render_image_from_rgba(&processed)?;
+        decoded_for_matte.push(src.clone());
+        ready.push(ReadyPage {
+            index: idx,
+            key,
+            processed,
+            image,
+        });
+    }
+    let matte = detect_matte(&decoded_for_matte, settings.image);
+    Some((view, ready, matte))
+}
+
+#[expect(
+    clippy::too_many_arguments,
+    reason = "internal helper threading archive, caches, and raster params"
+)]
+fn load_single_view(
+    archive: &ComicArchive,
+    encoded: &mut HashMap<usize, Vec<u8>>,
+    dims: &mut HashMap<usize, (u32, u32)>,
+    anchor: usize,
+    count: usize,
+    settings: &AppSettings,
+    raster: RasterParams,
+    cache: &mut ProcessCache,
+) -> Result<(PageView, Vec<ReadyPage>, Option<Rgb>), String> {
+    let mode = settings.reading.mode;
+    let base_view =
+        view_for_page(anchor, count, mode).ok_or_else(|| "page out of range".to_owned())?;
+    let candidate_indices = view_indices(base_view);
+    let missing: Vec<usize> = candidate_indices
+        .iter()
+        .copied()
+        .filter(|idx| !encoded.contains_key(idx))
+        .collect();
+    if !missing.is_empty() {
+        let fetched = archive
+            .read_pages(&missing)
+            .map_err(|err| err.to_string())?;
+        for (idx, bytes) in fetched {
+            encoded.insert(idx, bytes);
+        }
+    }
+    let mut decoded_map: HashMap<usize, RgbaImage> = HashMap::new();
+    for idx in candidate_indices {
         let bytes = encoded
-            .get(index)
-            .ok_or_else(|| format!("missing page {index}"))?;
+            .get(&idx)
+            .ok_or_else(|| format!("missing page {idx}"))?;
         let src = decode_rgba(bytes).map_err(|err| err.to_string())?;
-        let page = process_or_cached(cache, *index, &src, slot_w, raster, settings.image)?;
-        decoded.push(src);
-        processed.push((*index, page));
+        dims.insert(idx, (src.width().max(1), src.height().max(1)));
+        decoded_map.insert(idx, src);
     }
-    let matte = detect_matte(&decoded, settings.image);
-    let mut cached = Vec::new();
-    for index in pages_to_load(anchor, count, mode) {
-        if current.contains(&index) {
-            continue;
-        }
-        let Some(bytes) = encoded.get(&index) else {
-            continue;
-        };
-        let Ok(src) = decode_rgba(bytes) else {
-            continue;
-        };
-        if let Ok(page) = process_or_cached(cache, index, &src, slot_w, raster, settings.image) {
-            let target = physical_target(
-                src.width(),
-                src.height(),
-                slot_w,
-                raster.viewport.1,
-                raster.fit,
-                raster.zoom,
-                raster.scale_factor,
-            );
-            cached.push((cache_key(index, target, settings.image), page));
-        }
+    let view =
+        resolve_view(anchor, count, mode, dims).ok_or_else(|| "page out of range".to_owned())?;
+    let display = spread_display_order(view, settings.reading.direction);
+    let current = view_indices(display);
+    let pages_in_view = current.len();
+    let mut decoded_for_matte = Vec::with_capacity(pages_in_view);
+    let mut ready = Vec::with_capacity(pages_in_view);
+    for idx in current {
+        let src = decoded_map
+            .get(&idx)
+            .ok_or_else(|| format!("missing decoded page {idx}"))?;
+        let slot_w = slot_width_for_page(
+            raster.viewport.0,
+            mode,
+            pages_in_view,
+            src.width().max(1),
+            src.height().max(1),
+        );
+        let (key, processed) = process_or_cached(cache, idx, src, slot_w, raster, settings.image)?;
+        let image = render_image_from_rgba(&processed)
+            .ok_or_else(|| format!("failed to build render image for page {idx}"))?;
+        decoded_for_matte.push(src.clone());
+        ready.push(ReadyPage {
+            index: idx,
+            key,
+            processed,
+            image,
+        });
     }
-    Ok((processed, cached, matte))
+    let matte = detect_matte(&decoded_for_matte, settings.image);
+    Ok((view, ready, matte))
 }
 
 fn process_or_cached(
@@ -779,7 +1217,7 @@ fn process_or_cached(
     slot_w: f32,
     raster: RasterParams,
     image: ImageProcessingSettings,
-) -> Result<ProcessedPage, String> {
+) -> Result<(CacheKey, ProcessedPage), String> {
     let target = physical_target(
         src.width(),
         src.height(),
@@ -791,12 +1229,12 @@ fn process_or_cached(
     );
     let key = cache_key(index, target, image);
     if let Some(page) = cache.get(&key) {
-        return Ok(page);
+        return Ok((key, page));
     }
     let page =
         process_decoded_rgba(src, target.0, target.1, image).map_err(|err| err.to_string())?;
     cache.insert(key, page.clone());
-    Ok(page)
+    Ok((key, page))
 }
 
 fn cache_key(page: usize, slot: (u32, u32), image: ImageProcessingSettings) -> CacheKey {
@@ -1220,5 +1658,128 @@ mod tests {
                 assert!(!t(lang, key).trim().is_empty(), "{lang:?} {key:?}");
             }
         }
+    }
+
+    #[test]
+    fn speculative_prefetch_cache_hit_serves_page_without_redecoding() {
+        let mut settings = AppSettings::default();
+        settings.reading.mode = ONE;
+        settings.reading.fit = FitMode::FitHeight;
+        let raster = RasterParams {
+            viewport: (1100.0, 720.0),
+            fit: FitMode::FitHeight,
+            zoom: 1.0,
+            scale_factor: 2.0,
+        };
+        let mut session = ReaderSession::loading(
+            ComicSource::Standalone(std::path::PathBuf::from("/tmp/prefetch.cbz")),
+            1,
+        );
+        session.state = ReaderState::new(5, 0);
+        session.viewport = raster.viewport;
+        session.scale_factor = raster.scale_factor;
+
+        // Simulate prefetched page 1 at exact HiDPI target for 1000x1500 page.
+        let (nat_w, nat_h) = (1000, 1500);
+        session.page_dims.insert(1, (nat_w, nat_h));
+        let slot_w = slot_width_for_page(raster.viewport.0, ONE, 1, nat_w, nat_h);
+        let target = physical_target(
+            nat_w,
+            nat_h,
+            slot_w,
+            raster.viewport.1,
+            raster.fit,
+            raster.zoom,
+            raster.scale_factor,
+        );
+        let key = cache_key(1, target, settings.image);
+        let processed = ProcessedPage {
+            natural_width: nat_w,
+            natural_height: nat_h,
+            width: target.0,
+            height: target.1,
+            rgba: vec![200u8; usize::try_from(target.0 * target.1 * 4).expect("pixel bytes")],
+        };
+        let render_img = render_image_from_rgba(&processed).expect("render image");
+        let display_page = DisplayPage {
+            index: 1,
+            natural_width: processed.natural_width,
+            natural_height: processed.natural_height,
+            width: processed.width,
+            height: processed.height,
+            image: render_img,
+        };
+        session.process_cache.insert(key, processed);
+        session.insert_render_page(key, display_page);
+        session
+            .view_mattes
+            .insert(PageView::Single(1), Some(Rgb([12, 24, 36])));
+
+        // Turn to page 1: must hit cache immediately in < 5 ms with zero pixel copies.
+        session.state.go_to(1);
+        let start = std::time::Instant::now();
+        let hit = take_cached_view(&mut session, &settings, raster);
+        let elapsed = start.elapsed();
+        let (pages, matte) = hit.expect("prefetched page 1 should hit cache");
+        assert_eq!(pages.len(), 1);
+        assert_eq!(pages[0].index, 1);
+        assert_eq!((pages[0].width, pages[0].height), target);
+        assert_eq!(matte, Some(Rgb([12, 24, 36])));
+        assert!(
+            elapsed < Duration::from_millis(5),
+            "cached turn should take < 5ms, took {elapsed:?}"
+        );
+
+        // Even if render_cache is cleared, process_cache alone still serves page 1 without re-decoding.
+        session.clear_render_cache();
+        let (fallback_pages, _) = take_cached_view(&mut session, &settings, raster)
+            .expect("process_cache alone should still serve page 1");
+        assert_eq!(fallback_pages[0].index, 1);
+        assert_eq!((fallback_pages[0].width, fallback_pages[0].height), target);
+
+        // Changing zoom or scale invalidates the HiDPI cache key cleanly.
+        let zoomed_raster = RasterParams {
+            zoom: 1.5,
+            ..raster
+        };
+        assert!(
+            take_cached_view(&mut session, &settings, zoomed_raster).is_none(),
+            "different zoom must miss cache"
+        );
+        // Unprefetched page 2 must miss cache.
+        session.state.go_to(2);
+        assert!(
+            take_cached_view(&mut session, &settings, raster).is_none(),
+            "unprefetched page 2 must miss cache"
+        );
+    }
+
+    #[test]
+    fn wide_splash_pages_render_alone_and_step_without_skipping() {
+        let mut dims = HashMap::new();
+        dims.insert(0, (1000, 1500));
+        dims.insert(1, (1000, 1500));
+        dims.insert(2, (1000, 1500));
+        dims.insert(3, (2400, 1500)); // wide double-page splash
+        dims.insert(4, (1000, 1500));
+        dims.insert(5, (1000, 1500));
+
+        assert_eq!(resolve_view(1, 6, TWO, &dims), Some(PageView::Spread(1, 2)));
+        assert_eq!(resolve_view(3, 6, TWO, &dims), Some(PageView::Single(3)));
+        assert_eq!(resolve_view(4, 6, TWO, &dims), Some(PageView::Single(4)));
+
+        // Wide splash alone gets full viewport width even in TwoPageSpreads.
+        assert!((slot_width_for_page(1200.0, TWO, 1, 2400, 1500) - 1200.0).abs() < f32::EPSILON);
+        // Portrait cover or normal spread page gets half viewport width.
+        assert!((slot_width_for_page(1200.0, TWO, 1, 1000, 1500) - 600.0).abs() < f32::EPSILON);
+        assert!((slot_width_for_page(1200.0, TWO, 2, 1000, 1500) - 600.0).abs() < f32::EPSILON);
+
+        // Stepping forward and back across the wide splash never skips page 4.
+        assert_eq!(next_anchor_with_wide(1, 6, TWO, &dims), Some(3));
+        assert_eq!(next_anchor_with_wide(3, 6, TWO, &dims), Some(4));
+        assert_eq!(next_anchor_with_wide(4, 6, TWO, &dims), Some(5));
+        assert_eq!(prev_anchor_with_wide(5, 6, TWO, &dims), Some(4));
+        assert_eq!(prev_anchor_with_wide(4, 6, TWO, &dims), Some(3));
+        assert_eq!(prev_anchor_with_wide(3, 6, TWO, &dims), Some(1));
     }
 }

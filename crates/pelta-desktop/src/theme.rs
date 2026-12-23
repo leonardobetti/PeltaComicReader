@@ -19,6 +19,10 @@ pub(crate) struct ThemePalette {
     pub(crate) sidebar_bg: u32,
     /// Hairline borders.
     pub(crate) border: u32,
+    /// Subtle inner divider inside grouped cards.
+    pub(crate) border_subtle: u32,
+    /// Toggle switch track when OFF.
+    pub(crate) toggle_off_track: u32,
     /// Primary text.
     pub(crate) text: u32,
     /// Secondary text.
@@ -111,6 +115,8 @@ fn base_palette(preset: PalettePreset, appearance: Appearance) -> ThemePalette {
             surface_hover: 0x00f3_e6d4,
             sidebar_bg: 0x00ef_e4d4,
             border: 0x00dd_d0be,
+            border_subtle: 0x00eb_e0d0,
+            toggle_off_track: 0x00d8_cbb8,
             text: 0x001c_1610,
             text_muted: 0x005c_5348,
             accent: 0x001d_4ed8,
@@ -129,6 +135,8 @@ fn base_palette(preset: PalettePreset, appearance: Appearance) -> ThemePalette {
                 surface_hover: 0x0024_2834,
                 sidebar_bg: 0x000e_1016,
                 border: 0x002c_3140,
+                border_subtle: 0x0023_2734,
+                toggle_off_track: 0x0035_3b4d,
                 text: 0x00f3_f4f6,
                 text_muted: 0x00a8_b0bd,
                 accent: 0x001d_4ed8,
@@ -147,6 +155,8 @@ fn base_palette(preset: PalettePreset, appearance: Appearance) -> ThemePalette {
             surface_hover: 0x0018_181c,
             sidebar_bg: 0x000a_0b0f,
             border: 0x0024_2424,
+            border_subtle: 0x001c_1c1e,
+            toggle_off_track: 0x002c_2c30,
             text: 0x00f5_f5f5,
             text_muted: 0x00b0_b0b0,
             accent: 0x001d_4ed8,
@@ -165,6 +175,8 @@ fn base_palette(preset: PalettePreset, appearance: Appearance) -> ThemePalette {
             surface_hover: 0x00f0_eee8,
             sidebar_bg: 0x00ee_ece7,
             border: 0x00d8_d4cc,
+            border_subtle: 0x00e8_e5de,
+            toggle_off_track: 0x00d4_d0c8,
             text: 0x0016_1614,
             text_muted: 0x0056_534c,
             accent: 0x001d_4ed8,

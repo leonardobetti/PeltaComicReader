@@ -8,8 +8,8 @@ use gpui::{
 };
 
 use super::{
-    canvas_background, fit_page, handle_mouse_down, handle_scroll, reader_back_button, u32_to_f32,
-    DisplayPage,
+    canvas_background, fit_page, handle_mouse_down, handle_scroll, reader_back_button,
+    slot_width_for_page, u32_to_f32, DisplayPage,
 };
 use crate::app::PeltaApp;
 use crate::i18n::{t, Key};
@@ -37,9 +37,18 @@ pub(crate) fn render(
     let left = snap((viewport.0 - scaled.0) * 0.5 + pan.0);
     let top = snap((viewport.1 - scaled.1) * 0.5 + pan.1);
 
+    let pages_in_view = session.pages.len();
     let mut pages_row = div().flex().flex_row().items_center().justify_center();
     for page in &session.pages {
-        pages_row = pages_row.child(page_image(page, viewport, fit, mode, zoom, scale_factor));
+        pages_row = pages_row.child(page_image(
+            page,
+            viewport,
+            fit,
+            mode,
+            pages_in_view,
+            zoom,
+            scale_factor,
+        ));
     }
 
     div()
@@ -74,14 +83,17 @@ fn page_image(
     viewport: (f32, f32),
     fit: pelta_core::FitMode,
     mode: pelta_core::ReadingMode,
+    pages_in_view: usize,
     zoom: f32,
     scale_factor: f32,
 ) -> impl IntoElement {
-    let slot_w = if mode.is_two_page() {
-        viewport.0 * 0.5
-    } else {
-        viewport.0
-    };
+    let slot_w = slot_width_for_page(
+        viewport.0,
+        mode,
+        pages_in_view,
+        page.natural_width,
+        page.natural_height,
+    );
     let (w, h) = fit_page(
         u32_to_f32(page.natural_width),
         u32_to_f32(page.natural_height),

@@ -9,8 +9,8 @@ use std::time::{Duration, Instant};
 use gpui::{
     div, prelude::*, px, rgb, size, App, Bounds, Context, EntityInputHandler, FocusHandle,
     InteractiveElement, IntoElement, KeyDownEvent, ParentElement, PathPromptOptions, Pixels, Point,
-    QuitMode, Render, SharedString, Styled, TaskExt, UTF16Selection, Window, WindowBounds,
-    WindowOptions,
+    Priority, QuitMode, Render, SharedString, Styled, Subscription, TaskExt, UTF16Selection,
+    Window, WindowBounds, WindowOptions,
 };
 use gpui_platform::application;
 use pelta_core::{
@@ -30,10 +30,68 @@ use crate::views::library::{
     collect_sidebar_folders, disk_child_folders, merge_folder_nodes, move_folder_choices,
     supported_comic_paths, InputTarget, LibraryDialog, LibraryViewState,
 };
-use crate::views::reader::{
-    self, render_image_from_rgba, DisplayPage, HudVisibility, LoadStatus, ReaderSession,
-};
+use crate::views::reader::{self, HudVisibility, LoadStatus, ReaderSession};
 use crate::views::{library, onboarding, settings, sidebar};
+
+/// Minimum elapsed time between automatic window-focus warm rescans.
+const FOCUS_RESCAN_DEBOUNCE: Duration = Duration::from_secs(2);
+
+/// Whether a library scan should display the scanning banner in the toolbar.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum ScanMode {
+    /// Manual or first-load scan: show toolbar indicator and always refresh.
+    Visible,
+    /// Window-focus warm rescan: stay silent unless files or folders changed.
+    Silent,
+}
+
+/// Whether the main window is currently focused.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum WindowFocus {
+    /// Window gained focus.
+    Active,
+    /// Window lost focus.
+    Inactive,
+}
+
+/// Whether a library store is currently open.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum LibraryPresence {
+    /// A library root is configured and open.
+    Open,
+    /// No library folder is open.
+    Unconfigured,
+}
+
+/// Whether a library scan is already running.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum ScanActivity {
+    /// No scan is in flight.
+    Idle,
+    /// A visible or silent scan is running.
+    Busy,
+}
+
+/// Whether a window-focus event should kick off a silent warm library scan.
+fn should_focus_rescan(
+    focus: WindowFocus,
+    route: &AppRoute,
+    library: LibraryPresence,
+    activity: ScanActivity,
+    last_scan: Option<Instant>,
+    now: Instant,
+) -> bool {
+    if focus != WindowFocus::Active
+        || library != LibraryPresence::Open
+        || activity != ScanActivity::Idle
+    {
+        return false;
+    }
+    if !matches!(route, AppRoute::Library { .. }) {
+        return false;
+    }
+    last_scan.is_none_or(|prev| now.duration_since(prev) >= FOCUS_RESCAN_DEBOUNCE)
+}
 
 /// When a folder picker result should reopen the library store.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -87,6 +145,12 @@ pub(crate) struct PeltaApp {
     library_focus: Option<FocusHandle>,
     settings_focus: Option<FocusHandle>,
     scan_generation: u64,
+    /// Last completed (or started) library scan time for focus-rescan debouncing.
+    last_library_scan: Option<Instant>,
+    /// True while a silent focus warm-rescan is running in the background.
+    silent_scan_in_flight: bool,
+    /// Window-activation observer subscriptions kept alive for the window lifetime.
+    subscriptions: Vec<Subscription>,
     /// Active reader session, if the Reader route is open.
     pub(crate) reader: Option<ReaderSession>,
     reader_focus: Option<FocusHandle>,
@@ -136,6 +200,9 @@ impl PeltaApp {
             library_focus: None,
             settings_focus: None,
             scan_generation: 0,
+            last_library_scan: None,
+            silent_scan_in_flight: false,
+            subscriptions: Vec::new(),
             reader: None,
             reader_focus: None,
             reader_generation: 0,
@@ -152,6 +219,42 @@ impl PeltaApp {
         };
         app.open_library_handle();
         app
+    }
+
+    fn observe_window_activation(&mut self, window: &mut Window, cx: &mut Context<'_, Self>) {
+        let sub = cx.observe_window_activation(window, |app, window, cx| {
+            let focus = if window.is_window_active() {
+                WindowFocus::Active
+            } else {
+                WindowFocus::Inactive
+            };
+            app.on_window_activation_changed(focus, cx);
+        });
+        self.subscriptions.push(sub);
+    }
+
+    fn on_window_activation_changed(&mut self, focus: WindowFocus, cx: &mut Context<'_, Self>) {
+        let now = Instant::now();
+        let library = if self.library.is_some() {
+            LibraryPresence::Open
+        } else {
+            LibraryPresence::Unconfigured
+        };
+        let activity = if self.library_view.is_scanning || self.silent_scan_in_flight {
+            ScanActivity::Busy
+        } else {
+            ScanActivity::Idle
+        };
+        if should_focus_rescan(
+            focus,
+            &self.route,
+            library,
+            activity,
+            self.last_library_scan,
+            now,
+        ) {
+            self.start_library_scan(ScanMode::Silent, cx);
+        }
     }
 
     fn persist_prefs(&mut self) {
@@ -491,34 +594,64 @@ impl PeltaApp {
     }
 
     fn start_library_refresh(&mut self, cx: &mut Context<'_, Self>) {
+        self.start_library_scan(ScanMode::Visible, cx);
+    }
+
+    fn start_library_scan(&mut self, mode: ScanMode, cx: &mut Context<'_, Self>) {
         let Some(library) = self.library.clone() else {
             return;
         };
         self.scan_generation = self.scan_generation.saturating_add(1);
         let generation = self.scan_generation;
-        self.library_view.is_scanning = true;
-        self.library_view.status_banner = None;
-        cx.notify();
+        self.last_library_scan = Some(Instant::now());
+        match mode {
+            ScanMode::Visible => {
+                self.library_view.is_scanning = true;
+                self.library_view.status_banner = None;
+                cx.notify();
+            }
+            ScanMode::Silent => {
+                self.silent_scan_in_flight = true;
+            }
+        }
         cx.spawn(async move |this, cx| {
             let scan_library = Arc::clone(&library);
             let scan = cx
-                .background_spawn(async move { scan_library.scan() })
+                .background_spawn(async move {
+                    let summary = scan_library.scan()?;
+                    let folders = collect_sidebar_folders(&scan_library.config().root_dir);
+                    Ok::<_, pelta_core::LibraryError>((summary, folders))
+                })
                 .await;
             this.update(cx, |app, cx| {
                 if app.scan_generation != generation {
                     return;
                 }
+                app.last_library_scan = Some(Instant::now());
+                match mode {
+                    ScanMode::Visible => app.library_view.is_scanning = false,
+                    ScanMode::Silent => app.silent_scan_in_flight = false,
+                }
                 match scan {
-                    Ok(_) => {
-                        app.reload_listing();
-                        app.spawn_thumb_jobs(cx);
+                    Ok((summary, disk_folders)) => {
+                        let changed = summary.added > 0
+                            || summary.updated > 0
+                            || summary.rematched > 0
+                            || summary.removed > 0
+                            || disk_folders != app.library_view.sidebar_folders;
+                        if mode == ScanMode::Visible || changed {
+                            app.reload_listing();
+                            app.spawn_thumb_jobs(cx);
+                            cx.notify();
+                        }
                     }
                     Err(err) => {
-                        app.library_view.status_banner = Some(err.to_string());
+                        if mode == ScanMode::Visible {
+                            app.library_view.status_banner = Some(err.to_string());
+                            cx.notify();
+                        }
                     }
                 }
-                app.library_view.is_scanning = false;
-                cx.notify();
             })
             .ok();
         })
@@ -766,6 +899,60 @@ impl PeltaApp {
             self.library_view.close_card_menu();
             cx.notify();
         }
+    }
+
+    /// Mark a library comic as finished on the background executor and refresh.
+    pub(crate) fn mark_comic_read(&mut self, comic_id: i64, cx: &mut Context<'_, Self>) {
+        self.library_view.close_card_menu();
+        let Some(library) = self.library.clone() else {
+            cx.notify();
+            return;
+        };
+        cx.notify();
+        cx.spawn(async move |this, cx| {
+            let result = cx
+                .background_spawn(async move { library.mark_read(comic_id) })
+                .await;
+            this.update(cx, |app, cx| match result {
+                Ok(()) => {
+                    app.reload_listing();
+                    cx.notify();
+                }
+                Err(err) => {
+                    app.library_view.status_banner = Some(err.to_string());
+                    cx.notify();
+                }
+            })
+            .ok();
+        })
+        .detach();
+    }
+
+    /// Reset a library comic to unread on the background executor and refresh.
+    pub(crate) fn mark_comic_unread(&mut self, comic_id: i64, cx: &mut Context<'_, Self>) {
+        self.library_view.close_card_menu();
+        let Some(library) = self.library.clone() else {
+            cx.notify();
+            return;
+        };
+        cx.notify();
+        cx.spawn(async move |this, cx| {
+            let result = cx
+                .background_spawn(async move { library.mark_unread(comic_id) })
+                .await;
+            this.update(cx, |app, cx| match result {
+                Ok(()) => {
+                    app.reload_listing();
+                    cx.notify();
+                }
+                Err(err) => {
+                    app.library_view.status_banner = Some(err.to_string());
+                    cx.notify();
+                }
+            })
+            .ok();
+        })
+        .detach();
     }
 
     /// Close the active library dialog.
@@ -1039,7 +1226,6 @@ impl PeltaApp {
         result: Result<reader::LoadedComic, String>,
         cx: &mut Context<'_, Self>,
     ) {
-        let settings = self.settings.clone();
         let Some(session) = self.reader.as_mut() else {
             return;
         };
@@ -1053,41 +1239,20 @@ impl PeltaApp {
                 session.state =
                     reader::ReaderState::new(loaded.archive.page_count(), loaded.anchor);
                 session.encoded = loaded.encoded;
+                session.page_dims = loaded.dims;
                 session.matte_color = loaded.matte;
+                session.view_mattes.clear();
+                session.view_mattes.insert(loaded.view, loaded.matte);
                 session.process_cache.clear();
-                let raster = reader::RasterParams {
-                    viewport: session.viewport,
-                    fit: settings.reading.fit,
-                    zoom: session.state.zoom,
-                    scale_factor: session.scale_factor,
-                };
-                let slot_w = raster.slot_width(settings.reading.mode);
-                for (index, page) in &loaded.processed {
-                    let target = reader::physical_target(
-                        page.natural_width,
-                        page.natural_height,
-                        slot_w,
-                        raster.viewport.1,
-                        raster.fit,
-                        raster.zoom,
-                        raster.scale_factor,
-                    );
-                    session.process_cache.insert(
-                        pelta_core::CacheKey {
-                            page: *index,
-                            width: target.0,
-                            height: target.1,
-                            scaling: settings.image.scaling,
-                            auto_contrast: settings.image.auto_contrast,
-                            auto_levels: settings.image.auto_levels,
-                        },
-                        page.clone(),
-                    );
+                session.clear_render_cache();
+                let mut display = Vec::with_capacity(loaded.ready.len());
+                for item in loaded.ready {
+                    let page = item.to_display();
+                    display.push(page.clone());
+                    session.process_cache.insert(item.key, item.processed);
+                    session.insert_render_page(item.key, page);
                 }
-                for (key, page) in loaded.cached {
-                    session.process_cache.insert(key, page);
-                }
-                session.pages = display_pages_from(loaded.processed);
+                session.pages = display;
                 session.status = LoadStatus::Ready;
                 session.state.show_hud();
             }
@@ -1103,6 +1268,7 @@ impl PeltaApp {
         {
             self.persist_reader_progress(cx);
             reader::schedule_hud_hide(self, cx);
+            self.spawn_reader_prefetch(cx);
         }
     }
 
@@ -1126,34 +1292,42 @@ impl PeltaApp {
 
     fn reload_reader_view(&mut self, cx: &mut Context<'_, Self>) {
         let settings = self.settings.clone();
-        let Some(session) = self.reader.as_ref() else {
-            return;
-        };
-        let raster = reader::RasterParams {
-            viewport: session.viewport,
-            fit: settings.reading.fit,
-            zoom: session.state.zoom,
-            scale_factor: session.scale_factor,
-        };
-        if let Some(processed) = reader::current_view_cached(session, &settings, raster) {
-            if let Some(session) = self.reader.as_mut() {
-                session.pages = display_pages_from(processed);
-                session.status = LoadStatus::Ready;
+        let raster = {
+            let Some(session) = self.reader.as_ref() else {
+                return;
+            };
+            reader::RasterParams {
+                viewport: session.viewport,
+                fit: settings.reading.fit,
+                zoom: session.state.zoom,
+                scale_factor: session.scale_factor,
             }
-            cx.notify();
-            return;
+        };
+        if let Some(session) = self.reader.as_mut() {
+            if let Some((pages, matte)) = reader::take_cached_view(session, &settings, raster) {
+                session.reload_generation = session.reload_generation.saturating_add(1);
+                session.pages = pages;
+                session.matte_color = matte;
+                session.status = LoadStatus::Ready;
+                session.prune_encoded();
+                cx.notify();
+                self.spawn_reader_prefetch(cx);
+                return;
+            }
         }
+        let Some(session) = self.reader.as_mut() else {
+            return;
+        };
         let Some(archive) = session.archive.clone() else {
             return;
         };
         let encoded = session.encoded.clone();
+        let known_dims = session.page_dims.clone();
         let anchor = session.state.anchor_page;
         let generation = session.generation;
         let process_cache = session.process_cache.clone();
-        let Some(session) = self.reader.as_mut() else {
-            return;
-        };
         session.reload_generation = session.reload_generation.saturating_add(1);
+        session.prefetch_generation = session.prefetch_generation.saturating_add(1);
         let reload_generation = session.reload_generation;
         cx.spawn(async move |this, cx| {
             let result = cx
@@ -1161,6 +1335,7 @@ impl PeltaApp {
                     reader::reload_view(
                         &archive,
                         &encoded,
+                        &known_dims,
                         anchor,
                         &settings,
                         raster,
@@ -1189,17 +1364,105 @@ impl PeltaApp {
         if session.generation != generation || session.reload_generation != reload_generation {
             return;
         }
-        match result {
-            Ok((encoded, (processed, _cached, matte), cache)) => {
-                session.encoded = encoded;
-                session.matte_color = matte;
-                session.process_cache = cache;
-                session.pages = display_pages_from(processed);
+        let ready_to_prefetch = match result {
+            Ok(reloaded) => {
+                session.encoded.extend(reloaded.encoded);
+                session.page_dims.extend(reloaded.dims);
+                session.matte_color = reloaded.matte;
+                session.view_mattes.insert(reloaded.view, reloaded.matte);
+                let mut display = Vec::with_capacity(reloaded.ready.len());
+                for item in reloaded.ready {
+                    let page = item.to_display();
+                    display.push(page.clone());
+                    session.process_cache.insert(item.key, item.processed);
+                    session.insert_render_page(item.key, page);
+                }
+                session.pages = display;
                 session.status = LoadStatus::Ready;
+                session.prune_encoded();
+                true
             }
-            Err(err) => session.status = LoadStatus::Failed(err),
-        }
+            Err(err) => {
+                session.status = LoadStatus::Failed(err);
+                false
+            }
+        };
         cx.notify();
+        if ready_to_prefetch {
+            self.spawn_reader_prefetch(cx);
+        }
+    }
+
+    fn spawn_reader_prefetch(&mut self, cx: &mut Context<'_, Self>) {
+        let settings = self.settings.clone();
+        let Some(session) = self.reader.as_mut() else {
+            return;
+        };
+        if session.status != LoadStatus::Ready {
+            return;
+        }
+        let Some(archive) = session.archive.clone() else {
+            return;
+        };
+        session.prefetch_generation = session.prefetch_generation.saturating_add(1);
+        let generation = session.generation;
+        let prefetch_generation = session.prefetch_generation;
+        let anchor = session.state.anchor_page;
+        let encoded = session.encoded.clone();
+        let known_dims = session.page_dims.clone();
+        let existing_cache = session.process_cache.clone();
+        let raster = reader::RasterParams {
+            viewport: session.viewport,
+            fit: settings.reading.fit,
+            zoom: session.state.zoom,
+            scale_factor: session.scale_factor,
+        };
+        cx.spawn(async move |this, cx| {
+            let batch = cx
+                .background_executor()
+                .spawn_with_priority(Priority::Low, async move {
+                    reader::prefetch_neighbors(
+                        &archive,
+                        &encoded,
+                        &known_dims,
+                        anchor,
+                        &settings,
+                        raster,
+                        &existing_cache,
+                    )
+                })
+                .await;
+            this.update(cx, |app, _| {
+                app.apply_prefetched_pages(generation, prefetch_generation, batch);
+            })
+            .ok();
+        })
+        .detach();
+    }
+
+    fn apply_prefetched_pages(
+        &mut self,
+        generation: u64,
+        prefetch_generation: u64,
+        batch: reader::PrefetchedBatch,
+    ) {
+        let Some(session) = self.reader.as_mut() else {
+            return;
+        };
+        if session.generation != generation || session.prefetch_generation != prefetch_generation {
+            return;
+        }
+        session.encoded.extend(batch.encoded);
+        session.page_dims.extend(batch.dims);
+        for (view, matte) in batch.mattes {
+            session.view_mattes.insert(view, matte);
+        }
+        for item in batch.entries {
+            let page = item.to_display();
+            session.process_cache.insert(item.key, item.processed);
+            session.insert_render_page(item.key, page);
+        }
+        session.prune_encoded();
     }
 
     fn take_progress_write(&self) -> Option<ProgressWrite> {
@@ -1295,7 +1558,7 @@ impl PeltaApp {
         let next = self
             .reader
             .as_ref()
-            .and_then(|session| session.state.step_visual_left(mode, direction));
+            .and_then(|session| session.step_visual_left(mode, direction));
         if let Some(page) = next {
             self.reader_go_to(page, cx);
         }
@@ -1307,7 +1570,7 @@ impl PeltaApp {
         let next = self
             .reader
             .as_ref()
-            .and_then(|session| session.state.step_visual_right(mode, direction));
+            .and_then(|session| session.step_visual_right(mode, direction));
         if let Some(page) = next {
             self.reader_go_to(page, cx);
         }
@@ -1318,7 +1581,7 @@ impl PeltaApp {
         let next = self
             .reader
             .as_ref()
-            .and_then(|session| session.state.next_page(mode));
+            .and_then(|session| session.next_page(mode));
         if let Some(page) = next {
             self.reader_go_to(page, cx);
         }
@@ -1329,7 +1592,7 @@ impl PeltaApp {
         let next = self
             .reader
             .as_ref()
-            .and_then(|session| session.state.prev_page(mode));
+            .and_then(|session| session.prev_page(mode));
         if let Some(page) = next {
             self.reader_go_to(page, cx);
         }
@@ -1463,8 +1726,9 @@ impl PeltaApp {
 
     pub(crate) fn toggle_reader_auto_matte(&mut self, cx: &mut Context<'_, Self>) {
         self.settings.image.auto_matte = !self.settings.image.auto_matte;
-        if !self.settings.image.auto_matte {
-            if let Some(session) = self.reader.as_mut() {
+        if let Some(session) = self.reader.as_mut() {
+            session.view_mattes.clear();
+            if !self.settings.image.auto_matte {
                 session.matte_color = None;
             }
         }
@@ -1683,23 +1947,6 @@ impl ProgressWrite {
     }
 }
 
-fn display_pages_from(processed: Vec<(usize, pelta_core::ProcessedPage)>) -> Vec<DisplayPage> {
-    processed
-        .into_iter()
-        .filter_map(|(index, page)| {
-            let image = render_image_from_rgba(&page)?;
-            Some(DisplayPage {
-                index,
-                natural_width: page.natural_width,
-                natural_height: page.natural_height,
-                width: page.width,
-                height: page.height,
-                image,
-            })
-        })
-        .collect()
-}
-
 impl EntityInputHandler for PeltaApp {
     fn text_for_range(
         &mut self,
@@ -1843,9 +2090,11 @@ impl Render for PeltaApp {
             .when(show_sidebar, |el| {
                 el.child(sidebar::render(self, palette, cx))
             })
-            .child(div().flex_1().h_full().child(match route {
+            .child(div().flex_1().h_full().min_w_0().child(match route {
                 AppRoute::Onboarding => onboarding::render(self, palette, cx).into_any_element(),
-                AppRoute::Library { .. } => library::render(self, palette, cx).into_any_element(),
+                AppRoute::Library { .. } => {
+                    library::render(self, palette, window, cx).into_any_element()
+                }
                 AppRoute::Reader(_) => reader::render(self, palette, window, cx).into_any_element(),
                 AppRoute::Settings(section) => {
                     settings::render(self, palette, section, cx).into_any_element()
@@ -1873,15 +2122,17 @@ pub(crate) fn run(prefs: DesktopPrefs, settings: AppSettings, cli: &CliArgs) {
                     }),
                     ..Default::default()
                 },
-                move |_, cx| {
-                    cx.new(|_| {
-                        PeltaApp::new(
+                move |window, cx| {
+                    cx.new(|cx| {
+                        let mut app = PeltaApp::new(
                             prefs.clone(),
                             settings.clone(),
                             route.clone(),
                             prefs_path.clone(),
                             settings_path.clone(),
-                        )
+                        );
+                        app.observe_window_activation(window, cx);
+                        app
                     })
                 },
             )
@@ -2026,6 +2277,8 @@ mod tests {
             gpui_kit::assets::IconName::Library,
             gpui_kit::assets::IconName::X,
             gpui_kit::assets::IconName::Ellipsis,
+            gpui_kit::assets::IconName::CircleCheck,
+            gpui_kit::assets::IconName::RotateCcw,
         ] {
             let path = icon.path();
             let loaded = gpui_kit::assets::AllAssets
@@ -2037,5 +2290,71 @@ mod tests {
                 "{path} should be an SVG"
             );
         }
+    }
+
+    #[test]
+    fn focus_rescan_debounces_and_requires_library_route() {
+        let now = Instant::now();
+        let lib_route = AppRoute::Library { folder: None };
+        let reader_route = AppRoute::Reader(ComicSource::Standalone(PathBuf::from("/tmp/a.cbz")));
+
+        assert!(should_focus_rescan(
+            WindowFocus::Active,
+            &lib_route,
+            LibraryPresence::Open,
+            ScanActivity::Idle,
+            None,
+            now
+        ));
+        assert!(!should_focus_rescan(
+            WindowFocus::Inactive,
+            &lib_route,
+            LibraryPresence::Open,
+            ScanActivity::Idle,
+            None,
+            now
+        ));
+        assert!(!should_focus_rescan(
+            WindowFocus::Active,
+            &reader_route,
+            LibraryPresence::Open,
+            ScanActivity::Idle,
+            None,
+            now
+        ));
+        assert!(!should_focus_rescan(
+            WindowFocus::Active,
+            &lib_route,
+            LibraryPresence::Unconfigured,
+            ScanActivity::Idle,
+            None,
+            now
+        ));
+        assert!(!should_focus_rescan(
+            WindowFocus::Active,
+            &lib_route,
+            LibraryPresence::Open,
+            ScanActivity::Busy,
+            None,
+            now
+        ));
+        // Within 2s debounce window -> skip.
+        assert!(!should_focus_rescan(
+            WindowFocus::Active,
+            &lib_route,
+            LibraryPresence::Open,
+            ScanActivity::Idle,
+            Some(now),
+            now + Duration::from_secs(1)
+        ));
+        // After 2s debounce window -> allow.
+        assert!(should_focus_rescan(
+            WindowFocus::Active,
+            &lib_route,
+            LibraryPresence::Open,
+            ScanActivity::Idle,
+            Some(now),
+            now + FOCUS_RESCAN_DEBOUNCE
+        ));
     }
 }

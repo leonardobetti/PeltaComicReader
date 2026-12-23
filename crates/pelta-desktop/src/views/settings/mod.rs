@@ -7,8 +7,8 @@ mod reading;
 mod updates;
 
 use gpui::{
-    div, prelude::*, px, rgb, AnyElement, Context, FontWeight, InteractiveElement, IntoElement,
-    KeyDownEvent, ParentElement, SharedString, StatefulInteractiveElement, Styled,
+    div, prelude::*, px, rgb, rgba, AnyElement, Context, FontWeight, InteractiveElement,
+    IntoElement, KeyDownEvent, ParentElement, SharedString, StatefulInteractiveElement, Styled,
 };
 use gpui_kit::assets::IconName;
 
@@ -63,8 +63,8 @@ pub(crate) fn render(
                 .flex_1()
                 .h_full()
                 .overflow_y_scroll()
-                .px(px(36.0))
-                .py(px(28.0))
+                .px(px(40.0))
+                .py(px(32.0))
                 .child(
                     div()
                         .w_full()
@@ -157,17 +157,17 @@ fn category_rail(
             div()
                 .h(px(1.0))
                 .w_full()
-                .bg(rgb(palette.border))
+                .bg(rgb(palette.border_subtle))
                 .my(px(8.0)),
         )
         .child(
             div()
                 .px(px(10.0))
-                .pb(px(8.0))
+                .pb(px(6.0))
                 .text_xs()
-                .font_weight(FontWeight::MEDIUM)
+                .font_weight(FontWeight::SEMIBOLD)
                 .text_color(rgb(palette.text_muted))
-                .child(t(lang, Key::SettingsTitle)),
+                .child(t(lang, Key::SettingsTitle).to_uppercase()),
         );
     for (id, key, target, glyph) in [
         (
@@ -240,27 +240,44 @@ fn rail_item(
     palette: ThemePalette,
     on_click: impl Fn(&gpui::ClickEvent, &mut gpui::Window, &mut gpui::App) + 'static,
 ) -> impl IntoElement {
-    let (bg, fg, border) = match state {
-        ChipState::Active => (palette.surface, palette.text, palette.border),
-        ChipState::Idle => (palette.sidebar_bg, palette.text, palette.sidebar_bg),
+    let (bg, fg, icon_color, border) = match state {
+        ChipState::Active => (
+            palette.surface_elevated,
+            palette.text,
+            palette.accent_text,
+            palette.border,
+        ),
+        ChipState::Idle => (
+            palette.sidebar_bg,
+            palette.text,
+            palette.text_muted,
+            palette.sidebar_bg,
+        ),
     };
     let mut row = div()
         .id(id)
-        .min_h(px(40.0))
+        .min_h(px(38.0))
         .px(px(10.0))
         .flex()
         .items_center()
-        .gap(px(8.0))
+        .gap(px(10.0))
         .rounded(px(8.0))
         .bg(rgb(bg))
+        .text_sm()
         .text_color(rgb(fg))
         .border_1()
         .border_color(rgb(border))
         .font_weight(FontWeight::MEDIUM)
         .cursor_pointer()
-        .hover(|style| style.bg(rgb(palette.surface_hover)))
+        .hover(|style| {
+            if state == ChipState::Idle {
+                style.bg(rgb(palette.surface_hover))
+            } else {
+                style
+            }
+        })
         .on_click(on_click)
-        .child(icon(glyph, 16.0, fg))
+        .child(icon(glyph, 16.0, icon_color))
         .child(div().flex_1().min_w_0().truncate().child(label));
     if update_dot == UpdateBadge::Visible {
         row = row.child(
@@ -298,7 +315,8 @@ pub(super) fn section_intro(
     div()
         .flex()
         .flex_col()
-        .gap(px(6.0))
+        .gap(px(4.0))
+        .pb(px(4.0))
         .child(
             div()
                 .text_xl()
@@ -313,11 +331,37 @@ pub(super) fn section_intro(
         )
 }
 
-/// Label above a control group.
+/// Subtle uppercase tracked heading above a grouped settings card.
+pub(super) fn section_group(
+    heading: &'static str,
+    content: gpui::Div,
+    palette: ThemePalette,
+) -> impl IntoElement {
+    div()
+        .flex()
+        .flex_col()
+        .gap(px(8.0))
+        .child(
+            div()
+                .px(px(4.0))
+                .text_xs()
+                .font_weight(FontWeight::SEMIBOLD)
+                .text_color(rgb(palette.text_muted))
+                .child(tracked_uppercase(heading)),
+        )
+        .child(content)
+}
+
+/// Uppercase label with subtle hair-space tracking for Linear-style category headers.
+fn tracked_uppercase(label: &str) -> String {
+    label.to_uppercase()
+}
+
+/// Label above a control group inside a settings row.
 pub(super) fn field_label(label: &'static str, palette: ThemePalette) -> impl IntoElement {
     div()
         .text_sm()
-        .font_weight(FontWeight::SEMIBOLD)
+        .font_weight(FontWeight::MEDIUM)
         .text_color(rgb(palette.text))
         .child(label)
 }
@@ -327,7 +371,7 @@ pub(super) fn chip_row() -> gpui::Div {
     div().flex().flex_wrap().gap(px(8.0))
 }
 
-/// One selectable chip.
+/// One selectable chip with constant weight and refined hover/active contrast.
 pub(super) fn chip(
     id: impl Into<SharedString>,
     label: impl Into<SharedString>,
@@ -337,15 +381,19 @@ pub(super) fn chip(
 ) -> impl IntoElement {
     let (bg, fg, border) = match state {
         ChipState::Active => (palette.accent, palette.accent_fg, palette.accent),
-        ChipState::Idle => (palette.surface, palette.text, palette.border),
+        ChipState::Idle => (palette.surface_elevated, palette.text, palette.border),
     };
     div()
         .id(id.into())
         .min_h(px(36.0))
         .px(px(12.0))
         .py(px(7.0))
+        .flex()
+        .items_center()
         .rounded(px(8.0))
         .bg(rgb(bg))
+        .text_sm()
+        .font_weight(FontWeight::MEDIUM)
         .text_color(rgb(fg))
         .border_1()
         .border_color(rgb(border))
@@ -355,6 +403,13 @@ pub(super) fn chip(
                 style.bg(rgb(palette.surface_hover))
             } else {
                 style.bg(rgb(palette.accent_hover))
+            }
+        })
+        .active(|style| {
+            if state == ChipState::Idle {
+                style.bg(rgb(palette.surface))
+            } else {
+                style.bg(rgb(palette.accent))
             }
         })
         .on_click(on_click)
@@ -371,17 +426,19 @@ pub(super) fn action_button(
 ) -> impl IntoElement {
     let (bg, fg, border) = match kind {
         ActionKind::Primary => (palette.accent, palette.accent_fg, palette.accent),
-        ActionKind::Secondary => (palette.surface, palette.text, palette.border),
+        ActionKind::Secondary => (palette.surface_elevated, palette.text, palette.border),
     };
     div()
         .id(id)
         .self_start()
-        .min_h(px(40.0))
-        .px(px(12.0))
+        .min_h(px(38.0))
+        .px(px(14.0))
         .flex()
         .items_center()
         .rounded(px(8.0))
         .bg(rgb(bg))
+        .text_sm()
+        .font_weight(FontWeight::MEDIUM)
         .text_color(rgb(fg))
         .border_1()
         .border_color(rgb(border))
@@ -391,6 +448,13 @@ pub(super) fn action_button(
                 style.bg(rgb(palette.accent_hover))
             } else {
                 style.bg(rgb(palette.surface_hover))
+            }
+        })
+        .active(|style| {
+            if kind == ActionKind::Primary {
+                style.bg(rgb(palette.accent))
+            } else {
+                style.bg(rgb(palette.surface))
             }
         })
         .on_click(on_click)
@@ -406,7 +470,7 @@ pub(super) enum ToggleState {
     Off,
 }
 
-/// Linear-style boolean row with a pill toggle.
+/// Linear-style boolean row with a crisp rounded pill switch and sliding knob.
 pub(super) fn toggle_row(
     id: &'static str,
     label: &'static str,
@@ -419,27 +483,39 @@ pub(super) fn toggle_row(
     let track = if on {
         palette.accent
     } else {
-        palette.progress_track
+        palette.toggle_off_track
     };
-    let knob_left = if on { 18.0 } else { 2.0 };
+    let track_border = if on { palette.accent } else { palette.border };
+    let knob_left = if on { 20.0 } else { 2.0 };
     div()
         .id(id)
-        .min_h(px(44.0))
+        .min_h(px(56.0))
+        .px(px(20.0))
+        .py(px(14.0))
         .flex()
         .items_center()
         .justify_between()
         .gap(px(16.0))
         .cursor_pointer()
+        .hover(|style| style.bg(rgb(palette.surface_hover)))
         .on_click(on_click)
         .child(
             div()
+                .flex_1()
+                .min_w_0()
                 .flex()
                 .flex_col()
                 .gap(px(2.0))
-                .child(div().font_weight(FontWeight::MEDIUM).child(label))
                 .child(
                     div()
                         .text_sm()
+                        .font_weight(FontWeight::MEDIUM)
+                        .text_color(rgb(palette.text))
+                        .child(label),
+                )
+                .child(
+                    div()
+                        .text_xs()
                         .text_color(rgb(palette.text_muted))
                         .child(caption),
                 ),
@@ -447,10 +523,13 @@ pub(super) fn toggle_row(
         .child(
             div()
                 .relative()
-                .w(px(36.0))
-                .h(px(20.0))
+                .flex_shrink_0()
+                .w(px(40.0))
+                .h(px(22.0))
                 .rounded(px(999.0))
                 .bg(rgb(track))
+                .border_1()
+                .border_color(rgb(track_border))
                 .child(
                     div()
                         .absolute()
@@ -459,20 +538,36 @@ pub(super) fn toggle_row(
                         .w(px(16.0))
                         .h(px(16.0))
                         .rounded(px(999.0))
-                        .bg(rgb(palette.surface_elevated)),
+                        .bg(rgb(0x00ff_ffff))
+                        .border_1()
+                        .border_color(rgba(0x0000_0024)),
                 ),
         )
 }
 
-/// Card wrapping one settings group.
-pub(super) fn card(palette: ThemePalette) -> gpui::Div {
+/// Grouped settings card containing rows separated by [`row_divider`].
+pub(super) fn grouped_card(palette: ThemePalette) -> gpui::Div {
     div()
         .flex()
         .flex_col()
-        .gap(px(10.0))
-        .p(px(16.0))
         .rounded(px(12.0))
         .bg(rgb(palette.surface))
         .border_1()
         .border_color(rgb(palette.border))
+        .overflow_hidden()
+}
+
+/// Padded content row inside a [`grouped_card`].
+pub(super) fn card_row() -> gpui::Div {
+    div()
+        .flex()
+        .flex_col()
+        .gap(px(10.0))
+        .px(px(20.0))
+        .py(px(16.0))
+}
+
+/// Subtle hairline divider between sibling rows inside a [`grouped_card`].
+pub(super) fn row_divider(palette: ThemePalette) -> impl IntoElement {
+    div().h(px(1.0)).w_full().bg(rgb(palette.border_subtle))
 }

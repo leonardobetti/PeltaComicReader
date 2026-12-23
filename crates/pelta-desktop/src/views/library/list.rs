@@ -1,31 +1,58 @@
-//! Compact list view of folder stacks and comics.
+//! Virtualized compact list view of folder stacks and comics.
+
+use std::ops::Range;
+use std::sync::Arc;
 
 use gpui::{
-    div, img, prelude::*, px, rgb, Context, FontWeight, InteractiveElement, IntoElement, ObjectFit,
-    ParentElement, SharedString, StatefulInteractiveElement, Styled,
+    div, img, prelude::*, px, rgb, uniform_list, AnyElement, Context, FontWeight,
+    InteractiveElement, IntoElement, ObjectFit, ParentElement, SharedString,
+    StatefulInteractiveElement, Styled,
 };
 use pelta_core::{ComicRecord, FolderSummary, LibraryNode};
 
-use super::{card_overflow_menu, list_ellipsis_button, page_badge, progress_ratio};
+use super::{
+    card_overflow_menu, comic_list_metadata, list_ellipsis_button, page_badge, progress_ratio,
+};
 use crate::app::PeltaApp;
 use crate::icons::tabular_nums;
 use crate::theme::ThemePalette;
 
-/// Render compact library rows.
+const LIST_ROW_HEIGHT: f32 = 74.0;
+const LIST_ROW_GAP: f32 = 8.0;
+
+/// Render virtualized compact library rows using GPUI `uniform_list`.
 pub(crate) fn render(
     app: &PeltaApp,
     palette: ThemePalette,
-    nodes: &[LibraryNode],
+    nodes: Arc<[LibraryNode]>,
     cx: &mut Context<'_, PeltaApp>,
 ) -> impl IntoElement {
-    let mut rows = div().flex().flex_col().gap(px(8.0));
-    for node in nodes {
-        rows = match node {
-            LibraryNode::Folder(folder) => rows.child(folder_row(folder, palette, cx)),
-            LibraryNode::Comic(comic) => rows.child(comic_row(app, comic, palette, cx)),
-        };
-    }
-    rows
+    let scroll_handle = app.library_view.list_scroll.clone();
+    uniform_list(
+        "library-list",
+        nodes.len(),
+        cx.processor(move |this, range: Range<usize>, _window, cx| {
+            let mut rows = Vec::with_capacity(range.len());
+            for index in range {
+                let Some(node) = nodes.get(index) else {
+                    continue;
+                };
+                let row: AnyElement = match node {
+                    LibraryNode::Folder(folder) => {
+                        folder_row(folder, palette, cx).into_any_element()
+                    }
+                    LibraryNode::Comic(comic) => {
+                        comic_row(this, comic, palette, cx).into_any_element()
+                    }
+                };
+                rows.push(div().w_full().pb(px(LIST_ROW_GAP)).child(row));
+            }
+            rows
+        }),
+    )
+    .size_full()
+    .pb(px(24.0))
+    .track_scroll(&scroll_handle)
 }
 
 fn folder_row(
@@ -39,10 +66,13 @@ fn folder_row(
             "list-stack-{}",
             folder.rel_path
         )))
+        .h(px(LIST_ROW_HEIGHT))
+        .w_full()
         .flex()
         .items_center()
         .gap(px(12.0))
-        .p(px(8.0))
+        .px(px(10.0))
+        .py(px(8.0))
         .rounded(px(10.0))
         .bg(rgb(palette.surface))
         .border_1()
@@ -56,17 +86,21 @@ fn folder_row(
         .child(
             div()
                 .flex_1()
+                .min_w_0()
                 .flex()
                 .flex_col()
+                .gap(px(2.0))
                 .child(
                     div()
                         .font_weight(FontWeight::MEDIUM)
+                        .truncate()
                         .child(folder.name.clone()),
                 )
                 .child(
                     div()
-                        .text_sm()
+                        .text_xs()
                         .text_color(rgb(palette.text_muted))
+                        .truncate()
                         .child(folder.rel_path.clone()),
                 ),
         )
@@ -93,15 +127,24 @@ fn comic_row(
     let ratio = progress_ratio(comic.current_page, comic.page_count);
     let rel = comic.rel_path.clone();
     let title = comic.title.clone();
+    let status = comic.status;
     let folder = parent_folder(&comic.rel_path);
+    let metadata = comic_list_metadata(comic);
+    let meta_line = match metadata {
+        Some(meta) => format!("{meta} · {folder} · {}", comic.format.to_uppercase()),
+        None => format!("{folder} · {}", comic.format.to_uppercase()),
+    };
     let menu_open = app.library_view.open_card_menu == Some(comic_id);
     div()
         .id(SharedString::from(format!("list-comic-{comic_id}")))
         .relative()
+        .h(px(LIST_ROW_HEIGHT))
+        .w_full()
         .flex()
         .items_center()
         .gap(px(12.0))
-        .p(px(8.0))
+        .px(px(10.0))
+        .py(px(8.0))
         .rounded(px(10.0))
         .bg(rgb(palette.surface))
         .border_1()
@@ -112,6 +155,7 @@ fn comic_row(
                 .id(SharedString::from(format!("list-open-{comic_id}")))
                 .flex()
                 .flex_1()
+                .min_w_0()
                 .items_center()
                 .gap(px(12.0))
                 .cursor_pointer()
@@ -123,6 +167,7 @@ fn comic_row(
                 .child(
                     div()
                         .flex_1()
+                        .min_w_0()
                         .flex()
                         .flex_col()
                         .gap(px(4.0))
@@ -134,12 +179,10 @@ fn comic_row(
                         )
                         .child(
                             div()
-                                .flex()
-                                .gap(px(8.0))
                                 .text_xs()
                                 .text_color(rgb(palette.text_muted))
-                                .child(folder)
-                                .child(comic.format.to_uppercase()),
+                                .truncate()
+                                .child(meta_line),
                         )
                         .child(progress_track(ratio, palette)),
                 )
@@ -165,7 +208,9 @@ fn comic_row(
                     cx,
                 ))
                 .when(menu_open, |el| {
-                    el.child(card_overflow_menu(comic_id, rel, title, palette, lang, cx))
+                    el.child(card_overflow_menu(
+                        comic_id, rel, title, status, palette, lang, cx,
+                    ))
                 }),
         )
 }
