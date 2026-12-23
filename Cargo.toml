@@ -1,5 +1,5 @@
 [workspace]
-members = ["crates/pelta-core"]
+members = ["crates/pelta-core", "crates/pelta-desktop"]
 resolver = "2"
 
 [workspace.package]
@@ -23,6 +23,27 @@ rusqlite = { version = "0.34", features = ["bundled"] }
 trash = "5"
 walkdir = "2"
 blake3 = "1"
+
+# The window's own machinery with optimisations: GPUI layout is slow in plain
+# debug builds. Our own crates stay unoptimised for fast iteration.
+[profile.dev.package.gpui]
+opt-level = 2
+[profile.dev.package.gpui_platform]
+opt-level = 2
+[profile.dev.package.gpui-base]
+opt-level = 2
+[profile.dev.package.gpui-component]
+opt-level = 2
+[profile.dev.package.taffy]
+opt-level = 2
+[profile.dev.package.tiny-skia]
+opt-level = 2
+
+[profile.release]
+lto = "thin"
+codegen-units = 4
+strip = true
+opt-level = 3
 
 [workspace.lints.rust]
 unsafe_op_in_unsafe_fn = "warn"

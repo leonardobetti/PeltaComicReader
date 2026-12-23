@@ -9,9 +9,23 @@ Pelta Comic Reader is licensed under the MIT License. See [LICENSE](LICENSE).
 and relicensed from AGPL-3.0-or-later to MIT by the sole copyright holder,
 Leonardo Betti.
 
-## Apache-2.0 (reserved)
+## Apache-2.0
 
-This section is reserved for GPUI / `gpui-kit` notices, to be added in PR-4.
+The desktop shell links the GPUI stack from crates.io. Those crates are
+licensed under the Apache License, Version 2.0:
+
+- [`gpui`](https://crates.io/crates/gpui) 0.3.0 — Zed's GPU-accelerated UI
+  framework ([zed-industries/gpui](https://github.com/zed-industries/gpui))
+- [`gpui_platform`](https://crates.io/crates/gpui_platform) 0.3.0 — GPUI
+  platform backends, including the Linux Wayland backend
+- [`gpui-component`](https://crates.io/crates/gpui-component) and
+  [`gpui-kit`](https://crates.io/crates/gpui-kit) — Apache-2.0 GPUI Kit
+  crates from [longbridge/gpui-kit](https://github.com/longbridge/gpui-kit).
+  PR-4 does not link them: both currently re-enable GPUI's default `x11`
+  feature, and this Linux build is Wayland-only.
+
+You may obtain a copy of the Apache License at
+https://www.apache.org/licenses/LICENSE-2.0
 
 ## UnRAR
 
