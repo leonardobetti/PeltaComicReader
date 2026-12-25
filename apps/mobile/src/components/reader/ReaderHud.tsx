@@ -1,7 +1,7 @@
 import * as Haptics from "expo-haptics"
 import { ArrowLeft, Maximize2, Minimize2 } from "lucide-react-native"
 import { useCallback, useEffect, useMemo, useState } from "react"
-import { type LayoutChangeEvent, Pressable, StyleSheet, Text, View } from "react-native"
+import { type LayoutChangeEvent, Pressable, StyleSheet, View } from "react-native"
 import { Gesture, GestureDetector } from "react-native-gesture-handler"
 import Animated, {
   Easing,
@@ -17,7 +17,7 @@ import { t } from "@/i18n"
 import type { Language } from "@/prefs"
 import type { ThemePalette } from "@/theme"
 
-import { computeReadingPercent, pageFromScrubberX } from "./gestureMath"
+import { pageFromScrubberX } from "./gestureMath"
 import { withHexAlpha } from "./renderPipeline"
 
 const HUD_FADE_DURATION_MS = 180
@@ -85,7 +85,6 @@ function HudIconButton({
 
 export function ReaderHud({
   visible,
-  title,
   currentPage,
   pageCount,
   immersive,
@@ -97,7 +96,6 @@ export function ReaderHud({
 }: ReaderHudProps) {
   const insets = useSafeAreaInsets()
   const reducedMotion = Boolean(useReducedMotion())
-  const percent = computeReadingPercent(currentPage, pageCount)
   const hudFill = useMemo(() => withHexAlpha(palette.surface, 0.92), [palette.surface])
 
   // Smooth 180ms opacity-only fade (or instant under reduced motion).
@@ -240,16 +238,6 @@ export function ReaderHud({
             <ArrowLeft size={20} color={palette.text} strokeWidth={2} />
           </HudIconButton>
 
-          <Text
-            numberOfLines={1}
-            ellipsizeMode="tail"
-            style={[styles.title, { color: palette.text }]}
-          >
-            {title || t(language, "readerTitle")}
-          </Text>
-
-          <Text style={[styles.percent, { color: palette.textMuted }]}>{`${percent}%`}</Text>
-
           <HudIconButton
             accessibilityLabel={t(language, immersive ? "readerExitImmersive" : "readerImmersive")}
             onPress={onToggleImmersive}
@@ -331,7 +319,7 @@ const styles = StyleSheet.create({
   topRow: {
     flexDirection: "row",
     alignItems: "center",
-    gap: 6,
+    justifyContent: "space-between",
     minHeight: 44,
   },
   iconButtonHit: {
@@ -343,22 +331,9 @@ const styles = StyleSheet.create({
   iconButtonVisual: {
     width: 36,
     height: 36,
-    borderRadius: 18,
+    borderRadius: 6,
     alignItems: "center",
     justifyContent: "center",
-  },
-  title: {
-    flex: 1,
-    fontSize: 15,
-    fontWeight: "600",
-    letterSpacing: -0.1,
-  },
-  percent: {
-    minWidth: 42,
-    textAlign: "right",
-    fontSize: 13,
-    fontWeight: "500",
-    fontVariant: ["tabular-nums"],
   },
   bottomBar: {
     position: "absolute",

@@ -11,7 +11,7 @@ import type {
   ThemeMode,
 } from "@/prefs"
 
-export const APP_NAME = "Pelta Comic Reader"
+export const APP_NAME = "Pelta CBR"
 export const APP_VERSION = "0.2.0"
 export const LICENSE_NAME = "MIT"
 export const GITHUB_REPO_URL = "https://github.com/leonardobetti/PeltaComicReader"
@@ -25,6 +25,11 @@ export const LANGUAGE_OPTIONS: SettingsOption<Language>[] = [
   { value: "en", labelKey: "settingsLangEn" },
   { value: "pt-BR", labelKey: "settingsLangPtBr" },
   { value: "es", labelKey: "settingsLangEs" },
+  { value: "fr", labelKey: "settingsLangFr" },
+  { value: "it", labelKey: "settingsLangIt" },
+  { value: "ru", labelKey: "settingsLangRu" },
+  { value: "zh", labelKey: "settingsLangZh" },
+  { value: "ja", labelKey: "settingsLangJa" },
 ]
 
 export const LAYOUT_OPTIONS: SettingsOption<LibraryLayout>[] = [
@@ -51,7 +56,6 @@ export const SCALING_OPTIONS: SettingsOption<ScalingMode>[] = [
 export const THEME_MODE_OPTIONS: SettingsOption<ThemeMode>[] = [
   { value: "light", labelKey: "settingsThemeLight" },
   { value: "dark", labelKey: "settingsThemeDark" },
-  { value: "system", labelKey: "settingsThemeSystem" },
 ]
 
 export const LIGHT_PRESET_OPTIONS: SettingsOption<LightPreset>[] = [

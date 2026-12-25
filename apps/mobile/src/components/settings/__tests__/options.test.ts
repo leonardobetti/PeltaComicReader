@@ -30,7 +30,16 @@ import {
 
 describe("settings option catalogs", () => {
   test("cover every persisted choice used by the settings screen", () => {
-    expect(LANGUAGE_OPTIONS.map((option) => option.value)).toEqual(["en", "pt-BR", "es"])
+    expect(LANGUAGE_OPTIONS.map((option) => option.value)).toEqual([
+      "en",
+      "pt-BR",
+      "es",
+      "fr",
+      "it",
+      "ru",
+      "zh",
+      "ja",
+    ])
     expect(LAYOUT_OPTIONS.map((option) => option.value)).toEqual(["grid", "list"])
     expect(READING_MODE_OPTIONS.map((option) => option.value)).toEqual(["single", "webtoon"])
     expect(READING_DIRECTION_OPTIONS.map((option) => option.value)).toEqual(["ltr", "rtl"])
@@ -39,7 +48,7 @@ describe("settings option catalogs", () => {
       "mitchell",
       "nothing",
     ])
-    expect(THEME_MODE_OPTIONS.map((option) => option.value)).toEqual(["light", "dark", "system"])
+    expect(THEME_MODE_OPTIONS.map((option) => option.value)).toEqual(["light", "dark"])
     expect(LIGHT_PRESET_OPTIONS.map((option) => option.value)).toEqual(["paper", "warm"])
     expect(DARK_PRESET_OPTIONS.map((option) => option.value)).toEqual(["night", "oled"])
     expect(ACCENT_OPTIONS.map((option) => option.value)).toEqual([
@@ -83,7 +92,7 @@ describe("settings formatting helpers", () => {
     expect(formatAppVersion("v0.2.0")).toBe("v0.2.0")
     expect(formatAppVersion("  ")).toBe("v0.2.0")
     expect(APP_VERSION).toBe("0.2.0")
-    expect(APP_NAME).toBe("Pelta Comic Reader")
+    expect(APP_NAME).toBe("Pelta CBR")
     expect(LICENSE_NAME).toBe("MIT")
     expect(GITHUB_REPO_URL).toBe("https://github.com/leonardobetti/PeltaComicReader")
   })

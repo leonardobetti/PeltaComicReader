@@ -14,7 +14,7 @@ export type LightPreset = "paper" | "warm"
 export type DarkPreset = "night" | "oled"
 export type AccentName = "cobalt" | "coral" | "emerald" | "amber" | "violet"
 export type LibraryLayout = "grid" | "list"
-export type Language = "en" | "pt-BR" | "es"
+export type Language = "en" | "pt-BR" | "es" | "fr" | "it" | "ru" | "zh" | "ja"
 export type ReadingDirection = "ltr" | "rtl"
 export type ReadingMode = "single" | "webtoon"
 export type ScalingMode = "lanczos3" | "mitchell" | "nothing"
@@ -121,7 +121,16 @@ function isLibraryLayout(value: unknown): value is LibraryLayout {
 }
 
 function isLanguage(value: unknown): value is Language {
-  return value === "en" || value === "pt-BR" || value === "es"
+  return (
+    value === "en" ||
+    value === "pt-BR" ||
+    value === "es" ||
+    value === "fr" ||
+    value === "it" ||
+    value === "ru" ||
+    value === "zh" ||
+    value === "ja"
+  )
 }
 
 function isReadingDirection(value: unknown): value is ReadingDirection {

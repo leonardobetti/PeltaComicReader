@@ -41,7 +41,7 @@ export function ComicCard({
   onOpenMenu,
 }: ComicCardProps) {
   const ratio = comicProgressRatio(comic)
-  const showProgress = comic.status === "reading" || comic.status === "finished"
+  const showProgress = comic.status === "reading"
   const badge = formatPageBadge(comic, {
     done: t(language, "libraryDone"),
     unread: t(language, "libraryUnread"),
@@ -83,12 +83,6 @@ export function ComicCard({
           iconSize={28}
           style={StyleSheet.absoluteFill}
         />
-
-        <View style={styles.pageBadge} pointerEvents="none">
-          <Text style={styles.pageBadgeText} numberOfLines={1}>
-            {badge}
-          </Text>
-        </View>
 
         <Pressable
           onPress={handleMenuPress}
@@ -160,6 +154,7 @@ export function CompactComicRow({
   onOpenMenu,
 }: CompactComicRowProps) {
   const percent = comicProgressPercent(comic)
+  const isReading = comic.status === "reading"
   const meta = formatCompactMeta(comic)
   const statusLabel =
     comic.status === "finished"
@@ -210,7 +205,7 @@ export function CompactComicRow({
       <View style={styles.listBody}>
         <Text
           style={[styles.listTitle, { color: palette.text }]}
-          numberOfLines={1}
+          numberOfLines={2}
           ellipsizeMode="tail"
         >
           {comic.title}
@@ -225,20 +220,22 @@ export function CompactComicRow({
           </Text>
         ) : null}
 
-        <View style={styles.listProgressRow}>
-          <View style={[styles.listProgressTrack, { backgroundColor: palette.progressTrack }]}>
-            <View
-              style={[
-                styles.listProgressFill,
-                {
-                  width: `${percent}%`,
-                  backgroundColor: palette.progressFill,
-                },
-              ]}
-            />
+        {isReading ? (
+          <View style={styles.listProgressRow}>
+            <View style={[styles.listProgressTrack, { backgroundColor: palette.progressTrack }]}>
+              <View
+                style={[
+                  styles.listProgressFill,
+                  {
+                    width: `${percent}%`,
+                    backgroundColor: palette.progressFill,
+                  },
+                ]}
+              />
+            </View>
+            <Text style={[styles.listPercent, { color: palette.textMuted }]}>{`${percent}%`}</Text>
           </View>
-          <Text style={[styles.listPercent, { color: palette.textMuted }]}>{statusLabel}</Text>
-        </View>
+        ) : null}
       </View>
 
       <Pressable
@@ -260,26 +257,10 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   coverFrame: {
-    borderRadius: 12,
+    borderRadius: 3,
     borderWidth: 1,
     overflow: "hidden",
     position: "relative",
-  },
-  pageBadge: {
-    position: "absolute",
-    top: 8,
-    left: 8,
-    maxWidth: "62%",
-    paddingHorizontal: 7,
-    paddingVertical: 3,
-    borderRadius: 6,
-    backgroundColor: "rgba(18, 20, 26, 0.78)",
-  },
-  pageBadgeText: {
-    color: "#ffffff",
-    fontSize: 11,
-    fontWeight: "600",
-    fontVariant: ["tabular-nums"],
   },
   menuHitArea: {
     position: "absolute",
@@ -335,13 +316,13 @@ const styles = StyleSheet.create({
     paddingLeft: 10,
     paddingRight: 4,
     paddingVertical: 10,
-    borderRadius: 12,
+    borderRadius: 8,
     borderWidth: 1,
   },
   listThumbFrame: {
     width: 48,
     height: 68,
-    borderRadius: 8,
+    borderRadius: 3,
     borderWidth: 1,
     overflow: "hidden",
   },

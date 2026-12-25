@@ -5,13 +5,13 @@ import { Linking, Pressable, ScrollView, Text, View } from "react-native"
 import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context"
 
 import { peltaBridge } from "@/bridge"
+import { LanguageDropdown } from "@/components/LanguageDropdown"
 import { getRuntimeLibraryPaths } from "@/components/library/storage"
 import { t } from "@/i18n"
 import { usePrefs } from "@/prefs"
 import { useTheme } from "@/theme"
 
 import { ActionButton } from "./ActionButton"
-import { ChipGroup } from "./ChipGroup"
 import { FieldBlock } from "./FieldBlock"
 import {
   ACCENT_OPTIONS,
@@ -23,14 +23,12 @@ import {
   formatLibraryFolder,
   formatScanSummary,
   GITHUB_REPO_URL,
-  LANGUAGE_OPTIONS,
   LAYOUT_OPTIONS,
   LICENSE_NAME,
   LIGHT_PRESET_OPTIONS,
   LIGHT_PRESET_SWATCH,
   READING_DIRECTION_OPTIONS,
   READING_MODE_OPTIONS,
-  SCALING_OPTIONS,
   THEME_MODE_OPTIONS,
 } from "./options"
 import { SegmentedControl } from "./SegmentedControl"
@@ -139,13 +137,6 @@ export function SettingsScreen() {
                 void rescanLibrary()
               }}
             />
-            <ActionButton
-              label={translate("settingsRunOnboarding")}
-              palette={palette}
-              onPress={() => {
-                void runOnboardingAgain()
-              }}
-            />
           </View>
           <FieldBlock label={translate("settingsDefaultLayout")} palette={palette}>
             <SegmentedControl
@@ -158,18 +149,18 @@ export function SettingsScreen() {
               }}
             />
           </FieldBlock>
-          <FieldBlock label={translate("settingsLanguage")} palette={palette}>
-            <ChipGroup
-              options={LANGUAGE_OPTIONS}
-              value={prefs.language}
-              palette={palette}
-              labelFor={(option) => translate(option.labelKey)}
-              onChange={(nextLanguage) => {
-                void setPrefs({ language: nextLanguage })
-              }}
-            />
-          </FieldBlock>
         </SettingsSection>
+
+        <View style={{ alignItems: "flex-start", marginTop: -10 }}>
+          <ActionButton
+            label={translate("settingsRunOnboarding")}
+            tone="ghost"
+            palette={palette}
+            onPress={() => {
+              void runOnboardingAgain()
+            }}
+          />
+        </View>
 
         <SettingsSection title={translate("settingsReadingTitle")} palette={palette}>
           <FieldBlock label={translate("settingsPageLayout")} palette={palette}>
@@ -184,7 +175,7 @@ export function SettingsScreen() {
             />
           </FieldBlock>
           <FieldBlock label={translate("settingsDirection")} palette={palette}>
-            <ChipGroup
+            <SegmentedControl
               options={READING_DIRECTION_OPTIONS}
               value={prefs.readingDirection}
               palette={palette}
@@ -197,17 +188,39 @@ export function SettingsScreen() {
         </SettingsSection>
 
         <SettingsSection title={translate("settingsImageTitle")} palette={palette}>
-          <FieldBlock label={translate("settingsResampler")} palette={palette}>
-            <ChipGroup
-              options={SCALING_OPTIONS}
-              value={prefs.scalingMode}
-              palette={palette}
-              labelFor={(option) => translate(option.labelKey)}
-              onChange={(scalingMode) => {
-                void setPrefs({ scalingMode })
-              }}
-            />
-          </FieldBlock>
+          <SwitchRow
+            label={translate("settingsResamplerNone")}
+            caption={translate("settingsResamplerNoneCaption")}
+            value={prefs.scalingMode === "nothing"}
+            palette={palette}
+            onValueChange={(enabled) => {
+              if (enabled) {
+                void setPrefs({ scalingMode: "nothing" })
+              }
+            }}
+          />
+          <SwitchRow
+            label={translate("settingsResamplerLanczos")}
+            caption={translate("settingsResamplerLanczosCaption")}
+            value={prefs.scalingMode === "lanczos3"}
+            palette={palette}
+            onValueChange={(enabled) => {
+              if (enabled) {
+                void setPrefs({ scalingMode: "lanczos3" })
+              }
+            }}
+          />
+          <SwitchRow
+            label={translate("settingsResamplerMitchell")}
+            caption={translate("settingsResamplerMitchellCaption")}
+            value={prefs.scalingMode === "mitchell"}
+            palette={palette}
+            onValueChange={(enabled) => {
+              if (enabled) {
+                void setPrefs({ scalingMode: "mitchell" })
+              }
+            }}
+          />
           <SwitchRow
             label={translate("settingsAutoLevels")}
             caption={translate("settingsAutoLevelsCaption")}
@@ -282,6 +295,18 @@ export function SettingsScreen() {
               labelFor={(option) => translate(option.labelKey)}
               onChange={(accent) => {
                 void setPrefs({ accent })
+              }}
+            />
+          </FieldBlock>
+        </SettingsSection>
+
+        <SettingsSection title={translate("settingsLanguage")} palette={palette}>
+          <FieldBlock label={translate("settingsLanguage")} palette={palette}>
+            <LanguageDropdown
+              value={prefs.language}
+              palette={palette}
+              onChange={(nextLanguage) => {
+                void setPrefs({ language: nextLanguage })
               }}
             />
           </FieldBlock>

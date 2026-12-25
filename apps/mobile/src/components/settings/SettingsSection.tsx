@@ -29,7 +29,7 @@ export function SettingsSection({ title, palette, children }: SettingsSectionPro
       <View
         style={{
           backgroundColor: palette.surfaceElevated,
-          borderRadius: 14,
+          borderRadius: 8,
           overflow: "hidden",
           borderWidth: StyleSheet.hairlineWidth,
           borderColor: palette.border,

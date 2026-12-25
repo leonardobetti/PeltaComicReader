@@ -1,6 +1,6 @@
 import * as Haptics from "expo-haptics"
 import { useRouter } from "expo-router"
-import { BookOpen, Check, Folder, Plus } from "lucide-react-native"
+import { Check, Folder } from "lucide-react-native"
 import { useMemo, useState } from "react"
 import { ActivityIndicator, ScrollView, StyleSheet, Text, View } from "react-native"
 import { useSafeAreaInsets } from "react-native-safe-area-context"
@@ -13,8 +13,9 @@ import {
   getRuntimeLibraryPaths,
   pickComicFiles,
 } from "@/components/library/storage"
+import { LanguageDropdown } from "@/components/LanguageDropdown"
 import { t } from "@/i18n"
-import { type LibraryLayout, usePrefs } from "@/prefs"
+import { type Language, type LibraryLayout, usePrefs } from "@/prefs"
 import { type ThemePalette, useTheme } from "@/theme"
 
 function GridLayoutPreview({ palette }: { palette: ThemePalette }) {
@@ -100,7 +101,6 @@ export default function OnboardingScreen() {
   )
   const [selectedLayout, setSelectedLayout] = useState<LibraryLayout>(prefs.libraryLayout)
   const [importedCount, setImportedCount] = useState(0)
-  const [folderSkipped, setFolderSkipped] = useState(false)
   const [importing, setImporting] = useState(false)
   const [submitting, setSubmitting] = useState(false)
   const [notice, setNotice] = useState<string | null>(null)
@@ -122,7 +122,6 @@ export default function OnboardingScreen() {
       const paths = getRuntimeLibraryPaths(defaultRoot)
       await peltaBridge.addFiles(paths, "", picked.sources)
       setImportedCount((current) => current + picked.sources.length)
-      setFolderSkipped(false)
       void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success)
       if (picked.skippedCount > 0) {
         setNotice(t(prefs.language, "libraryNoSupportedFiles"))
@@ -134,16 +133,15 @@ export default function OnboardingScreen() {
     }
   }
 
-  const handleSkipImport = () => {
-    void Haptics.selectionAsync()
-    setFolderSkipped(true)
-    setNotice(null)
-  }
-
   const handleSelectLayout = (layout: LibraryLayout) => {
     void Haptics.selectionAsync()
     setSelectedLayout(layout)
     void setPrefs({ libraryLayout: layout })
+  }
+
+  const handleSelectLanguage = (language: Language) => {
+    void Haptics.selectionAsync()
+    void setPrefs({ language })
   }
 
   const handleGetStarted = async () => {
@@ -165,9 +163,7 @@ export default function OnboardingScreen() {
   const folderStatusLabel =
     importedCount > 0
       ? `${importedCount} ${t(prefs.language, "libraryItems")}`
-      : folderSkipped
-        ? t(prefs.language, "onboardingFolderSkipped")
-        : t(prefs.language, "onboardingFolderSuggestion")
+      : t(prefs.language, "onboardingFolderSuggestion")
 
   return (
     <View style={[styles.screen, { backgroundColor: palette.bg }]}>
@@ -182,41 +178,19 @@ export default function OnboardingScreen() {
         ]}
         showsVerticalScrollIndicator={false}
       >
-        <View style={styles.hero}>
-          <View style={styles.brandRow}>
-            <View
-              style={[
-                styles.brandBadge,
-                {
-                  backgroundColor: palette.surfaceElevated,
-                  borderColor: palette.border,
-                },
-              ]}
-            >
-              <BookOpen size={16} color={palette.accentText} strokeWidth={2.2} />
-            </View>
-            <Text style={[styles.brandName, { color: palette.accentText }]}>
-              {t(prefs.language, "appName")}
-            </Text>
-          </View>
-
-          <Text style={[styles.title, { color: palette.text }]}>
-            {t(prefs.language, "onboardingTitle")}
+        <View style={styles.headerRow}>
+          <Text style={[styles.brandName, { color: palette.text }]}>
+            {t(prefs.language, "appName")}
           </Text>
-          <Text style={[styles.subtitle, { color: palette.textMuted }]}>
-            {t(prefs.language, "onboardingSubtitle")}
+          <Text style={[styles.headerDivider, { color: palette.border }]}>|</Text>
+          <Text style={[styles.tagline, { color: palette.textMuted }]} numberOfLines={1}>
+            {t(prefs.language, "onboardingTitle")}
           </Text>
         </View>
 
-        <View
-          style={[
-            styles.card,
-            {
-              backgroundColor: palette.surface,
-              borderColor: palette.border,
-            },
-          ]}
-        >
+        <View style={[styles.divider, { backgroundColor: palette.border }]} />
+
+        <View style={styles.section}>
           <View style={styles.stepHeader}>
             <Text style={[styles.stepTitle, { color: palette.text }]}>
               {t(prefs.language, "onboardingFolderTitle")}
@@ -226,20 +200,19 @@ export default function OnboardingScreen() {
             </Text>
           </View>
 
-          <View
-            style={[
-              styles.folderPill,
-              {
-                backgroundColor: palette.surfaceElevated,
-                borderColor: palette.border,
-              },
-            ]}
-          >
-            <Folder size={18} color={palette.accentText} strokeWidth={2} />
-            <View style={styles.folderPillText}>
-              <Text style={[styles.folderCaption, { color: palette.textMuted }]}>
-                {folderStatusLabel}
-              </Text>
+          <View style={styles.folderRow}>
+            <View style={styles.folderInfo}>
+              <View style={styles.folderCaptionRow}>
+                <Folder size={14} color={palette.textMuted} strokeWidth={2} />
+                <Text style={[styles.folderCaption, { color: palette.textMuted }]}>
+                  {folderStatusLabel}
+                </Text>
+                {importedCount > 0 ? (
+                  <View style={[styles.importedBadge, { backgroundColor: palette.accent }]}>
+                    <Check size={10} color={palette.accentFg} strokeWidth={2.6} />
+                  </View>
+                ) : null}
+              </View>
               <Text
                 style={[styles.folderPath, { color: palette.text }]}
                 numberOfLines={1}
@@ -248,59 +221,27 @@ export default function OnboardingScreen() {
                 {formatShortPath(defaultRoot)}
               </Text>
             </View>
-            {importedCount > 0 ? (
-              <View style={[styles.importedBadge, { backgroundColor: palette.accent }]}>
-                <Check size={13} color={palette.accentFg} strokeWidth={2.5} />
-              </View>
-            ) : null}
-          </View>
 
-          <View style={styles.folderActions}>
             <PressableScale
               disabled={importing}
               onPress={() => void handleImportFirstComics()}
               accessibilityRole="button"
               accessibilityLabel={t(prefs.language, "libraryAddComics")}
-              style={styles.actionSlot}
-              contentStyle={[styles.secondaryPrimaryBtn, { backgroundColor: palette.accent }]}
-            >
-              {importing ? (
-                <ActivityIndicator size="small" color={palette.accentFg} />
-              ) : (
-                <>
-                  <Plus size={17} color={palette.accentFg} strokeWidth={2.3} />
-                  <Text
-                    style={[styles.secondaryPrimaryBtnText, { color: palette.accentFg }]}
-                    numberOfLines={1}
-                  >
-                    {t(prefs.language, "libraryAddComics")}
-                  </Text>
-                </>
-              )}
-            </PressableScale>
-
-            <PressableScale
-              disabled={importing}
-              onPress={handleSkipImport}
-              accessibilityRole="button"
-              accessibilityLabel={t(prefs.language, "onboardingSkipFolder")}
               contentStyle={[
-                styles.quietBtn,
+                styles.secondaryBtn,
                 {
-                  backgroundColor: palette.surfaceElevated,
-                  borderColor: folderSkipped ? palette.accent : palette.border,
+                  backgroundColor: palette.surface,
+                  borderColor: palette.border,
                 },
               ]}
             >
-              <Text
-                style={[
-                  styles.quietBtnText,
-                  { color: folderSkipped ? palette.accentText : palette.text },
-                ]}
-                numberOfLines={1}
-              >
-                {t(prefs.language, "onboardingSkipFolder")}
-              </Text>
+              {importing ? (
+                <ActivityIndicator size="small" color={palette.text} />
+              ) : (
+                <Text style={[styles.secondaryBtnText, { color: palette.text }]} numberOfLines={1}>
+                  {t(prefs.language, "libraryAddComics")}
+                </Text>
+              )}
             </PressableScale>
           </View>
 
@@ -309,20 +250,10 @@ export default function OnboardingScreen() {
           ) : null}
         </View>
 
-        <View
-          style={[
-            styles.card,
-            {
-              backgroundColor: palette.surface,
-              borderColor: palette.border,
-            },
-          ]}
-        >
-          <View style={styles.stepHeader}>
-            <Text style={[styles.stepTitle, { color: palette.text }]}>
-              {t(prefs.language, "onboardingLayoutTitle")}
-            </Text>
-          </View>
+        <View style={styles.section}>
+          <Text style={[styles.stepTitle, { color: palette.text }]}>
+            {t(prefs.language, "onboardingLayoutTitle")}
+          </Text>
 
           <View style={styles.layoutGrid}>
             <PressableScale
@@ -340,29 +271,26 @@ export default function OnboardingScreen() {
                 },
               ]}
             >
-              <GridLayoutPreview palette={palette} />
-              <View style={styles.layoutCardFooter}>
-                <View style={styles.layoutLabelRow}>
-                  <Text
-                    style={[
-                      styles.layoutCardTitle,
-                      {
-                        color: selectedLayout === "grid" ? palette.accentText : palette.text,
-                      },
-                    ]}
-                  >
-                    {t(prefs.language, "onboardingLayoutGrid")}
-                  </Text>
-                  {selectedLayout === "grid" ? (
-                    <View style={[styles.checkDot, { backgroundColor: palette.accent }]}>
-                      <Check size={12} color={palette.accentFg} strokeWidth={2.6} />
-                    </View>
-                  ) : null}
-                </View>
-                <Text style={[styles.layoutCardBody, { color: palette.textMuted }]}>
-                  {t(prefs.language, "onboardingLayoutGridBody")}
-                </Text>
+              <View style={styles.checkCorner}>
+                {selectedLayout === "grid" ? (
+                  <View style={[styles.checkDot, { backgroundColor: palette.accent }]}>
+                    <Check size={11} color={palette.accentFg} strokeWidth={2.8} />
+                  </View>
+                ) : (
+                  <View style={styles.checkSpacer} />
+                )}
               </View>
+              <GridLayoutPreview palette={palette} />
+              <Text
+                style={[
+                  styles.layoutCardTitle,
+                  {
+                    color: selectedLayout === "grid" ? palette.text : palette.textMuted,
+                  },
+                ]}
+              >
+                {t(prefs.language, "onboardingLayoutGrid")}
+              </Text>
             </PressableScale>
 
             <PressableScale
@@ -380,48 +308,58 @@ export default function OnboardingScreen() {
                 },
               ]}
             >
-              <ListLayoutPreview palette={palette} />
-              <View style={styles.layoutCardFooter}>
-                <View style={styles.layoutLabelRow}>
-                  <Text
-                    style={[
-                      styles.layoutCardTitle,
-                      {
-                        color: selectedLayout === "list" ? palette.accentText : palette.text,
-                      },
-                    ]}
-                  >
-                    {t(prefs.language, "onboardingLayoutList")}
-                  </Text>
-                  {selectedLayout === "list" ? (
-                    <View style={[styles.checkDot, { backgroundColor: palette.accent }]}>
-                      <Check size={12} color={palette.accentFg} strokeWidth={2.6} />
-                    </View>
-                  ) : null}
-                </View>
-                <Text style={[styles.layoutCardBody, { color: palette.textMuted }]}>
-                  {t(prefs.language, "onboardingLayoutListBody")}
-                </Text>
+              <View style={styles.checkCorner}>
+                {selectedLayout === "list" ? (
+                  <View style={[styles.checkDot, { backgroundColor: palette.accent }]}>
+                    <Check size={11} color={palette.accentFg} strokeWidth={2.8} />
+                  </View>
+                ) : (
+                  <View style={styles.checkSpacer} />
+                )}
               </View>
+              <ListLayoutPreview palette={palette} />
+              <Text
+                style={[
+                  styles.layoutCardTitle,
+                  {
+                    color: selectedLayout === "list" ? palette.text : palette.textMuted,
+                  },
+                ]}
+              >
+                {t(prefs.language, "onboardingLayoutList")}
+              </Text>
             </PressableScale>
           </View>
         </View>
 
-        <PressableScale
-          disabled={submitting}
-          onPress={() => void handleGetStarted()}
-          accessibilityRole="button"
-          accessibilityLabel={t(prefs.language, "onboardingGetStarted")}
-          contentStyle={[styles.ctaButton, { backgroundColor: palette.accent }]}
-        >
-          {submitting ? (
-            <ActivityIndicator size="small" color={palette.accentFg} />
-          ) : (
-            <Text style={[styles.ctaText, { color: palette.accentFg }]}>
-              {t(prefs.language, "onboardingGetStarted")}
-            </Text>
-          )}
-        </PressableScale>
+        <View style={styles.section}>
+          <Text style={[styles.stepTitle, { color: palette.text }]}>
+            {t(prefs.language, "settingsLanguage")}
+          </Text>
+          <LanguageDropdown
+            value={prefs.language}
+            palette={palette}
+            onChange={handleSelectLanguage}
+          />
+        </View>
+
+        <View style={styles.ctaWrap}>
+          <PressableScale
+            disabled={submitting}
+            onPress={() => void handleGetStarted()}
+            accessibilityRole="button"
+            accessibilityLabel={t(prefs.language, "onboardingGetStarted")}
+            contentStyle={[styles.ctaButton, { backgroundColor: palette.accent }]}
+          >
+            {submitting ? (
+              <ActivityIndicator size="small" color={palette.accentFg} />
+            ) : (
+              <Text style={[styles.ctaText, { color: palette.accentFg }]}>
+                {t(prefs.language, "onboardingGetStarted")}
+              </Text>
+            )}
+          </PressableScale>
+        </View>
       </ScrollView>
     </View>
   )
@@ -436,130 +374,100 @@ const styles = StyleSheet.create({
   },
   content: {
     paddingHorizontal: 20,
-    gap: 18,
-    maxWidth: 640,
+    gap: 20,
+    maxWidth: 520,
     width: "100%",
     alignSelf: "center",
   },
-  hero: {
-    gap: 8,
-    paddingTop: 4,
-  },
-  brandRow: {
+  headerRow: {
     flexDirection: "row",
     alignItems: "center",
     gap: 8,
-    marginBottom: 4,
-  },
-  brandBadge: {
-    width: 30,
-    height: 30,
-    borderRadius: 9,
-    borderWidth: 1,
-    alignItems: "center",
-    justifyContent: "center",
+    flexWrap: "wrap",
   },
   brandName: {
-    fontSize: 15,
-    fontWeight: "700",
-    letterSpacing: -0.1,
-  },
-  title: {
-    fontSize: 30,
-    lineHeight: 36,
-    fontWeight: "700",
-    letterSpacing: -0.5,
-  },
-  subtitle: {
-    fontSize: 15,
-    lineHeight: 22,
-  },
-  card: {
-    borderRadius: 16,
-    borderWidth: 1,
-    padding: 18,
-    gap: 14,
-  },
-  stepHeader: {
-    gap: 5,
-  },
-  stepTitle: {
     fontSize: 17,
     lineHeight: 22,
+    fontWeight: "700",
+    letterSpacing: -0.2,
+  },
+  headerDivider: {
+    fontSize: 16,
+    lineHeight: 20,
+  },
+  tagline: {
+    fontSize: 15,
+    lineHeight: 20,
+    fontWeight: "400",
+    flexShrink: 1,
+  },
+  divider: {
+    height: StyleSheet.hairlineWidth,
+    width: "100%",
+  },
+  section: {
+    gap: 10,
+  },
+  stepHeader: {
+    gap: 3,
+  },
+  stepTitle: {
+    fontSize: 15.5,
+    lineHeight: 21,
     fontWeight: "600",
   },
   stepBody: {
-    fontSize: 14,
-    lineHeight: 20,
+    fontSize: 13,
+    lineHeight: 19,
   },
-  folderPill: {
-    borderRadius: 12,
-    borderWidth: 1,
-    paddingHorizontal: 12,
-    paddingVertical: 11,
+  folderRow: {
     flexDirection: "row",
     alignItems: "center",
-    gap: 10,
+    justifyContent: "space-between",
+    gap: 12,
+    marginTop: 2,
   },
-  folderPillText: {
+  folderInfo: {
     flex: 1,
     minWidth: 0,
     gap: 2,
   },
+  folderCaptionRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+  },
   folderCaption: {
-    fontSize: 12,
+    fontSize: 12.5,
     lineHeight: 16,
     fontVariant: ["tabular-nums"],
   },
   folderPath: {
-    fontSize: 14,
-    lineHeight: 19,
+    fontSize: 13,
+    lineHeight: 18,
     fontWeight: "500",
   },
   importedBadge: {
-    width: 22,
-    height: 22,
-    borderRadius: 11,
+    width: 16,
+    height: 16,
+    borderRadius: 8,
     alignItems: "center",
     justifyContent: "center",
   },
-  folderActions: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 10,
-    flexWrap: "wrap",
-  },
-  actionSlot: {
-    flexGrow: 1,
-    flexBasis: 148,
-  },
-  secondaryPrimaryBtn: {
-    minHeight: 46,
-    borderRadius: 12,
-    paddingHorizontal: 14,
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "center",
-    gap: 6,
-  },
-  secondaryPrimaryBtnText: {
-    fontSize: 14,
-    fontWeight: "600",
-  },
-  quietBtn: {
-    minHeight: 46,
-    borderRadius: 12,
+  secondaryBtn: {
+    minHeight: 40,
+    borderRadius: 6,
     borderWidth: 1,
     paddingHorizontal: 14,
     alignItems: "center",
     justifyContent: "center",
   },
-  quietBtnText: {
-    fontSize: 14,
+  secondaryBtnText: {
+    fontSize: 13.5,
     fontWeight: "500",
   },
   noticeText: {
-    fontSize: 13,
+    fontSize: 12.5,
     lineHeight: 18,
   },
   layoutGrid: {
@@ -570,11 +478,23 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   layoutCard: {
-    borderRadius: 14,
+    borderRadius: 6,
     padding: 12,
-    gap: 12,
-    minHeight: 176,
-    justifyContent: "space-between",
+    gap: 10,
+  },
+  checkCorner: {
+    alignItems: "flex-end",
+  },
+  checkDot: {
+    width: 18,
+    height: 18,
+    borderRadius: 9,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  checkSpacer: {
+    width: 18,
+    height: 18,
   },
   previewStage: {
     flexDirection: "row",
@@ -584,7 +504,7 @@ const styles = StyleSheet.create({
   },
   previewCoverTile: {
     flex: 1,
-    borderRadius: 7,
+    borderRadius: 3,
     borderWidth: 1,
     overflow: "hidden",
     justifyContent: "flex-end",
@@ -599,7 +519,7 @@ const styles = StyleSheet.create({
   },
   previewListRow: {
     flex: 1,
-    borderRadius: 6,
+    borderRadius: 4,
     borderWidth: 1,
     paddingHorizontal: 6,
     flexDirection: "row",
@@ -624,40 +544,22 @@ const styles = StyleSheet.create({
     height: 3,
     borderRadius: 2,
   },
-  layoutCardFooter: {
-    gap: 4,
-  },
-  layoutLabelRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-    gap: 6,
-  },
   layoutCardTitle: {
-    fontSize: 15,
-    lineHeight: 20,
-    fontWeight: "600",
+    fontSize: 13.5,
+    lineHeight: 18,
+    fontWeight: "500",
   },
-  layoutCardBody: {
-    fontSize: 12,
-    lineHeight: 17,
-  },
-  checkDot: {
-    width: 20,
-    height: 20,
-    borderRadius: 10,
-    alignItems: "center",
-    justifyContent: "center",
+  ctaWrap: {
+    paddingTop: 8,
   },
   ctaButton: {
-    minHeight: 52,
-    borderRadius: 14,
+    minHeight: 46,
+    borderRadius: 6,
     alignItems: "center",
     justifyContent: "center",
-    marginTop: 4,
   },
   ctaText: {
-    fontSize: 16,
+    fontSize: 14.5,
     fontWeight: "600",
   },
 })

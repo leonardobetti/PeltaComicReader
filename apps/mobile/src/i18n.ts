@@ -1,3 +1,4 @@
+import { fr, it, ja, ru, zh } from "./i18nExtra"
 import type { Language } from "./prefs"
 
 export const I18N_KEYS = [
@@ -81,6 +82,11 @@ export const I18N_KEYS = [
   "settingsLangEn",
   "settingsLangPtBr",
   "settingsLangEs",
+  "settingsLangFr",
+  "settingsLangIt",
+  "settingsLangRu",
+  "settingsLangZh",
+  "settingsLangJa",
   "settingsRunOnboarding",
   "settingsReadingTitle",
   "settingsReadingBody",
@@ -96,6 +102,9 @@ export const I18N_KEYS = [
   "settingsResamplerNone",
   "settingsResamplerLanczos",
   "settingsResamplerMitchell",
+  "settingsResamplerNoneCaption",
+  "settingsResamplerLanczosCaption",
+  "settingsResamplerMitchellCaption",
   "settingsAutoLevels",
   "settingsAutoContrast",
   "settingsAutoMatte",
@@ -131,8 +140,8 @@ export type I18nKey = (typeof I18N_KEYS)[number]
 export type I18nCatalog = Record<I18nKey, string>
 
 const en: I18nCatalog = {
-  appName: "Pelta",
-  onboardingTitle: "Welcome to Pelta",
+  appName: "Pelta CBR",
+  onboardingTitle: "Open source comic book reader",
   onboardingSubtitle: "Choose where your comics live and how the library looks.",
   onboardingFolderTitle: "Library folder",
   onboardingFolderBody:
@@ -201,8 +210,8 @@ const en: I18nCatalog = {
   readerExitImmersive: "Show system bars",
   settingsTitle: "Settings",
   settingsBackToLibrary: "Back to Library",
-  settingsGeneralTitle: "Library & General",
-  settingsGeneralBody: "Choose the library folder, default layout, and interface language.",
+  settingsGeneralTitle: "Library",
+  settingsGeneralBody: "Choose the library folder and default layout.",
   settingsLibraryFolder: "Library folder",
   settingsChangeFolder: "Change Folder",
   settingsRescanLibrary: "Rescan Library",
@@ -212,6 +221,11 @@ const en: I18nCatalog = {
   settingsLangEn: "English",
   settingsLangPtBr: "Português (BR)",
   settingsLangEs: "Español",
+  settingsLangFr: "Français",
+  settingsLangIt: "Italiano",
+  settingsLangRu: "Русский",
+  settingsLangZh: "中文",
+  settingsLangJa: "日本語",
   settingsRunOnboarding: "Run Onboarding Again",
   settingsReadingTitle: "Reading",
   settingsReadingBody: "Page layout and reading direction.",
@@ -227,6 +241,9 @@ const en: I18nCatalog = {
   settingsResamplerNone: "None",
   settingsResamplerLanczos: "Lanczos3",
   settingsResamplerMitchell: "Mitchell-Netravali",
+  settingsResamplerNoneCaption: "Raw pixels, fastest rendering with no filtering.",
+  settingsResamplerLanczosCaption: "Sharpest line art and lettering detail (recommended).",
+  settingsResamplerMitchellCaption: "Balanced scaling with softer edges and less ringing.",
   settingsAutoLevels: "Auto-Levels",
   settingsAutoContrast: "Auto-Contrast (CLAHE)",
   settingsAutoMatte: "Automatic Page Matte",
@@ -258,8 +275,8 @@ const en: I18nCatalog = {
 }
 
 const ptBR: I18nCatalog = {
-  appName: "Pelta",
-  onboardingTitle: "Bem-vindo ao Pelta",
+  appName: "Pelta CBR",
+  onboardingTitle: "Leitor de quadrinhos open source",
   onboardingSubtitle: "Escolha onde ficam seus quadrinhos e como a biblioteca aparece.",
   onboardingFolderTitle: "Pasta da biblioteca",
   onboardingFolderBody:
@@ -328,8 +345,8 @@ const ptBR: I18nCatalog = {
   readerExitImmersive: "Mostrar barras do sistema",
   settingsTitle: "Configurações",
   settingsBackToLibrary: "Voltar à biblioteca",
-  settingsGeneralTitle: "Biblioteca e geral",
-  settingsGeneralBody: "Escolha a pasta da biblioteca, o layout padrão e o idioma da interface.",
+  settingsGeneralTitle: "Biblioteca",
+  settingsGeneralBody: "Escolha a pasta da biblioteca e o layout padrão.",
   settingsLibraryFolder: "Pasta da biblioteca",
   settingsChangeFolder: "Mudar pasta",
   settingsRescanLibrary: "Varrer biblioteca",
@@ -339,6 +356,11 @@ const ptBR: I18nCatalog = {
   settingsLangEn: "English",
   settingsLangPtBr: "Português (BR)",
   settingsLangEs: "Español",
+  settingsLangFr: "Français",
+  settingsLangIt: "Italiano",
+  settingsLangRu: "Русский",
+  settingsLangZh: "中文",
+  settingsLangJa: "日本語",
   settingsRunOnboarding: "Executar a introdução de novo",
   settingsReadingTitle: "Leitura",
   settingsReadingBody: "Layout da página e sentido da leitura.",
@@ -354,6 +376,9 @@ const ptBR: I18nCatalog = {
   settingsResamplerNone: "Nenhum",
   settingsResamplerLanczos: "Lanczos3",
   settingsResamplerMitchell: "Mitchell-Netravali",
+  settingsResamplerNoneCaption: "Pixels brutos, renderização mais rápida sem filtro.",
+  settingsResamplerLanczosCaption: "Máxima nitidez para traços e letras (recomendado).",
+  settingsResamplerMitchellCaption: "Escala equilibrada com bordas suaves e menos artefatos.",
   settingsAutoLevels: "Níveis automáticos",
   settingsAutoContrast: "Contraste automático (CLAHE)",
   settingsAutoMatte: "Matte automático da página",
@@ -385,8 +410,8 @@ const ptBR: I18nCatalog = {
 }
 
 const es: I18nCatalog = {
-  appName: "Pelta",
-  onboardingTitle: "Bienvenido a Pelta",
+  appName: "Pelta CBR",
+  onboardingTitle: "Lector de cómics open source",
   onboardingSubtitle: "Elige dónde viven tus cómics y cómo se ve la biblioteca.",
   onboardingFolderTitle: "Carpeta de la biblioteca",
   onboardingFolderBody:
@@ -456,8 +481,8 @@ const es: I18nCatalog = {
   readerExitImmersive: "Mostrar barras del sistema",
   settingsTitle: "Ajustes",
   settingsBackToLibrary: "Volver a la biblioteca",
-  settingsGeneralTitle: "Biblioteca y general",
-  settingsGeneralBody: "Elige la carpeta de la biblioteca, el diseño predeterminado y el idioma.",
+  settingsGeneralTitle: "Biblioteca",
+  settingsGeneralBody: "Elige la carpeta de la biblioteca y el diseño predeterminado.",
   settingsLibraryFolder: "Carpeta de la biblioteca",
   settingsChangeFolder: "Cambiar carpeta",
   settingsRescanLibrary: "Reexplorar biblioteca",
@@ -467,6 +492,11 @@ const es: I18nCatalog = {
   settingsLangEn: "English",
   settingsLangPtBr: "Português (BR)",
   settingsLangEs: "Español",
+  settingsLangFr: "Français",
+  settingsLangIt: "Italiano",
+  settingsLangRu: "Русский",
+  settingsLangZh: "中文",
+  settingsLangJa: "日本語",
   settingsRunOnboarding: "Volver a mostrar la introducción",
   settingsReadingTitle: "Lectura",
   settingsReadingBody: "Diseño de página y sentido de lectura.",
@@ -482,6 +512,9 @@ const es: I18nCatalog = {
   settingsResamplerNone: "Ninguno",
   settingsResamplerLanczos: "Lanczos3",
   settingsResamplerMitchell: "Mitchell-Netravali",
+  settingsResamplerNoneCaption: "Píxeles sin filtro, el renderizado más rápido.",
+  settingsResamplerLanczosCaption: "Máxima nitidez en trazos y textos (recomendado).",
+  settingsResamplerMitchellCaption: "Escalado equilibrado con bordes más suaves.",
   settingsAutoLevels: "Niveles automáticos",
   settingsAutoContrast: "Contraste automático (CLAHE)",
   settingsAutoMatte: "Mate automático de página",
@@ -516,6 +549,11 @@ export const catalogs: Record<Language, I18nCatalog> = {
   en,
   "pt-BR": ptBR,
   es,
+  fr,
+  it,
+  ru,
+  zh,
+  ja,
 }
 
 export function t(language: Language, key: I18nKey): string {

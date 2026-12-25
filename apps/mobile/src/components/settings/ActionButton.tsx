@@ -6,7 +6,7 @@ type ActionButtonProps = {
   label: string
   palette: ThemePalette
   disabled?: boolean
-  tone?: "primary" | "secondary"
+  tone?: "primary" | "secondary" | "ghost"
   onPress: () => void
 }
 
@@ -18,6 +18,7 @@ export function ActionButton({
   onPress,
 }: ActionButtonProps) {
   const primary = tone === "primary"
+  const ghost = tone === "ghost"
   return (
     <Pressable
       accessibilityRole="button"
@@ -25,20 +26,28 @@ export function ActionButton({
       disabled={disabled}
       onPress={onPress}
       style={({ pressed }) => ({
-        minHeight: 44,
-        borderRadius: 10,
+        minHeight: 40,
+        borderRadius: 6,
         alignItems: "center",
         justifyContent: "center",
         paddingHorizontal: 14,
-        backgroundColor: primary ? palette.accent : palette.surfaceHover,
+        borderWidth: ghost ? 0 : 1,
+        borderColor: primary ? palette.accent : palette.border,
+        backgroundColor: primary
+          ? palette.accent
+          : ghost
+            ? pressed
+              ? palette.surfaceHover
+              : "transparent"
+            : palette.surface,
         opacity: disabled ? 0.45 : pressed ? 0.86 : 1,
-        transform: [{ scale: pressed && !disabled ? 0.97 : 1 }],
+        transform: [{ scale: pressed && !disabled ? 0.98 : 1 }],
       })}
     >
       <Text
         style={{
-          color: primary ? palette.accentFg : palette.text,
-          fontSize: 15,
+          color: primary ? palette.accentFg : ghost ? palette.textMuted : palette.text,
+          fontSize: 13.5,
           lineHeight: 18,
           fontWeight: "500",
         }}

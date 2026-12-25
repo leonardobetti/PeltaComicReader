@@ -1,4 +1,4 @@
-import { ChevronRight, Layers } from "lucide-react-native"
+import { ChevronRight } from "lucide-react-native"
 import { StyleSheet, Text, View } from "react-native"
 
 import type { FolderSummary } from "@/bridge"
@@ -85,12 +85,6 @@ export function FolderStackCard({
             iconSize={28}
             style={StyleSheet.absoluteFill}
           />
-          <View style={styles.countBadge} pointerEvents="none">
-            <Layers size={11} color="#ffffff" strokeWidth={2.2} />
-            <Text style={styles.countBadgeText} numberOfLines={1}>
-              {countLabel}
-            </Text>
-          </View>
         </View>
       </View>
 
@@ -100,14 +94,7 @@ export function FolderStackCard({
           numberOfLines={2}
           ellipsizeMode="tail"
         >
-          {folder.name}
-        </Text>
-        <Text
-          style={[styles.gridSubtitle, { color: palette.textMuted }]}
-          numberOfLines={1}
-          ellipsizeMode="tail"
-        >
-          {countLabel}
+          {`${folder.name} (${folder.itemCount})`}
         </Text>
       </View>
     </PressableScale>
@@ -181,13 +168,10 @@ export function CompactFolderRow({
       <View style={styles.listBody}>
         <Text
           style={[styles.listTitle, { color: palette.text }]}
-          numberOfLines={1}
+          numberOfLines={2}
           ellipsizeMode="tail"
         >
-          {folder.name}
-        </Text>
-        <Text style={[styles.listCount, { color: palette.textMuted }]} numberOfLines={1}>
-          {countLabel}
+          {`${folder.name} (${folder.itemCount})`}
         </Text>
       </View>
 
@@ -210,7 +194,7 @@ const styles = StyleSheet.create({
     top: 0,
     left: 10,
     right: 10,
-    borderRadius: 11,
+    borderRadius: 3,
     borderWidth: 1,
   },
   peekMiddle: {
@@ -218,7 +202,7 @@ const styles = StyleSheet.create({
     top: 5,
     left: 5,
     right: 5,
-    borderRadius: 11,
+    borderRadius: 3,
     borderWidth: 1,
   },
   frontCover: {
@@ -226,27 +210,9 @@ const styles = StyleSheet.create({
     top: STACK_OFFSET,
     left: 0,
     right: 0,
-    borderRadius: 12,
+    borderRadius: 3,
     borderWidth: 1,
     overflow: "hidden",
-  },
-  countBadge: {
-    position: "absolute",
-    left: 8,
-    bottom: 8,
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 4,
-    paddingHorizontal: 8,
-    paddingVertical: 4,
-    borderRadius: 999,
-    backgroundColor: "rgba(18, 20, 26, 0.78)",
-  },
-  countBadgeText: {
-    color: "#ffffff",
-    fontSize: 11,
-    fontWeight: "600",
-    fontVariant: ["tabular-nums"],
   },
   gridMeta: {
     gap: 2,

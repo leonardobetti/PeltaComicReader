@@ -1,5 +1,5 @@
 import * as Haptics from "expo-haptics"
-import { ChevronRight, LayoutGrid, List, Plus, Search, Settings, X } from "lucide-react-native"
+import { ChevronRight, LayoutGrid, List, Search, Settings, X } from "lucide-react-native"
 import { Fragment } from "react"
 import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native"
 
@@ -180,7 +180,6 @@ export function LibraryHeader({
           accessibilityLabel={t(language, "libraryAddComics")}
           contentStyle={[styles.addButton, { backgroundColor: palette.accent }]}
         >
-          <Plus size={18} color={palette.accentFg} strokeWidth={2.4} />
           <Text style={[styles.addButtonText, { color: palette.accentFg }]} numberOfLines={1}>
             {t(language, "libraryAddComics")}
           </Text>
@@ -244,12 +243,12 @@ const styles = StyleSheet.create({
   },
   searchBox: {
     flex: 1,
-    minHeight: 44,
+    minHeight: 40,
     flexDirection: "row",
     alignItems: "center",
-    borderRadius: 12,
+    borderRadius: 6,
     borderWidth: 1,
-    paddingLeft: 12,
+    paddingLeft: 10,
     paddingRight: 2,
   },
   searchIcon: {
@@ -257,35 +256,33 @@ const styles = StyleSheet.create({
   },
   searchInput: {
     flex: 1,
-    fontSize: 15,
-    paddingVertical: 10,
+    fontSize: 14,
+    paddingVertical: 8,
   },
   clearButton: {
-    width: 40,
-    height: 44,
+    width: 36,
+    height: 40,
     alignItems: "center",
     justifyContent: "center",
   },
   iconButton: {
-    width: 44,
-    height: 44,
-    borderRadius: 12,
+    width: 40,
+    height: 40,
+    borderRadius: 6,
     borderWidth: 1,
     alignItems: "center",
     justifyContent: "center",
   },
   addButton: {
-    minHeight: 44,
-    borderRadius: 12,
-    paddingLeft: 12,
-    paddingRight: 14,
+    minHeight: 40,
+    borderRadius: 6,
+    paddingHorizontal: 14,
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "center",
-    gap: 6,
   },
   addButtonText: {
-    fontSize: 14,
-    fontWeight: "600",
+    fontSize: 13.5,
+    fontWeight: "500",
   },
 })

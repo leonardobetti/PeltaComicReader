@@ -1,6 +1,6 @@
 {
   "expo": {
-    "name": "Pelta Comic Reader",
+    "name": "Pelta CBR",
     "slug": "pelta-comic-reader",
     "version": "0.2.0",
     "orientation": "default",
@@ -11,7 +11,7 @@
     "android": {
       "package": "com.pelta.comicreader",
       "adaptiveIcon": {
-        "backgroundColor": "#F6F5F2",
+        "backgroundColor": "#000000",
         "foregroundImage": "./assets/images/android-icon-foreground.png",
         "backgroundImage": "./assets/images/android-icon-background.png",
         "monochromeImage": "./assets/images/android-icon-monochrome.png"
