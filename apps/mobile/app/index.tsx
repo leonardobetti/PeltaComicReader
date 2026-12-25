@@ -268,6 +268,14 @@ export default function LibraryScreen() {
     [currentFolder, loadFolderAndFolders, paths],
   )
 
+  const handleRenameComic = useCallback(
+    async (comic: ComicRecord, newTitle: string) => {
+      await peltaBridge.renameComic(paths, comic.relPath, newTitle)
+      await loadFolderAndFolders(currentFolder, false)
+    },
+    [currentFolder, loadFolderAndFolders, paths],
+  )
+
   const handleCreateFolder = useCallback(
     async (parentRelFolder: string, name: string): Promise<string | null> => {
       await peltaBridge.createFolder(paths, parentRelFolder, name)
@@ -421,7 +429,7 @@ export default function LibraryScreen() {
             },
           ]}
         >
-          <Text style={[styles.bannerText, { color: palette.text }]} numberOfLines={2}>
+          <Text style={[styles.bannerText, { color: palette.text }]} numberOfLines={4}>
             {bannerMessage}
           </Text>
         </View>
@@ -475,6 +483,7 @@ export default function LibraryScreen() {
         onClose={() => setSheetComic(null)}
         onToggleReadStatus={handleToggleReadStatus}
         onMoveComic={handleMoveComic}
+        onRenameComic={handleRenameComic}
         onCreateFolder={handleCreateFolder}
         onRemoveComic={handleRemoveComic}
       />

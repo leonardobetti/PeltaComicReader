@@ -1,4 +1,3 @@
-import * as Haptics from "expo-haptics"
 import { Image } from "expo-image"
 import { useCallback, useEffect, useLayoutEffect, useMemo, useState } from "react"
 import {
@@ -51,10 +50,6 @@ export type PagedReaderProps = {
   onPageChange: (nextPage: number) => void
   onToggleHud: () => void
   onCurrentMatteChange?: (bgColor: string) => void
-}
-
-function triggerLightHaptic() {
-  void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light)
 }
 
 type PageSlotProps = {
@@ -392,7 +387,6 @@ export function PagedReader({
           const validTarget = delta !== 0 && nextPage >= 0 && nextPage < pageCountSV.get()
 
           if (validTarget) {
-            scheduleOnRN(triggerLightHaptic)
             const targetX = directionSV.get() === "rtl" ? (delta > 0 ? w : -w) : delta > 0 ? -w : w
 
             if (reducedMotionSV.get()) {
@@ -599,7 +593,6 @@ export function PagedReader({
           return
         }
 
-        scheduleOnRN(triggerLightHaptic)
         if (reducedMotionSV.get()) {
           scheduleOnRN(commitPageChange, nextPage)
           return
@@ -656,47 +649,82 @@ export function PagedReader({
     zoomScale,
   ])
 
-  const stripAnimatedStyle = useAnimatedStyle(() => ({
-    transform: [{ translateX: stripTranslateX.get() }],
-  }))
+  // Physical book stack animations on the UI thread:
+  // - Dragging left (tx < 0) slides the current sheet away on top, uncovering the right page underneath.
+  // - Dragging right (tx > 0) slides the left sheet back over the current page from the left edge.
+  const rightUnderStyle = useAnimatedStyle(() => {
+    const tx = stripTranslateX.get()
+    if (tx >= 0) {
+      return { opacity: 0, transform: [{ scale: 0.96 }] }
+    }
+    const w = Math.max(widthSV.get(), 1)
+    const progress = Math.min(1, -tx / w)
+    return {
+      opacity: 0.72 + 0.28 * progress,
+      transform: [{ scale: 0.96 + 0.04 * progress }],
+    }
+  })
 
   // Translate first, scale second (per emil-animate-expo rule 4).
-  const currentZoomStyle = useAnimatedStyle(() => ({
-    transform: [{ translateX: panX.get() }, { translateY: panY.get() }, { scale: zoomScale.get() }],
-  }))
+  const currentSheetStyle = useAnimatedStyle(() => {
+    const tx = stripTranslateX.get()
+    const w = Math.max(widthSV.get(), 1)
+    const slideX = tx < 0 ? tx : 0
+    const underProgress = tx > 0 ? Math.min(1, tx / w) : 0
+    return {
+      opacity: 1 - 0.28 * underProgress,
+      transform: [
+        { translateX: slideX + panX.get() },
+        { translateY: panY.get() },
+        { scale: zoomScale.get() * (1 - 0.04 * underProgress) },
+      ],
+    }
+  })
+
+  const leftOverlayStyle = useAnimatedStyle(() => {
+    const tx = stripTranslateX.get()
+    const w = Math.max(widthSV.get(), 1)
+    if (tx <= 0) {
+      return { opacity: 0, transform: [{ translateX: -w }] }
+    }
+    return {
+      opacity: 1,
+      transform: [{ translateX: -w + tx }],
+    }
+  })
 
   return (
     <View style={[styles.root, { backgroundColor: currentBg }]} onLayout={handleLayout}>
       <GestureDetector gesture={composedGesture}>
         <Animated.View style={styles.gestureStage}>
-          <Animated.View style={[styles.strip, stripAnimatedStyle]}>
-            {hasLeftSlot ? (
-              <View
+          <View style={styles.strip}>
+            {hasRightSlot ? (
+              <Animated.View
                 style={[
                   styles.slotFrame,
-                  {
-                    width: viewport.width,
-                    height: viewport.height,
-                    transform: [{ translateX: -viewport.width }],
-                  },
+                  styles.underSlot,
+                  { width: viewport.width, height: viewport.height },
+                  rightUnderStyle,
                 ]}
               >
                 <PageSlot
-                  page={leftRendered}
+                  page={rightRendered}
                   width={viewport.width}
                   height={viewport.height}
-                  backgroundColor={leftBg}
+                  backgroundColor={rightBg}
                   indicatorColor={palette.textMuted}
                   isCurrent={false}
                 />
-              </View>
+              </Animated.View>
             ) : null}
 
             <Animated.View
               style={[
                 styles.slotFrame,
+                styles.currentSlot,
+                styles.sheetShadow,
                 { width: viewport.width, height: viewport.height },
-                currentZoomStyle,
+                currentSheetStyle,
               ]}
             >
               <PageSlot
@@ -709,28 +737,27 @@ export function PagedReader({
               />
             </Animated.View>
 
-            {hasRightSlot ? (
-              <View
+            {hasLeftSlot ? (
+              <Animated.View
                 style={[
                   styles.slotFrame,
-                  {
-                    width: viewport.width,
-                    height: viewport.height,
-                    transform: [{ translateX: viewport.width }],
-                  },
+                  styles.overlaySlot,
+                  styles.sheetShadow,
+                  { width: viewport.width, height: viewport.height },
+                  leftOverlayStyle,
                 ]}
               >
                 <PageSlot
-                  page={rightRendered}
+                  page={leftRendered}
                   width={viewport.width}
                   height={viewport.height}
-                  backgroundColor={rightBg}
+                  backgroundColor={leftBg}
                   indicatorColor={palette.textMuted}
                   isCurrent={false}
                 />
-              </View>
+              </Animated.View>
             ) : null}
-          </Animated.View>
+          </View>
         </Animated.View>
       </GestureDetector>
     </View>
@@ -752,6 +779,22 @@ const styles = StyleSheet.create({
     position: "absolute",
     top: 0,
     left: 0,
+  },
+  underSlot: {
+    zIndex: 1,
+  },
+  currentSlot: {
+    zIndex: 2,
+  },
+  overlaySlot: {
+    zIndex: 3,
+  },
+  sheetShadow: {
+    elevation: 10,
+    shadowColor: "#000000",
+    shadowOpacity: 0.28,
+    shadowRadius: 14,
+    shadowOffset: { width: 4, height: 0 },
   },
   slot: {
     alignItems: "center",

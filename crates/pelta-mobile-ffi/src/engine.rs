@@ -302,6 +302,23 @@ impl MobileEngine {
         })
     }
 
+    /// Rename a comic's title while preserving its file extension.
+    #[must_use]
+    pub fn rename_comic(
+        &self,
+        paths: &LibraryPaths,
+        src_rel_path: &str,
+        new_title: &str,
+    ) -> String {
+        json_call(|| {
+            let library = open_library(paths)?;
+            library
+                .rename_comic(src_rel_path, new_title)
+                .map_err(|err| err.to_string())?;
+            Ok(json!({}))
+        })
+    }
+
     /// Remove a library item (Trash on desktop, unlink on Android).
     #[must_use]
     pub fn remove_item(&self, paths: &LibraryPaths, rel_path: &str) -> String {

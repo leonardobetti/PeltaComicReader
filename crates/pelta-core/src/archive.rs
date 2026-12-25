@@ -10,10 +10,20 @@ use std::fmt;
 use std::fs::File;
 use std::io::Read;
 use std::path::{Path, PathBuf};
-use std::sync::Mutex;
+use std::sync::{Arc, Mutex};
 
+use hayro::hayro_interpret::InterpreterSettings;
+use hayro::hayro_syntax::{LoadPdfError, Pdf};
+use hayro::{PixmapSettings, RenderCache, RenderSettings};
+use image::codecs::png::{CompressionType, FilterType, PngEncoder};
+use image::{ExtendedColorType, ImageEncoder};
 use tar::Archive as TarArchive;
 use zip::ZipArchive;
+
+/// Target long-edge pixel size when rasterizing PDF comic pages.
+const PDF_TARGET_LONG_EDGE: f32 = 2200.0;
+const PDF_MIN_SCALE: f32 = 1.0;
+const PDF_MAX_SCALE: f32 = 3.0;
 
 /// Largest encoded page accepted from an archive. Comic pages are typically a
 /// few megabytes; this is a zip-bomb ceiling, not a quality target.
@@ -35,7 +45,7 @@ pub enum ArchiveError {
     /// Path is not a regular file.
     #[error("file does not exist: {0}")]
     MissingFile(PathBuf),
-    /// Magic bytes are not ZIP, TAR, or RAR. PDF is reported explicitly.
+    /// Magic bytes are not ZIP, TAR, RAR, or PDF.
     #[error("unsupported archive format: {0}")]
     UnsupportedFormat(String),
     /// Archive or a listed page is encrypted / password-protected.
@@ -75,12 +85,14 @@ enum Format {
     Zip,
     Tar,
     Rar,
+    Pdf,
 }
 
 enum Backend {
     Zip(Mutex<ZipArchive<File>>),
     Tar,
     Rar,
+    Pdf(Mutex<Pdf>),
 }
 
 /// An opened comic archive: listed page names plus the file they came from.
@@ -103,6 +115,7 @@ impl fmt::Debug for ComicArchive {
                     Backend::Zip(_) => Format::Zip,
                     Backend::Tar => Format::Tar,
                     Backend::Rar => Format::Rar,
+                    Backend::Pdf(_) => Format::Pdf,
                 },
             )
             .finish()
@@ -249,9 +262,7 @@ fn sniff_format(path: &Path) -> Result<Format, ArchiveError> {
     let head = &buf[..n];
 
     if head.starts_with(b"%PDF-") {
-        return Err(ArchiveError::UnsupportedFormat(
-            "PDF comics are not supported".to_owned(),
-        ));
+        return Ok(Format::Pdf);
     }
     if head.starts_with(b"PK\x03\x04")
         || head.starts_with(b"PK\x05\x06")
@@ -269,7 +280,7 @@ fn sniff_format(path: &Path) -> Result<Format, ArchiveError> {
         return Ok(Format::Tar);
     }
     Err(ArchiveError::UnsupportedFormat(
-        "file is not a ZIP, TAR, or RAR comic archive".to_owned(),
+        "file is not a ZIP, TAR, RAR, or PDF comic".to_owned(),
     ))
 }
 
@@ -539,6 +550,74 @@ fn read_rar_pages(
     finish_wanted(wanted, found)
 }
 
+fn open_pdf(path: &Path) -> Result<(Vec<String>, Pdf), ArchiveError> {
+    let bytes = std::fs::read(path)?;
+    let pdf = Pdf::new(Arc::new(bytes)).map_err(|err| match err {
+        LoadPdfError::Decryption(_) => ArchiveError::Encrypted,
+        LoadPdfError::Invalid => ArchiveError::Corrupt("invalid PDF document".to_owned()),
+    })?;
+    let count = pdf.pages().len();
+    if count > MAX_PAGES {
+        return Err(ArchiveError::TooManyPages { max: MAX_PAGES });
+    }
+    let pages = (1..=count).map(|n| format!("page-{n:04}.png")).collect();
+    Ok((pages, pdf))
+}
+
+fn read_pdf_pages(
+    pdf: &Mutex<Pdf>,
+    wanted: &[(usize, String)],
+) -> Result<Vec<(usize, Vec<u8>)>, ArchiveError> {
+    let pdf = pdf
+        .lock()
+        .map_err(|_| ArchiveError::Corrupt("pdf handle lock poisoned".to_owned()))?;
+    let pages = pdf.pages();
+    let cache = RenderCache::new();
+    let interp = InterpreterSettings::default();
+    let render_settings = RenderSettings::default();
+    let mut out = Vec::with_capacity(wanted.len());
+
+    for (index, _) in wanted {
+        let page = pages
+            .get(*index)
+            .ok_or(ArchiveError::PageOutOfBounds(*index))?;
+        let (w, h) = page.render_dimensions();
+        let long_edge = w.max(h).max(1.0);
+        let scale = (PDF_TARGET_LONG_EDGE / long_edge).clamp(PDF_MIN_SCALE, PDF_MAX_SCALE);
+        let pixmap = hayro::render(
+            page,
+            &cache,
+            &interp,
+            &render_settings,
+            &PixmapSettings {
+                x_scale: scale,
+                y_scale: scale,
+                bg_color: hayro::vello_cpu::color::palette::css::WHITE,
+            },
+        );
+        let width = u32::from(pixmap.width());
+        let height = u32::from(pixmap.height());
+        let mut encoded = Vec::new();
+        let encoder =
+            PngEncoder::new_with_quality(&mut encoded, CompressionType::Fast, FilterType::Sub);
+        encoder
+            .write_image(
+                pixmap.data_as_u8_slice(),
+                width,
+                height,
+                ExtendedColorType::Rgba8,
+            )
+            .map_err(|err| ArchiveError::Corrupt(err.to_string()))?;
+        if encoded.len() > MAX_PAGE_BYTES {
+            return Err(ArchiveError::PageTooLarge {
+                max: MAX_PAGE_BYTES,
+            });
+        }
+        out.push((*index, encoded));
+    }
+    Ok(out)
+}
+
 fn finish_wanted(
     wanted: &[(usize, String)],
     mut found: HashMap<usize, Vec<u8>>,
@@ -554,10 +633,10 @@ fn finish_wanted(
 }
 
 impl ComicArchive {
-    /// Lists image entries in `path` (CBR / CBZ / CBT / ZIP / RAR / TAR).
+    /// Lists image entries in `path` (CBR / CBZ / CBT / PDF / ZIP / RAR / TAR).
     ///
     /// Format is sniffed from magic bytes, so a TAR renamed to `.cbz` still
-    /// opens. PDF files return [`ArchiveError::UnsupportedFormat`].
+    /// opens. PDF pages are rasterized on demand via `hayro`.
     ///
     /// # Errors
     ///
@@ -581,6 +660,10 @@ impl ComicArchive {
             }
             Format::Tar => (list_tar(path)?, Backend::Tar),
             Format::Rar => (list_rar(path)?, Backend::Rar),
+            Format::Pdf => {
+                let (pages, pdf) = open_pdf(path)?;
+                (pages, Backend::Pdf(Mutex::new(pdf)))
+            }
         };
 
         let mut pages = pages;
@@ -661,6 +744,7 @@ impl ComicArchive {
             Backend::Zip(archive) => read_zip_pages(archive, &wanted),
             Backend::Tar => read_tar_pages(&self.path, &wanted),
             Backend::Rar => read_rar_pages(&self.path, &wanted),
+            Backend::Pdf(pdf) => read_pdf_pages(pdf, &wanted),
         }
     }
 
@@ -675,6 +759,7 @@ impl ComicArchive {
             Backend::Zip(archive) => read_zip_comic_info(archive),
             Backend::Tar => read_tar_comic_info(&self.path),
             Backend::Rar => read_rar_comic_info(&self.path),
+            Backend::Pdf(_) => None,
         }?;
         crate::parse_comic_info_xml(&bytes)
     }
@@ -844,10 +929,56 @@ mod tests {
     }
 
     #[test]
-    fn pdf_stub_is_unsupported() {
+    fn pdf_stub_is_corrupt_and_valid_pdf_renders_pages() {
         let err = ComicArchive::open(fixture("stub.pdf")).unwrap_err();
-        assert!(matches!(err, ArchiveError::UnsupportedFormat(_)), "{err}");
-        assert!(err.to_string().contains("PDF"), "{err}");
+        assert!(matches!(err, ArchiveError::Corrupt(_)), "{err}");
+
+        let path = temp_path("valid.pdf");
+        let pdf_bytes = build_minimal_two_page_pdf();
+        fs::write(&path, pdf_bytes).expect("write pdf");
+        let comic = ComicArchive::open(&path).expect("open valid pdf");
+        let _ = fs::remove_file(&path);
+
+        assert_eq!(comic.page_count(), 2);
+        let pages = comic.read_pages(&[1, 0]).expect("render pdf pages");
+        assert_eq!(pages.len(), 2);
+        assert_eq!(pages[0].0, 1);
+        assert_eq!(pages[1].0, 0);
+        for (_, bytes) in &pages {
+            assert_eq!(&bytes[..8], b"\x89PNG\r\n\x1a\n");
+            let decoded = crate::decode_rgba(bytes).expect("decode pdf png");
+            assert!(decoded.width() > 0 && decoded.height() > 0);
+        }
+        assert_eq!(comic.read_comic_info(), None);
+    }
+
+    fn build_minimal_two_page_pdf() -> Vec<u8> {
+        let mut pdf = Vec::new();
+        pdf.extend_from_slice(b"%PDF-1.4\n");
+        let objects: &[&[u8]] = &[
+            b"1 0 obj\n<< /Type /Catalog /Pages 2 0 R >>\nendobj\n",
+            b"2 0 obj\n<< /Type /Pages /Kids [3 0 R 4 0 R] /Count 2 >>\nendobj\n",
+            b"3 0 obj\n<< /Type /Page /Parent 2 0 R /MediaBox [0 0 200 300] >>\nendobj\n",
+            b"4 0 obj\n<< /Type /Page /Parent 2 0 R /MediaBox [0 0 200 300] >>\nendobj\n",
+        ];
+        let mut offsets = Vec::with_capacity(objects.len());
+        for obj in objects {
+            offsets.push(pdf.len());
+            pdf.extend_from_slice(obj);
+        }
+        let xref_pos = pdf.len();
+        pdf.extend_from_slice(format!("xref\n0 {}\n0000000000 65535 f \n", objects.len() + 1).as_bytes());
+        for off in offsets {
+            pdf.extend_from_slice(format!("{off:010} 00000 n \n").as_bytes());
+        }
+        pdf.extend_from_slice(
+            format!(
+                "trailer\n<< /Size {} /Root 1 0 R >>\nstartxref\n{xref_pos}\n%%EOF\n",
+                objects.len() + 1
+            )
+            .as_bytes(),
+        );
+        pdf
     }
 
     #[test]

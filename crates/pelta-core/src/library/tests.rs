@@ -104,10 +104,9 @@ fn nested_scan_builds_folder_stacks_and_loose_comics() {
 }
 
 #[test]
-fn scan_ignores_pdf_and_hidden_files() {
+fn scan_ignores_hidden_and_unsupported_files() {
     let root = temp_root("ignore");
     copy_fixture("tiny.cbz", &root.join("keep.cbz"));
-    copy_fixture("stub.pdf", &root.join("skip.pdf"));
     copy_fixture("tiny.cbz", &root.join(".hidden.cbz"));
     copy_fixture("tiny.cbz", &root.join(".secret").join("inside.cbz"));
     fs::write(root.join("notes.txt"), b"not a comic").expect("txt");

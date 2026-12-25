@@ -118,6 +118,58 @@ pub(crate) fn move_path(
     Ok((new_rel, dest))
 }
 
+/// Rename a comic file's stem in place while strictly preserving its extension.
+///
+/// Returns `(new_rel_path, dest_abs)`.
+pub(crate) fn rename_comic_file(
+    root_dir: &Path,
+    src_rel_path: &str,
+    new_title: &str,
+) -> Result<(String, PathBuf), LibraryError> {
+    let src_rel = normalize_rel_path(src_rel_path)?;
+    if src_rel.is_empty() {
+        return Err(LibraryError::InvalidName(
+            "cannot rename the library root".to_owned(),
+        ));
+    }
+    let src = resolve_under_root(root_dir, &src_rel)?;
+    if !src.is_file() {
+        return Err(LibraryError::NotFound(src));
+    }
+    let parent = src
+        .parent()
+        .ok_or_else(|| LibraryError::InvalidName(src_rel.clone()))?;
+    let ext = src
+        .extension()
+        .and_then(|e| e.to_str())
+        .filter(|e| !e.is_empty());
+
+    let mut clean = new_title.trim();
+    if let Some(ext_str) = ext {
+        let suffix = format!(".{ext_str}");
+        if clean.len() > suffix.len()
+            && clean[clean.len() - suffix.len()..].eq_ignore_ascii_case(&suffix)
+        {
+            clean = clean[..clean.len() - suffix.len()].trim();
+        }
+    }
+    validate_folder_name(clean)?;
+
+    let new_file_name = match ext {
+        Some(ext_str) => format!("{clean}.{ext_str}"),
+        None => clean.to_owned(),
+    };
+    let candidate = parent.join(&new_file_name);
+    ensure_inside_root(root_dir, &candidate)?;
+    if candidate == src {
+        return Ok((src_rel, src));
+    }
+    let dest = unique_dest_path(parent, std::ffi::OsStr::new(&new_file_name))?;
+    fs::rename(&src, &dest)?;
+    let new_rel = path_to_rel(root_dir, &dest)?;
+    Ok((new_rel, dest))
+}
+
 /// Send `rel_path` to the system Trash. Never falls back to unlinking.
 ///
 /// On Android there is no freedesktop Trash, so the path is deleted in place

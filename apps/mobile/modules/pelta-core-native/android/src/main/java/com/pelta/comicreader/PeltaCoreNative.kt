@@ -9,6 +9,7 @@ package com.pelta.comicreader
 class PeltaCoreNative {
   companion object {
     init {
+      System.loadLibrary("c++_shared")
       System.loadLibrary("pelta_mobile_ffi")
     }
 
@@ -103,6 +104,15 @@ class PeltaCoreNative {
       cacheDir: String,
       srcRelPath: String,
       dstRelFolder: String,
+    ): String
+
+    @JvmStatic
+    external fun renameComic(
+      rootDir: String,
+      dataDir: String,
+      cacheDir: String,
+      srcRelPath: String,
+      newTitle: String,
     ): String
 
     @JvmStatic

@@ -124,6 +124,7 @@ export type PeltaBridge = {
   addFiles(paths: LibraryPaths, targetRelFolder: string, sources: string[]): Promise<OkResult>
   createFolder(paths: LibraryPaths, parentRelFolder: string, name: string): Promise<OkResult>
   moveItem(paths: LibraryPaths, srcRelPath: string, dstRelFolder: string): Promise<OkResult>
+  renameComic(paths: LibraryPaths, srcRelPath: string, newTitle: string): Promise<OkResult>
   removeItem(paths: LibraryPaths, relPath: string): Promise<OkResult>
   markRead(paths: LibraryPaths, comicId: number): Promise<OkResult>
   markUnread(paths: LibraryPaths, comicId: number): Promise<OkResult>
@@ -234,6 +235,11 @@ function createNativeBridge(native: NativeCaller): PeltaBridge {
     async moveItem(paths, srcRelPath, dstRelFolder) {
       return asOk(
         await native.moveItem(paths.rootDir, paths.dataDir, paths.cacheDir, srcRelPath, dstRelFolder),
+      )
+    },
+    async renameComic(paths, srcRelPath, newTitle) {
+      return asOk(
+        await native.renameComic(paths.rootDir, paths.dataDir, paths.cacheDir, srcRelPath, newTitle),
       )
     },
     async removeItem(paths, relPath) {
@@ -451,6 +457,24 @@ export function createMockNative(): PeltaCoreNativeModule {
       }
       const name = srcRelPath.split("/").pop() ?? srcRelPath
       comic.relPath = dstRelFolder ? `${dstRelFolder}/${name}` : name
+      return mockOk()
+    },
+    async renameComic(_root, _data, _cache, srcRelPath, newTitle) {
+      seedIfEmpty()
+      const clean = newTitle.trim()
+      if (!clean) {
+        return mockErr("invalid name")
+      }
+      const comic = [...comics.values()].find((entry) => entry.relPath === srcRelPath)
+      if (!comic) {
+        return mockErr(`not found: ${srcRelPath}`)
+      }
+      const parts = srcRelPath.split("/")
+      const oldName = parts.pop() ?? srcRelPath
+      const dot = oldName.lastIndexOf(".")
+      const ext = dot > 0 ? oldName.slice(dot) : ""
+      comic.title = clean
+      comic.relPath = [...parts, `${clean}${ext}`].join("/")
       return mockOk()
     },
     async removeItem(_root, _data, _cache, relPath) {

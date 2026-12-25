@@ -27,6 +27,7 @@
             { "mimeType": "application/x-cbz" },
             { "mimeType": "application/x-cbr" },
             { "mimeType": "application/x-cbt" },
+            { "mimeType": "application/pdf" },
             { "mimeType": "application/zip" },
             { "mimeType": "application/x-rar-compressed" },
             { "mimeType": "application/x-tar" }
@@ -39,9 +40,11 @@
             { "scheme": "file", "mimeType": "*/*", "pathPattern": ".*\\\\.cbz" },
             { "scheme": "file", "mimeType": "*/*", "pathPattern": ".*\\\\.cbr" },
             { "scheme": "file", "mimeType": "*/*", "pathPattern": ".*\\\\.cbt" },
+            { "scheme": "file", "mimeType": "*/*", "pathPattern": ".*\\\\.pdf" },
             { "scheme": "content", "mimeType": "*/*", "pathPattern": ".*\\\\.cbz" },
             { "scheme": "content", "mimeType": "*/*", "pathPattern": ".*\\\\.cbr" },
-            { "scheme": "content", "mimeType": "*/*", "pathPattern": ".*\\\\.cbt" }
+            { "scheme": "content", "mimeType": "*/*", "pathPattern": ".*\\\\.cbt" },
+            { "scheme": "content", "mimeType": "*/*", "pathPattern": ".*\\\\.pdf" }
           ]
         }
       ]

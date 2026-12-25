@@ -288,6 +288,26 @@ pub(crate) extern "system" fn Java_com_pelta_comicreader_PeltaCoreNative_moveIte
     finish(&mut env, result)
 }
 
+/// `renameComic(rootDir, dataDir, cacheDir, srcRelPath, newTitle)`
+#[no_mangle]
+pub(crate) extern "system" fn Java_com_pelta_comicreader_PeltaCoreNative_renameComic<'local>(
+    mut env: JNIEnv<'local>,
+    _class: JClass<'local>,
+    root_dir: JString<'local>,
+    data_dir: JString<'local>,
+    cache_dir: JString<'local>,
+    src_rel_path: JString<'local>,
+    new_title: JString<'local>,
+) -> jstring {
+    let result = (|| {
+        let paths = library_paths(&mut env, &root_dir, &data_dir, &cache_dir)?;
+        let src = jstring_to_rust(&mut env, &src_rel_path)?;
+        let title = jstring_to_rust(&mut env, &new_title)?;
+        Ok(global_engine().rename_comic(&paths, &src, &title))
+    })();
+    finish(&mut env, result)
+}
+
 /// `removeItem(rootDir, dataDir, cacheDir, relPath)`
 #[no_mangle]
 pub(crate) extern "system" fn Java_com_pelta_comicreader_PeltaCoreNative_removeItem<'local>(

@@ -173,7 +173,7 @@ export default function OnboardingScreen() {
           styles.content,
           {
             paddingTop: insets.top + 24,
-            paddingBottom: insets.bottom + 32,
+            paddingBottom: 24,
           },
         ]}
         showsVerticalScrollIndicator={false}
@@ -342,25 +342,33 @@ export default function OnboardingScreen() {
             onChange={handleSelectLanguage}
           />
         </View>
-
-        <View style={styles.ctaWrap}>
-          <PressableScale
-            disabled={submitting}
-            onPress={() => void handleGetStarted()}
-            accessibilityRole="button"
-            accessibilityLabel={t(prefs.language, "onboardingGetStarted")}
-            contentStyle={[styles.ctaButton, { backgroundColor: palette.accent }]}
-          >
-            {submitting ? (
-              <ActivityIndicator size="small" color={palette.accentFg} />
-            ) : (
-              <Text style={[styles.ctaText, { color: palette.accentFg }]}>
-                {t(prefs.language, "onboardingGetStarted")}
-              </Text>
-            )}
-          </PressableScale>
-        </View>
       </ScrollView>
+
+      <View
+        style={[
+          styles.ctaFooter,
+          {
+            backgroundColor: palette.bg,
+            paddingBottom: Math.max(insets.bottom, 16) + 8,
+          },
+        ]}
+      >
+        <PressableScale
+          disabled={submitting}
+          onPress={() => void handleGetStarted()}
+          accessibilityRole="button"
+          accessibilityLabel={t(prefs.language, "onboardingGetStarted")}
+          contentStyle={[styles.ctaButton, { backgroundColor: palette.accent }]}
+        >
+          {submitting ? (
+            <ActivityIndicator size="small" color={palette.accentFg} />
+          ) : (
+            <Text style={[styles.ctaText, { color: palette.accentFg }]}>
+              {t(prefs.language, "onboardingGetStarted").toUpperCase()}
+            </Text>
+          )}
+        </PressableScale>
+      </View>
     </View>
   )
 }
@@ -549,17 +557,22 @@ const styles = StyleSheet.create({
     lineHeight: 18,
     fontWeight: "500",
   },
-  ctaWrap: {
-    paddingTop: 8,
+  ctaFooter: {
+    paddingHorizontal: 20,
+    paddingTop: 12,
+    maxWidth: 520,
+    width: "100%",
+    alignSelf: "center",
   },
   ctaButton: {
-    minHeight: 46,
+    minHeight: 48,
     borderRadius: 6,
     alignItems: "center",
     justifyContent: "center",
   },
   ctaText: {
-    fontSize: 14.5,
+    fontSize: 13.5,
     fontWeight: "600",
+    letterSpacing: 0.8,
   },
 })

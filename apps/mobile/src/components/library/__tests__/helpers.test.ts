@@ -271,7 +271,8 @@ describe("cover metrics, badges, paths, and intent detection", () => {
     expect(isSupportedComicFilename("issue.CBZ")).toBe(true)
     expect(isSupportedComicFilename("issue.cbr")).toBe(true)
     expect(isSupportedComicFilename("issue.cbt")).toBe(true)
-    expect(isSupportedComicFilename("notes.pdf")).toBe(false)
+    expect(isSupportedComicFilename("issue.pdf")).toBe(true)
+    expect(isSupportedComicFilename("notes.txt")).toBe(false)
 
     expect(isComicIntentUrl("content://com.android.providers/document/1")).toBe(true)
     expect(isComicIntentUrl("file:///sdcard/Download/akira.cbz")).toBe(true)

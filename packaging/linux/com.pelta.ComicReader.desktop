@@ -6,5 +6,5 @@ Exec=pelta-desktop %f
 Icon=com.pelta.ComicReader
 Terminal=false
 Categories=Graphics;Viewer;
-MimeType=application/vnd.comicbook+zip;application/vnd.comicbook-rar;application/x-cbz;application/x-cbr;application/x-cbt;
+MimeType=application/vnd.comicbook+zip;application/vnd.comicbook-rar;application/x-cbz;application/x-cbr;application/x-cbt;application/pdf;
 StartupWMClass=com.pelta.ComicReader

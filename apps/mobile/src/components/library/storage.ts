@@ -17,6 +17,7 @@ const COMIC_PICKER_MIME_TYPES = [
   "application/x-cbz",
   "application/x-cbr",
   "application/x-cbt",
+  "application/pdf",
   "application/zip",
   "application/x-rar-compressed",
   "application/x-tar",
@@ -59,7 +60,11 @@ export function ensureDirectoryExists(dirPath: string): void {
 }
 
 export function getRuntimeLibraryPaths(libraryRoot: string | null): LibraryPaths {
-  const paths = resolveLibraryPaths(libraryRoot, safeDocumentDir(), safeCacheDir())
+  const normalizedRoot =
+    libraryRoot && (libraryRoot.startsWith("/storage/") || libraryRoot.startsWith("/sdcard/"))
+      ? getDefaultLibraryRoot()
+      : libraryRoot
+  const paths = resolveLibraryPaths(normalizedRoot, safeDocumentDir(), safeCacheDir())
   ensureDirectoryExists(paths.rootDir)
   ensureDirectoryExists(paths.dataDir)
   ensureDirectoryExists(paths.cacheDir)
@@ -74,7 +79,7 @@ export type PickedComicsResult = {
 export async function pickComicFiles(): Promise<PickedComicsResult | null> {
   const result = await DocumentPicker.getDocumentAsync({
     type: COMIC_PICKER_MIME_TYPES,
-    multiple: true,
+    multiple: false,
     copyToCacheDirectory: true,
   })
   if (result.canceled || !result.assets || result.assets.length === 0) {

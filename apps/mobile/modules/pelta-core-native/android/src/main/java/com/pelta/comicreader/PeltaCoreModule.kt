@@ -141,6 +141,18 @@ class PeltaCoreModule : Module() {
       }
     }
 
+    AsyncFunction("renameComic") Coroutine {
+      rootDir: String,
+      dataDir: String,
+      cacheDir: String,
+      srcRelPath: String,
+      newTitle: String,
+      ->
+      withContext(Dispatchers.IO) {
+        PeltaCoreNative.renameComic(rootDir, dataDir, cacheDir, srcRelPath, newTitle)
+      }
+    }
+
     AsyncFunction("removeItem") Coroutine {
       rootDir: String,
       dataDir: String,

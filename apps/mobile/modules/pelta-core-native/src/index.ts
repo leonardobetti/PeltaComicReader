@@ -44,6 +44,13 @@ export type PeltaCoreNativeModule = {
     srcRelPath: string,
     dstRelFolder: string,
   ): Promise<string>
+  renameComic(
+    rootDir: string,
+    dataDir: string,
+    cacheDir: string,
+    srcRelPath: string,
+    newTitle: string,
+  ): Promise<string>
   removeItem(rootDir: string, dataDir: string, cacheDir: string, relPath: string): Promise<string>
   markRead(rootDir: string, dataDir: string, cacheDir: string, comicId: number): Promise<string>
   markUnread(rootDir: string, dataDir: string, cacheDir: string, comicId: number): Promise<string>

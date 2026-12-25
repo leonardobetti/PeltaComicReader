@@ -23,6 +23,7 @@ walkdir.workspace = true
 blake3.workspace = true
 zune-jpeg.workspace = true
 quick-xml.workspace = true
+hayro.workspace = true
 
 [target.'cfg(not(target_os = "android"))'.dependencies]
 trash.workspace = true

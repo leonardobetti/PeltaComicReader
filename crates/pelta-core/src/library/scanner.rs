@@ -1,4 +1,4 @@
-//! Recursive library scan: skip hidden files, symlinks, PDFs, and unreadable entries.
+//! Recursive library scan: skip hidden files, symlinks, and unreadable entries.
 
 use std::fs::File;
 use std::io::{Read, Seek, SeekFrom};
@@ -13,7 +13,7 @@ use super::LibraryError;
 /// Bytes hashed from each end of a comic file.
 pub(crate) const FINGERPRINT_CHUNK: usize = 64 * 1024;
 
-const COMIC_EXTS: &[&str] = &["cbz", "cbr", "cbt", "zip", "rar", "tar"];
+const COMIC_EXTS: &[&str] = &["cbz", "cbr", "cbt", "pdf", "zip", "rar", "tar"];
 
 /// One comic discovered on disk. Fingerprint is filled later when needed.
 #[derive(Debug, Clone)]
@@ -186,7 +186,8 @@ mod tests {
     fn supported_extensions_are_case_insensitive() {
         assert!(is_supported_comic(Path::new("A.CBZ")));
         assert!(is_supported_comic(Path::new("b.cbr")));
-        assert!(!is_supported_comic(Path::new("c.pdf")));
+        assert!(is_supported_comic(Path::new("c.pdf")));
+        assert!(is_supported_comic(Path::new("D.PDF")));
         assert!(!is_supported_comic(Path::new("d.txt")));
     }
 }

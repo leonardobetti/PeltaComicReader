@@ -1,3 +1,4 @@
+import { ArrowLeft } from "lucide-react-native"
 import { Pressable, Text, View } from "react-native"
 
 import type { ThemePalette } from "@/theme"
@@ -17,7 +18,7 @@ export function SettingsHeader({ title, backLabel, palette, onBack }: SettingsHe
         paddingHorizontal: 8,
         flexDirection: "row",
         alignItems: "center",
-        gap: 4,
+        gap: 6,
       }}
     >
       <Pressable
@@ -32,30 +33,21 @@ export function SettingsHeader({ title, backLabel, palette, onBack }: SettingsHe
           flexDirection: "row",
           alignItems: "center",
           justifyContent: "center",
-          gap: 4,
-          borderRadius: 12,
+          gap: 5,
+          borderRadius: 6,
           backgroundColor: pressed ? palette.surfaceHover : "transparent",
           transform: [{ scale: pressed ? 0.97 : 1 }],
         })}
       >
-        <Text
-          style={{
-            color: palette.accentText,
-            fontSize: 22,
-            lineHeight: 24,
-            fontWeight: "500",
-            marginLeft: -1,
-          }}
-        >
-          ←
-        </Text>
+        <ArrowLeft size={18} color={palette.accentText} strokeWidth={2.2} />
         <Text
           numberOfLines={1}
           style={{
             color: palette.accentText,
-            fontSize: 16,
-            lineHeight: 20,
+            fontSize: 15,
+            lineHeight: 18,
             fontWeight: "500",
+            includeFontPadding: false,
           }}
         >
           {backLabel}
@@ -67,10 +59,11 @@ export function SettingsHeader({ title, backLabel, palette, onBack }: SettingsHe
         style={{
           flex: 1,
           color: palette.text,
-          fontSize: 20,
+          fontSize: 19,
           lineHeight: 24,
           fontWeight: "600",
           letterSpacing: -0.3,
+          includeFontPadding: false,
         }}
       >
         {title}

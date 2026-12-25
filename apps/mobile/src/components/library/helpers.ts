@@ -26,7 +26,7 @@ export type PageBadgeLabels = {
   pagePrefix: string
 }
 
-const SUPPORTED_EXTENSIONS = [".cbz", ".cbr", ".cbt"] as const
+const SUPPORTED_EXTENSIONS = [".cbz", ".cbr", ".cbt", ".pdf"] as const
 
 export function stripFileScheme(uri: string): string {
   const trimmed = uri.trim()

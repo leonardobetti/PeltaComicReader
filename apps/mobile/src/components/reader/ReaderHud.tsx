@@ -1,4 +1,3 @@
-import * as Haptics from "expo-haptics"
 import { ArrowLeft, Maximize2, Minimize2 } from "lucide-react-native"
 import { useCallback, useEffect, useMemo, useState } from "react"
 import { type LayoutChangeEvent, Pressable, StyleSheet, View } from "react-native"
@@ -35,10 +34,6 @@ export type ReaderHudProps = {
   onBack: () => void
   onToggleImmersive: () => void
   onScrubPage: (pageIndex: number) => void
-}
-
-function triggerSelectionHaptic() {
-  void Haptics.selectionAsync()
 }
 
 type HudIconButtonProps = {
@@ -167,7 +162,6 @@ export function ReaderHud({
       const nextPage = pageFromScrubberX(x, w, total, "ltr")
       if (nextPage !== lastEmittedPageSV.get()) {
         lastEmittedPageSV.set(nextPage)
-        scheduleOnRN(triggerSelectionHaptic)
         scheduleOnRN(emitScrubPage, nextPage)
       }
     }

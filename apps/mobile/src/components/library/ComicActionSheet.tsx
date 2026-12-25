@@ -7,6 +7,7 @@ import {
   Circle,
   FolderInput,
   FolderPlus,
+  Pencil,
   Trash2,
 } from "lucide-react-native"
 import { useCallback, useEffect, useState } from "react"
@@ -49,7 +50,6 @@ import type { ThemePalette } from "@/theme"
 
 import { CoverThumb } from "./CoverThumb"
 import {
-  formatPageBadge,
   getAvailableMoveFolders,
   isValidNewFolderName,
   resolveSheetPrimaryAction,
@@ -60,7 +60,7 @@ import { PressableScale } from "./PressableScale"
 const DEFAULT_SHEET_HEIGHT = 420
 const EASE_OUT = Easing.bezier(0.23, 1, 0.32, 1)
 
-type SheetMode = "actions" | "move" | "confirmRemove"
+type SheetMode = "actions" | "move" | "rename" | "confirmRemove"
 
 function project(velocity: number, decelerationRate = 0.998): number {
   "worklet"
@@ -81,6 +81,7 @@ type ComicActionSheetProps = {
   onClose: () => void
   onToggleReadStatus: (comic: ComicRecord, markRead: boolean) => Promise<void>
   onMoveComic: (comic: ComicRecord, destinationRelFolder: string) => Promise<void>
+  onRenameComic: (comic: ComicRecord, newTitle: string) => Promise<void>
   onCreateFolder: (parentRelFolder: string, name: string) => Promise<string | null>
   onRemoveComic: (comic: ComicRecord) => Promise<void>
 }
@@ -94,6 +95,7 @@ export function ComicActionSheet({
   onClose,
   onToggleReadStatus,
   onMoveComic,
+  onRenameComic,
   onCreateFolder,
   onRemoveComic,
 }: ComicActionSheetProps) {
@@ -103,6 +105,7 @@ export function ComicActionSheet({
   const [mode, setMode] = useState<SheetMode>("actions")
   const [busy, setBusy] = useState(false)
   const [newFolderName, setNewFolderName] = useState("")
+  const [renameDraft, setRenameDraft] = useState("")
   const [creatingFolder, setCreatingFolder] = useState(false)
   const [inlineError, setInlineError] = useState<string | null>(null)
 
@@ -116,6 +119,7 @@ export function ComicActionSheet({
       setMode("actions")
       setBusy(false)
       setNewFolderName("")
+      setRenameDraft(comic.title)
       setCreatingFolder(false)
       setInlineError(null)
       if (reducedMotion) {
@@ -228,11 +232,17 @@ export function ComicActionSheet({
 
   const activeComic = renderedComic
   const primaryReadAction = resolveSheetPrimaryAction(activeComic)
-  const badge = formatPageBadge(activeComic, {
-    done: t(language, "libraryDone"),
-    unread: t(language, "libraryUnread"),
-    pagePrefix: t(language, "libraryPagePrefix"),
-  })
+  const pagesWord = t(language, "libraryPages")
+  const badge =
+    activeComic.pageCount && activeComic.pageCount > 0
+      ? activeComic.status === "reading"
+        ? `${Math.min(activeComic.currentPage + 1, activeComic.pageCount)} / ${activeComic.pageCount} ${pagesWord}`
+        : activeComic.status === "finished"
+          ? `${activeComic.pageCount} ${pagesWord} · ${t(language, "libraryDone")}`
+          : `${activeComic.pageCount} ${pagesWord}`
+      : activeComic.status === "finished"
+        ? t(language, "libraryDone")
+        : t(language, "libraryUnread")
   const moveOptions = getAvailableMoveFolders(
     folders,
     activeComic.relPath,
@@ -291,6 +301,24 @@ export function ComicActionSheet({
     }
   }
 
+  const handleConfirmRename = async () => {
+    const clean = sanitizeFolderName(renameDraft)
+    if (!isValidNewFolderName(clean)) {
+      return
+    }
+    setBusy(true)
+    setInlineError(null)
+    try {
+      await onRenameComic(activeComic, clean)
+      void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success)
+      setBusy(false)
+      finishClose()
+    } catch (error) {
+      setBusy(false)
+      setInlineError(error instanceof Error ? error.message : String(error))
+    }
+  }
+
   const handleConfirmRemove = async () => {
     setBusy(true)
     setInlineError(null)
@@ -305,6 +333,8 @@ export function ComicActionSheet({
     }
   }
 
+  const isTopDialog = mode === "rename"
+
   return (
     <Modal
       visible={Boolean(renderedComic)}
@@ -316,7 +346,7 @@ export function ComicActionSheet({
       <GestureHandlerRootView style={styles.modalRoot}>
         <KeyboardAvoidingView
           behavior={Platform.OS === "ios" ? "padding" : "height"}
-          style={styles.modalRoot}
+          style={[styles.modalRoot, isTopDialog && styles.topDialogContainer]}
         >
           <Animated.View style={[styles.backdrop, backdropAnimatedStyle]}>
             <Pressable
@@ -336,18 +366,24 @@ export function ComicActionSheet({
                 }
               }}
               style={[
-                styles.sheet,
+                isTopDialog ? styles.topDialog : styles.sheet,
                 {
                   backgroundColor: palette.surfaceElevated,
                   borderColor: palette.border,
-                  paddingBottom: Math.max(insets.bottom, 16) + 8,
+                  paddingBottom: isTopDialog ? 16 : Math.max(insets.bottom, 16) + 8,
                 },
-                sheetAnimatedStyle,
+                isTopDialog && {
+                  marginTop: Math.max(insets.top, 16) + 12,
+                  marginHorizontal: 14,
+                },
+                !isTopDialog && sheetAnimatedStyle,
               ]}
             >
-              <View style={styles.grabberRow} pointerEvents="none">
-                <View style={[styles.grabber, { backgroundColor: palette.border }]} />
-              </View>
+              {!isTopDialog ? (
+                <View style={styles.grabberRow} pointerEvents="none">
+                  <View style={[styles.grabber, { backgroundColor: palette.border }]} />
+                </View>
+              ) : null}
 
               {mode === "actions" ? (
                 <View style={styles.section}>
@@ -416,6 +452,24 @@ export function ComicActionSheet({
                     <FolderInput size={20} color={palette.text} strokeWidth={2} />
                     <Text style={[styles.actionText, { color: palette.text }]}>
                       {t(language, "libraryMoveTitle")}
+                    </Text>
+                  </PressableScale>
+
+                  <PressableScale
+                    disabled={busy}
+                    onPress={() => {
+                      void Haptics.selectionAsync()
+                      setRenameDraft(activeComic.title)
+                      setInlineError(null)
+                      setMode("rename")
+                    }}
+                    accessibilityRole="button"
+                    accessibilityLabel={t(language, "libraryRename")}
+                    contentStyle={[styles.actionRow, { backgroundColor: palette.surface }]}
+                  >
+                    <Pencil size={19} color={palette.text} strokeWidth={2} />
+                    <Text style={[styles.actionText, { color: palette.text }]}>
+                      {t(language, "libraryRename")}
                     </Text>
                   </PressableScale>
 
@@ -610,6 +664,96 @@ export function ComicActionSheet({
                 </View>
               ) : null}
 
+              {mode === "rename" ? (
+                <View style={styles.section}>
+                  <View style={styles.subHeader}>
+                    <PressableScale
+                      onPress={() => {
+                        setInlineError(null)
+                        setMode("actions")
+                      }}
+                      accessibilityRole="button"
+                      accessibilityLabel={t(language, "libraryCancel")}
+                      contentStyle={styles.backButton}
+                    >
+                      <ArrowLeft size={20} color={palette.text} strokeWidth={2} />
+                    </PressableScale>
+                    <Text style={[styles.subHeaderTitle, { color: palette.text }]}>
+                      {t(language, "libraryRename")}
+                    </Text>
+                  </View>
+
+                  <View
+                    style={[
+                      styles.renameInputRow,
+                      {
+                        backgroundColor: palette.surface,
+                        borderColor: palette.border,
+                      },
+                    ]}
+                  >
+                    <TextInput
+                      value={renameDraft}
+                      onChangeText={setRenameDraft}
+                      placeholder={t(language, "libraryRenamePlaceholder")}
+                      placeholderTextColor={palette.textMuted}
+                      autoFocus
+                      selectTextOnFocus
+                      returnKeyType="done"
+                      onSubmitEditing={() => void handleConfirmRename()}
+                      style={[styles.renameInput, { color: palette.text }]}
+                    />
+                    {activeComic.format ? (
+                      <Text style={[styles.extBadge, { color: palette.textMuted }]}>
+                        {`.${activeComic.format}`}
+                      </Text>
+                    ) : null}
+                  </View>
+
+                  <View style={styles.confirmActions}>
+                    <PressableScale
+                      disabled={busy}
+                      onPress={() => {
+                        setInlineError(null)
+                        setMode("actions")
+                      }}
+                      accessibilityRole="button"
+                      accessibilityLabel={t(language, "libraryCancel")}
+                      style={styles.confirmButtonSlot}
+                      contentStyle={[
+                        styles.confirmButton,
+                        {
+                          backgroundColor: palette.surface,
+                          borderColor: palette.border,
+                          borderWidth: 1,
+                        },
+                      ]}
+                    >
+                      <Text style={[styles.confirmButtonText, { color: palette.text }]}>
+                        {t(language, "libraryCancel")}
+                      </Text>
+                    </PressableScale>
+
+                    <PressableScale
+                      disabled={busy || !isValidNewFolderName(sanitizeFolderName(renameDraft))}
+                      onPress={() => void handleConfirmRename()}
+                      accessibilityRole="button"
+                      accessibilityLabel={t(language, "libraryRename")}
+                      style={styles.confirmButtonSlot}
+                      contentStyle={[styles.confirmButton, { backgroundColor: palette.accent }]}
+                    >
+                      {busy ? (
+                        <ActivityIndicator size="small" color={palette.accentFg} />
+                      ) : (
+                        <Text style={[styles.confirmButtonText, { color: palette.accentFg }]}>
+                          {t(language, "libraryRename")}
+                        </Text>
+                      )}
+                    </PressableScale>
+                  </View>
+                </View>
+              ) : null}
+
               {inlineError ? (
                 <Text style={[styles.errorText, { color: palette.danger }]}>{inlineError}</Text>
               ) : null}
@@ -626,9 +770,23 @@ const styles = StyleSheet.create({
     flex: 1,
     justifyContent: "flex-end",
   },
+  topDialogContainer: {
+    justifyContent: "flex-start",
+  },
   backdrop: {
     ...StyleSheet.absoluteFill,
     backgroundColor: "rgba(10, 12, 18, 0.48)",
+  },
+  topDialog: {
+    borderRadius: 14,
+    borderWidth: 1,
+    paddingHorizontal: 16,
+    paddingTop: 14,
+    elevation: 12,
+    shadowColor: "#000000",
+    shadowOpacity: 0.24,
+    shadowRadius: 16,
+    shadowOffset: { width: 0, height: 8 },
   },
   sheet: {
     borderTopLeftRadius: 22,
@@ -657,6 +815,24 @@ const styles = StyleSheet.create({
     alignItems: "center",
     gap: 12,
     paddingBottom: 4,
+  },
+  renameInputRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    minHeight: 44,
+    borderRadius: 8,
+    borderWidth: 1,
+    paddingHorizontal: 12,
+    gap: 6,
+  },
+  renameInput: {
+    flex: 1,
+    fontSize: 15,
+    paddingVertical: 10,
+  },
+  extBadge: {
+    fontSize: 13,
+    fontWeight: "500",
   },
   miniCover: {
     width: 40,

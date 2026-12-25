@@ -495,7 +495,7 @@ fn en(key: Key) -> &'static str {
         Key::OnboardingTitle => "Open source comic book reader",
         Key::OnboardingFolderTitle | Key::SettingsLibraryFolder => "Library folder",
         Key::OnboardingFolderBody => {
-            "Pelta will scan this folder for CBZ, CBR, and CBT files. You can change it later in Settings."
+            "Pelta will scan this folder for CBZ, CBR, CBT, and PDF files. You can change it later in Settings."
         }
         Key::OnboardingFolderSuggestion => "Suggested folder",
         Key::OnboardingChooseFolder => "Choose Folder",
@@ -523,7 +523,7 @@ fn en(key: Key) -> &'static str {
 
         Key::LibraryScanning => "Scanning library and loading covers…",
         Key::LibraryEmptyTitle => "No comics here yet",
-        Key::LibraryEmptyBody => "Add CBZ, CBR, or CBT files, or drop them onto this window.",
+        Key::LibraryEmptyBody => "Add CBZ, CBR, CBT, or PDF files, or drop them onto this window.",
         Key::LibraryChooseFolder => "Choose Library Folder",
         Key::LibraryNoRootTitle => "Choose a library folder",
         Key::LibraryNoRootBody => "Pelta needs a folder to scan before the cover grid can fill in.",
@@ -545,7 +545,7 @@ fn en(key: Key) -> &'static str {
         Key::LibraryTrashConfirm => "Move to Trash",
         Key::LibraryTrashFailed => "Could not move to Trash:",
         Key::LibraryNoMatches => "No comics match this search.",
-        Key::LibraryNoSupportedFiles => "Drop CBZ, CBR, or CBT files to add them.",
+        Key::LibraryNoSupportedFiles => "Drop CBZ, CBR, CBT, or PDF files to add them.",
         Key::LibraryClearSearch => "Clear search",
         Key::ReaderBack | Key::SettingsBackToLibrary => "Back to Library",
         Key::ReaderLoading => "Opening comic…",
@@ -677,7 +677,7 @@ fn pt_br(key: Key) -> &'static str {
         Key::OnboardingTitle => "Leitor de quadrinhos de código aberto",
         Key::OnboardingFolderTitle | Key::SettingsLibraryFolder => "Pasta da biblioteca",
         Key::OnboardingFolderBody => {
-            "O Pelta vai varrer esta pasta em busca de arquivos CBZ, CBR e CBT. Você pode mudar isso depois em Configurações."
+            "O Pelta vai varrer esta pasta em busca de arquivos CBZ, CBR, CBT e PDF. Você pode mudar isso depois em Configurações."
         }
         Key::OnboardingFolderSuggestion => "Pasta sugerida",
         Key::OnboardingChooseFolder => "Escolher pasta",
@@ -706,7 +706,7 @@ fn pt_br(key: Key) -> &'static str {
 
         Key::LibraryScanning => "Varrendo a biblioteca e carregando capas…",
         Key::LibraryEmptyTitle => "Ainda não há quadrinhos aqui",
-        Key::LibraryEmptyBody => "Adicione arquivos CBZ, CBR ou CBT, ou solte-os nesta janela.",
+        Key::LibraryEmptyBody => "Adicione arquivos CBZ, CBR, CBT ou PDF, ou solte-os nesta janela.",
         Key::LibraryChooseFolder => "Escolher pasta da biblioteca",
         Key::LibraryNoRootTitle => "Escolha uma pasta da biblioteca",
         Key::LibraryNoRootBody => {
@@ -729,7 +729,7 @@ fn pt_br(key: Key) -> &'static str {
         }
         Key::LibraryTrashFailed => "Não foi possível mover para a lixeira:",
         Key::LibraryNoMatches => "Nenhum quadrinho corresponde a esta busca.",
-        Key::LibraryNoSupportedFiles => "Solte arquivos CBZ, CBR ou CBT para adicioná-los.",
+        Key::LibraryNoSupportedFiles => "Solte arquivos CBZ, CBR, CBT ou PDF para adicioná-los.",
         Key::LibraryClearSearch => "Limpar busca",
         Key::ReaderBack | Key::SettingsBackToLibrary => "Voltar à biblioteca",
         Key::ReaderLoading => "Abrindo quadrinho…",
@@ -861,7 +861,7 @@ fn es(key: Key) -> &'static str {
         Key::OnboardingTitle => "Lector de cómics de código abierto",
         Key::OnboardingFolderTitle | Key::SettingsLibraryFolder => "Carpeta de la biblioteca",
         Key::OnboardingFolderBody => {
-            "Pelta explorará esta carpeta en busca de archivos CBZ, CBR y CBT. Puedes cambiarla después en Ajustes."
+            "Pelta explorará esta carpeta en busca de archivos CBZ, CBR, CBT y PDF. Puedes cambiarla después en Ajustes."
         }
         Key::OnboardingFolderSuggestion => "Carpeta sugerida",
         Key::OnboardingChooseFolder => "Elegir carpeta",
@@ -889,7 +889,7 @@ fn es(key: Key) -> &'static str {
 
         Key::LibraryScanning => "Explorando la biblioteca y cargando portadas…",
         Key::LibraryEmptyTitle => "Aún no hay cómics aquí",
-        Key::LibraryEmptyBody => "Añade archivos CBZ, CBR o CBT, o suéltalos en esta ventana.",
+        Key::LibraryEmptyBody => "Añade archivos CBZ, CBR, CBT o PDF, o suéltalos en esta ventana.",
         Key::LibraryChooseFolder => "Elegir carpeta de la biblioteca",
         Key::LibraryNoRootTitle => "Elige una carpeta de la biblioteca",
         Key::LibraryNoRootBody => {
@@ -912,7 +912,7 @@ fn es(key: Key) -> &'static str {
         }
         Key::LibraryTrashFailed => "No se pudo mover a la papelera:",
         Key::LibraryNoMatches => "Ningún cómic coincide con esta búsqueda.",
-        Key::LibraryNoSupportedFiles => "Suelta archivos CBZ, CBR o CBT para añadirlos.",
+        Key::LibraryNoSupportedFiles => "Suelta archivos CBZ, CBR, CBT o PDF para añadirlos.",
         Key::LibraryClearSearch => "Borrar búsqueda",
         Key::ReaderBack | Key::SettingsBackToLibrary => "Volver a la biblioteca",
         Key::ReaderLoading => "Abriendo cómic…",
