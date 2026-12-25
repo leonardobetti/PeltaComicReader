@@ -3,8 +3,8 @@
 use gpui::{div, px, rgb, AnyElement, Context, FontWeight, IntoElement, ParentElement, Styled};
 
 use super::{
-    action_button, card_row, field_label, grouped_card, row_divider, section_group, section_intro,
-    toggle_row, ActionKind, ToggleState,
+    action_button, field_label, grouped_card, horizontal_row, row_divider, section_group,
+    section_intro, toggle_row, ActionKind, ToggleState,
 };
 use crate::app::PeltaApp;
 use crate::i18n::{t, Key};
@@ -36,15 +36,25 @@ pub(super) fn render(
             t(lang, Key::SettingsGroupUpdates),
             grouped_card(palette)
                 .child(
-                    card_row()
-                        .child(action_button(
-                            "settings-check-updates",
-                            t(lang, Key::SettingsCheckNow),
-                            ActionKind::Primary,
-                            palette,
-                            cx.listener(|this, _, _, cx| this.check_for_updates(cx)),
-                        ))
-                        .child(status_block(app, palette, lang, cx)),
+                    horizontal_row()
+                        .child(
+                            div()
+                                .flex_1()
+                                .min_w_0()
+                                .flex()
+                                .flex_col()
+                                .gap(px(8.0))
+                                .child(status_block(app, palette, lang, cx)),
+                        )
+                        .child(
+                            div().flex_shrink_0().child(action_button(
+                                "settings-check-updates",
+                                t(lang, Key::SettingsCheckNow),
+                                ActionKind::Primary,
+                                palette,
+                                cx.listener(|this, _, _, cx| this.check_for_updates(cx)),
+                            )),
+                        ),
                 )
                 .child(row_divider(palette))
                 .child(toggle_row(
@@ -65,13 +75,7 @@ pub(super) fn render(
             t(lang, Key::SettingsGroupAbout),
             grouped_card(palette)
                 .child(
-                    div()
-                        .px(px(20.0))
-                        .py(px(16.0))
-                        .flex()
-                        .items_center()
-                        .justify_between()
-                        .gap(px(16.0))
+                    horizontal_row()
                         .child(field_label(t(lang, Key::SettingsVersion), palette))
                         .child(
                             div()
@@ -90,21 +94,31 @@ pub(super) fn render(
                 )
                 .child(row_divider(palette))
                 .child(
-                    card_row()
-                        .child(field_label(t(lang, Key::SettingsLicense), palette))
+                    horizontal_row()
                         .child(
                             div()
-                                .text_xs()
-                                .text_color(rgb(palette.text_muted))
-                                .child(t(lang, Key::SettingsLicenseBody)),
+                                .flex_1()
+                                .min_w_0()
+                                .flex()
+                                .flex_col()
+                                .gap(px(2.0))
+                                .child(field_label(t(lang, Key::SettingsLicense), palette))
+                                .child(
+                                    div()
+                                        .text_xs()
+                                        .text_color(rgb(palette.text_muted))
+                                        .child(t(lang, Key::SettingsLicenseBody)),
+                                ),
                         )
-                        .child(div().pt(px(2.0)).child(action_button(
-                            "settings-open-github",
-                            t(lang, Key::SettingsGithubRepo),
-                            ActionKind::Secondary,
-                            palette,
-                            cx.listener(|_, _, _, cx| cx.open_url(REPO_URL)),
-                        ))),
+                        .child(
+                            div().flex_shrink_0().child(action_button(
+                                "settings-open-github",
+                                t(lang, Key::SettingsGithubRepo),
+                                ActionKind::Secondary,
+                                palette,
+                                cx.listener(|_, _, _, cx| cx.open_url(REPO_URL)),
+                            )),
+                        ),
                 ),
             palette,
         ))

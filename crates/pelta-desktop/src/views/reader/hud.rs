@@ -1,18 +1,18 @@
-//! Ultra-minimal auto-hiding reader HUD: back, title, percent, fullscreen, scrubber.
+//! Ultra-minimal auto-hiding reader HUD: back, fullscreen, scrubber.
 
 use gpui::{
-    canvas, div, px, rgb, Bounds, Context, FontWeight, InteractiveElement, IntoElement,
-    ParentElement, Pixels, StatefulInteractiveElement, Styled, Window,
+    canvas, div, px, rgb, Bounds, Context, InteractiveElement, IntoElement, ParentElement, Pixels,
+    StatefulInteractiveElement, Styled, Window,
 };
 use gpui_kit::assets::IconName;
 
-use super::{hud_fill, reading_percent};
+use super::hud_fill;
 use crate::app::PeltaApp;
 use crate::i18n::{t, Key};
-use crate::icons::{icon, tabular_nums};
+use crate::icons::icon;
 use crate::theme::ThemePalette;
 
-/// Top HUD: back, title, reading percentage, fullscreen.
+/// Top HUD: back and fullscreen.
 pub(crate) fn top_bar(
     app: &PeltaApp,
     palette: ThemePalette,
@@ -20,16 +20,7 @@ pub(crate) fn top_bar(
     cx: &mut Context<'_, PeltaApp>,
 ) -> impl IntoElement {
     let lang = app.prefs.language;
-    let session = app.reader.as_ref();
-    let title = session.map_or_else(|| t(lang, Key::ReaderTitle).to_owned(), |s| s.title.clone());
-    let (anchor, count) = session.map_or((0, 0), |s| (s.state.anchor_page, s.state.page_count));
-    let percent = reading_percent(anchor, count);
     let fullscreen = window.is_fullscreen();
-    let fullscreen_label = if fullscreen {
-        t(lang, Key::ReaderExitFullscreen)
-    } else {
-        t(lang, Key::ReaderFullscreen)
-    };
     let fullscreen_icon = if fullscreen {
         IconName::Minimize
     } else {
@@ -45,7 +36,7 @@ pub(crate) fn top_bar(
         .w_full()
         .flex()
         .items_center()
-        .gap(px(8.0))
+        .justify_between()
         .px(px(16.0))
         .py(px(10.0))
         .bg(hud_fill(palette))
@@ -62,28 +53,20 @@ pub(crate) fn top_bar(
         ))
         .child(
             div()
-                .flex_1()
-                .min_w_0()
-                .truncate()
-                .font_weight(FontWeight::MEDIUM)
-                .child(title),
+                .id("reader-fullscreen")
+                .w(px(34.0))
+                .h(px(34.0))
+                .flex()
+                .items_center()
+                .justify_center()
+                .rounded(px(5.0))
+                .cursor_pointer()
+                .hover(|style| style.bg(rgb(palette.surface_hover)))
+                .on_click(cx.listener(move |this, _, window, cx| {
+                    PeltaApp::toggle_reader_fullscreen(this, window, cx);
+                }))
+                .child(icon(fullscreen_icon, 15.0, palette.text)),
         )
-        .child(
-            div()
-                .min_w(px(48.0))
-                .text_right()
-                .font_features(tabular_nums())
-                .text_color(rgb(palette.text_muted))
-                .child(format!("{percent}%")),
-        )
-        .child(hud_icon_button(
-            "reader-fullscreen",
-            fullscreen_icon,
-            fullscreen_label,
-            palette,
-            cx,
-            crate::app::PeltaApp::toggle_reader_fullscreen,
-        ))
 }
 
 /// Bottom HUD: slim scrubber in a 40px hit container.
@@ -221,16 +204,19 @@ fn hud_icon_button(
 ) -> impl IntoElement {
     div()
         .id(id)
-        .min_h(px(40.0))
-        .px(px(10.0))
+        .h(px(34.0))
+        .px(px(12.0))
         .flex()
         .items_center()
+        .justify_center()
         .gap(px(6.0))
-        .rounded(px(6.0))
+        .rounded(px(5.0))
+        .text_size(px(12.5))
+        .font_weight(gpui::FontWeight::MEDIUM)
         .cursor_pointer()
         .hover(|style| style.bg(rgb(palette.surface_hover)))
         .on_click(cx.listener(move |this, _, window, cx| on_click(this, window, cx)))
-        .child(icon(glyph, 16.0, palette.text))
+        .child(icon(glyph, 14.0, palette.text))
         .child(label)
 }
 

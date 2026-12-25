@@ -87,7 +87,7 @@ impl AccentColor {
     }
 }
 
-/// UI density, used for padding and gap tokens.
+/// UI density, kept for future releases and config compatibility.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
 pub(crate) enum Density {
     /// Tight spacing.
@@ -99,14 +99,197 @@ pub(crate) enum Density {
     Comfortable,
 }
 
-impl Density {
-    /// Base spacing unit in pixels.
-    pub(crate) const fn gap_px(self) -> f32 {
-        match self {
-            Self::Compact => 8.0,
-            Self::Normal => 12.0,
-            Self::Comfortable => 16.0,
+/// Persisted window geometry in logical pixels.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub(crate) struct SavedWindowBounds {
+    /// Window origin x.
+    pub(crate) x: i32,
+    /// Window origin y.
+    pub(crate) y: i32,
+    /// Window width.
+    pub(crate) width: i32,
+    /// Window height.
+    pub(crate) height: i32,
+}
+
+/// Every configurable keyboard shortcut action.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum ShortcutAction {
+    /// Quit application.
+    Quit,
+    /// Open Settings.
+    OpenSettings,
+    /// Focus library search.
+    SearchLibrary,
+    /// Next comic page.
+    NextPage,
+    /// Previous comic page.
+    PrevPage,
+    /// First comic page.
+    FirstPage,
+    /// Last comic page.
+    LastPage,
+    /// Toggle reader fullscreen.
+    ToggleFullscreen,
+    /// Toggle reader HUD visibility.
+    ToggleHud,
+    /// Zoom in.
+    ZoomIn,
+    /// Zoom out.
+    ZoomOut,
+    /// Reset zoom to 100%.
+    ZoomReset,
+    /// Close reader (or exit fullscreen).
+    CloseReader,
+}
+
+/// User-customizable keyboard shortcuts stored as normalized strings (e.g. `"ctrl-q"`, `"right"`).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
+pub(crate) struct Keybindings {
+    /// Quit application.
+    pub(crate) quit: String,
+    /// Open Settings.
+    pub(crate) open_settings: String,
+    /// Focus library search box.
+    pub(crate) search_library: String,
+    /// Next page in reader.
+    pub(crate) next_page: String,
+    /// Previous page in reader.
+    pub(crate) prev_page: String,
+    /// Jump to first page.
+    pub(crate) first_page: String,
+    /// Jump to last page.
+    pub(crate) last_page: String,
+    /// Toggle fullscreen in reader.
+    pub(crate) toggle_fullscreen: String,
+    /// Toggle HUD in reader.
+    pub(crate) toggle_hud: String,
+    /// Zoom in.
+    pub(crate) zoom_in: String,
+    /// Zoom out.
+    pub(crate) zoom_out: String,
+    /// Reset zoom.
+    pub(crate) zoom_reset: String,
+    /// Close reader.
+    pub(crate) close_reader: String,
+}
+
+impl Default for Keybindings {
+    fn default() -> Self {
+        Self {
+            quit: "ctrl-q".to_owned(),
+            open_settings: "ctrl-,".to_owned(),
+            search_library: "ctrl-k".to_owned(),
+            next_page: "right".to_owned(),
+            prev_page: "left".to_owned(),
+            first_page: "home".to_owned(),
+            last_page: "end".to_owned(),
+            toggle_fullscreen: "f".to_owned(),
+            toggle_hud: "h".to_owned(),
+            zoom_in: "=".to_owned(),
+            zoom_out: "-".to_owned(),
+            zoom_reset: "0".to_owned(),
+            close_reader: "escape".to_owned(),
         }
+    }
+}
+
+impl Keybindings {
+    /// Get the normalized binding string for `action`.
+    pub(crate) fn get(&self, action: ShortcutAction) -> &str {
+        match action {
+            ShortcutAction::Quit => &self.quit,
+            ShortcutAction::OpenSettings => &self.open_settings,
+            ShortcutAction::SearchLibrary => &self.search_library,
+            ShortcutAction::NextPage => &self.next_page,
+            ShortcutAction::PrevPage => &self.prev_page,
+            ShortcutAction::FirstPage => &self.first_page,
+            ShortcutAction::LastPage => &self.last_page,
+            ShortcutAction::ToggleFullscreen => &self.toggle_fullscreen,
+            ShortcutAction::ToggleHud => &self.toggle_hud,
+            ShortcutAction::ZoomIn => &self.zoom_in,
+            ShortcutAction::ZoomOut => &self.zoom_out,
+            ShortcutAction::ZoomReset => &self.zoom_reset,
+            ShortcutAction::CloseReader => &self.close_reader,
+        }
+    }
+
+    /// Update the binding string for `action`.
+    pub(crate) fn set(&mut self, action: ShortcutAction, binding: String) {
+        let slot = match action {
+            ShortcutAction::Quit => &mut self.quit,
+            ShortcutAction::OpenSettings => &mut self.open_settings,
+            ShortcutAction::SearchLibrary => &mut self.search_library,
+            ShortcutAction::NextPage => &mut self.next_page,
+            ShortcutAction::PrevPage => &mut self.prev_page,
+            ShortcutAction::FirstPage => &mut self.first_page,
+            ShortcutAction::LastPage => &mut self.last_page,
+            ShortcutAction::ToggleFullscreen => &mut self.toggle_fullscreen,
+            ShortcutAction::ToggleHud => &mut self.toggle_hud,
+            ShortcutAction::ZoomIn => &mut self.zoom_in,
+            ShortcutAction::ZoomOut => &mut self.zoom_out,
+            ShortcutAction::ZoomReset => &mut self.zoom_reset,
+            ShortcutAction::CloseReader => &mut self.close_reader,
+        };
+        *slot = binding;
+    }
+
+    /// Format a GPUI keystroke into a normalized shortcut string like `"ctrl-q"` or `"right"`.
+    pub(crate) fn format_keystroke(ks: &gpui::Keystroke) -> Option<String> {
+        let key = ks.key.to_lowercase();
+        if matches!(
+            key.as_str(),
+            "" | "control" | "shift" | "alt" | "platform" | "super" | "meta"
+        ) {
+            return None;
+        }
+        let mut parts = Vec::new();
+        if ks.modifiers.control {
+            parts.push("ctrl");
+        }
+        if ks.modifiers.alt {
+            parts.push("alt");
+        }
+        if ks.modifiers.shift {
+            parts.push("shift");
+        }
+        if ks.modifiers.platform {
+            parts.push("super");
+        }
+        parts.push(key.as_str());
+        Some(parts.join("-"))
+    }
+
+    /// True when `ks` matches the binding configured for `action`.
+    pub(crate) fn matches(&self, action: ShortcutAction, ks: &gpui::Keystroke) -> bool {
+        Self::format_keystroke(ks).is_some_and(|formatted| formatted == self.get(action))
+    }
+
+    /// Human-readable keycap label for a normalized binding string.
+    pub(crate) fn display(binding: &str) -> String {
+        binding
+            .split('-')
+            .map(|part| match part {
+                "ctrl" => "Ctrl".to_owned(),
+                "alt" => "Alt".to_owned(),
+                "shift" => "Shift".to_owned(),
+                "super" => "Super".to_owned(),
+                "right" => "→".to_owned(),
+                "left" => "←".to_owned(),
+                "up" => "↑".to_owned(),
+                "down" => "↓".to_owned(),
+                "escape" => "Esc".to_owned(),
+                "space" => "Space".to_owned(),
+                "home" => "Home".to_owned(),
+                "end" => "End".to_owned(),
+                "pageup" => "PgUp".to_owned(),
+                "pagedown" => "PgDn".to_owned(),
+                other if other.len() == 1 => other.to_uppercase(),
+                other => other.to_owned(),
+            })
+            .collect::<Vec<_>>()
+            .join(" + ")
     }
 }
 
@@ -130,6 +313,44 @@ pub(crate) enum Language {
     PtBr,
     /// Spanish.
     Es,
+    /// French.
+    Fr,
+    /// Italian.
+    It,
+    /// Russian.
+    Ru,
+    /// Simplified Chinese.
+    Zh,
+    /// Japanese.
+    Ja,
+}
+
+impl Language {
+    /// All supported UI languages in dropdown display order.
+    pub(crate) const ALL: &'static [Self] = &[
+        Self::En,
+        Self::PtBr,
+        Self::Es,
+        Self::Fr,
+        Self::It,
+        Self::Ru,
+        Self::Zh,
+        Self::Ja,
+    ];
+
+    /// Native display name shown in language selectors.
+    pub(crate) const fn native_label(self) -> &'static str {
+        match self {
+            Self::En => "English",
+            Self::PtBr => "Português (PT-BR)",
+            Self::Es => "Español (ES)",
+            Self::Fr => "Français",
+            Self::It => "Italiano",
+            Self::Ru => "Русский",
+            Self::Zh => "中文",
+            Self::Ja => "日本語",
+        }
+    }
 }
 
 /// Desktop-only preferences stored in `desktop_prefs.json`.
@@ -156,6 +377,12 @@ pub(crate) struct DesktopPrefs {
     pub(crate) onboarding_completed: bool,
     /// Check GitHub Releases on startup (PR-7).
     pub(crate) check_updates_on_startup: bool,
+    /// True while the sidebar Folders section is expanded.
+    pub(crate) folders_expanded: bool,
+    /// Last saved window position and size.
+    pub(crate) window_bounds: Option<SavedWindowBounds>,
+    /// Custom keyboard shortcuts.
+    pub(crate) keybindings: Keybindings,
 }
 
 impl Default for DesktopPrefs {
@@ -171,6 +398,9 @@ impl Default for DesktopPrefs {
             library_root: None,
             onboarding_completed: false,
             check_updates_on_startup: false,
+            folders_expanded: true,
+            window_bounds: None,
+            keybindings: Keybindings::default(),
         }
     }
 }

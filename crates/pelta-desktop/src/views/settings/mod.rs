@@ -3,6 +3,8 @@
 mod appearance;
 mod general;
 mod image;
+mod keyboard;
+mod language;
 mod reading;
 mod updates;
 
@@ -18,6 +20,7 @@ use crate::icons::icon;
 use crate::nav::SettingsSection;
 use crate::theme::ThemePalette;
 use crate::updates::UpdateStatus;
+use crate::views::sidebar::SIDEBAR_WIDTH;
 
 /// Whether a settings chip is the current choice.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -52,8 +55,19 @@ pub(crate) fn render(
         .text_color(rgb(palette.text))
         .track_focus(&app.settings_focus_handle(cx))
         .on_key_down(cx.listener(|this, event: &KeyDownEvent, _, cx| {
+            if this.recording_shortcut.is_some() {
+                this.capture_shortcut(event, cx);
+                return;
+            }
+            if this.handle_global_shortcut(event, cx) {
+                return;
+            }
             if event.keystroke.key.as_str() == "escape" {
-                this.show_library(cx);
+                if this.language_dropdown_open {
+                    this.close_language_dropdown(cx);
+                } else {
+                    this.show_library(cx);
+                }
             }
         }))
         .child(category_rail(app, palette, section, cx))
@@ -108,7 +122,7 @@ fn toast_banner(
                 .justify_center()
                 .rounded(px(6.0))
                 .cursor_pointer()
-                .hover(|style| style.bg(rgb(palette.surface_hover)))
+                .hover(move |style| style.bg(palette.sidebar_hover()))
                 .on_click(cx.listener(|this, _, _, cx| this.dismiss_settings_toast(cx)))
                 .child(icon(IconName::X, 14.0, palette.text_muted)),
         )
@@ -124,11 +138,11 @@ fn category_rail(
     let update_ready = matches!(app.update_status, UpdateStatus::Available { .. });
     let mut rail = div()
         .id("settings-rail")
-        .w(px(232.0))
+        .w(px(SIDEBAR_WIDTH))
         .h_full()
         .flex()
         .flex_col()
-        .gap(px(4.0))
+        .gap(px(2.0))
         .px(px(12.0))
         .py(px(16.0))
         .bg(rgb(palette.sidebar_bg))
@@ -137,21 +151,19 @@ fn category_rail(
         .child(
             div()
                 .id("settings-back")
-                .min_h(px(40.0))
-                .px(px(10.0))
+                .min_h(px(34.0))
+                .px(px(8.0))
                 .flex()
                 .items_center()
                 .gap(px(8.0))
-                .rounded(px(8.0))
+                .rounded(px(6.0))
+                .text_size(px(13.0))
+                .font_weight(FontWeight::NORMAL)
                 .cursor_pointer()
-                .hover(|style| style.bg(rgb(palette.surface_hover)))
+                .hover(move |style| style.bg(palette.sidebar_hover()))
                 .on_click(cx.listener(|this, _, _, cx| this.show_library(cx)))
-                .child(icon(IconName::ArrowLeft, 16.0, palette.text))
-                .child(
-                    div()
-                        .font_weight(FontWeight::MEDIUM)
-                        .child(t(lang, Key::SettingsBackToLibrary)),
-                ),
+                .child(icon(IconName::ArrowLeft, 14.0, palette.text))
+                .child(t(lang, Key::SettingsBackToLibrary)),
         )
         .child(
             div()
@@ -162,8 +174,8 @@ fn category_rail(
         )
         .child(
             div()
-                .px(px(10.0))
-                .pb(px(6.0))
+                .px(px(8.0))
+                .pb(px(4.0))
                 .text_xs()
                 .font_weight(FontWeight::SEMIBOLD)
                 .text_color(rgb(palette.text_muted))
@@ -193,6 +205,18 @@ fn category_rail(
             Key::SettingsAppearance,
             SettingsSection::Appearance,
             IconName::Palette,
+        ),
+        (
+            "settings-nav-language",
+            Key::SettingsLanguage,
+            SettingsSection::Language,
+            IconName::Globe,
+        ),
+        (
+            "settings-nav-keyboard",
+            Key::SettingsKeyboard,
+            SettingsSection::Keyboard,
+            IconName::Keyboard,
         ),
         (
             "settings-nav-updates",
@@ -240,44 +264,36 @@ fn rail_item(
     palette: ThemePalette,
     on_click: impl Fn(&gpui::ClickEvent, &mut gpui::Window, &mut gpui::App) + 'static,
 ) -> impl IntoElement {
-    let (bg, fg, icon_color, border) = match state {
-        ChipState::Active => (
-            palette.surface_elevated,
-            palette.text,
-            palette.accent_text,
-            palette.border,
-        ),
-        ChipState::Idle => (
-            palette.sidebar_bg,
-            palette.text,
-            palette.text_muted,
-            palette.sidebar_bg,
-        ),
+    let bg = match state {
+        ChipState::Active => palette.sidebar_active,
+        ChipState::Idle => palette.sidebar_bg,
     };
     let mut row = div()
         .id(id)
-        .min_h(px(38.0))
-        .px(px(10.0))
+        .min_h(px(34.0))
+        .px(px(8.0))
         .flex()
         .items_center()
-        .gap(px(10.0))
-        .rounded(px(8.0))
+        .gap(px(8.0))
+        .rounded(px(6.0))
         .bg(rgb(bg))
-        .text_sm()
-        .text_color(rgb(fg))
-        .border_1()
-        .border_color(rgb(border))
-        .font_weight(FontWeight::MEDIUM)
+        .text_size(px(13.0))
+        .text_color(rgb(palette.text))
+        .font_weight(if state == ChipState::Active {
+            FontWeight::BOLD
+        } else {
+            FontWeight::NORMAL
+        })
         .cursor_pointer()
-        .hover(|style| {
+        .hover(move |style| {
             if state == ChipState::Idle {
-                style.bg(rgb(palette.surface_hover))
+                style.bg(palette.sidebar_hover())
             } else {
                 style
             }
         })
         .on_click(on_click)
-        .child(icon(glyph, 16.0, icon_color))
+        .child(icon(glyph, 14.0, palette.text))
         .child(div().flex_1().min_w_0().truncate().child(label));
     if update_dot == UpdateBadge::Visible {
         row = row.child(
@@ -302,6 +318,8 @@ fn section_body(
         SettingsSection::Reading => reading::render(app, palette, cx).into_any_element(),
         SettingsSection::Image => image::render(app, palette, cx).into_any_element(),
         SettingsSection::Appearance => appearance::render(app, palette, cx).into_any_element(),
+        SettingsSection::Language => language::render(app, palette, cx).into_any_element(),
+        SettingsSection::Keyboard => keyboard::render(app, palette, cx).into_any_element(),
         SettingsSection::Updates => updates::render(app, palette, cx).into_any_element(),
     }
 }
@@ -366,57 +384,80 @@ pub(super) fn field_label(label: &'static str, palette: ThemePalette) -> impl In
         .child(label)
 }
 
-/// Horizontal wrap of choice chips.
-pub(super) fn chip_row() -> gpui::Div {
-    div().flex().flex_wrap().gap(px(8.0))
+/// Horizontal segmented-control track matching Figma `Pelta/SegmentedControl`.
+pub(super) fn segmented_control(palette: ThemePalette) -> gpui::Div {
+    div()
+        .flex()
+        .items_center()
+        .h(px(34.0))
+        .p(px(3.0))
+        .gap(px(2.0))
+        .rounded(px(7.0))
+        .bg(rgb(palette.segment_track))
 }
 
-/// One selectable chip with constant weight and refined hover/active contrast.
-pub(super) fn chip(
-    id: impl Into<SharedString>,
-    label: impl Into<SharedString>,
+/// One segment inside a [`segmented_control`].
+pub(super) fn segment_item(
+    id: &'static str,
+    label: &'static str,
     state: ChipState,
     palette: ThemePalette,
     on_click: impl Fn(&gpui::ClickEvent, &mut gpui::Window, &mut gpui::App) + 'static,
 ) -> impl IntoElement {
-    let (bg, fg, border) = match state {
-        ChipState::Active => (palette.accent, palette.accent_fg, palette.accent),
-        ChipState::Idle => (palette.surface_elevated, palette.text, palette.border),
-    };
-    div()
-        .id(id.into())
-        .min_h(px(36.0))
+    let base = div()
+        .id(id)
+        .h(px(28.0))
         .px(px(12.0))
-        .py(px(7.0))
         .flex()
         .items_center()
-        .rounded(px(8.0))
-        .bg(rgb(bg))
-        .text_sm()
-        .font_weight(FontWeight::MEDIUM)
-        .text_color(rgb(fg))
-        .border_1()
-        .border_color(rgb(border))
+        .rounded(px(5.0))
+        .text_size(px(12.5))
         .cursor_pointer()
-        .hover(|style| {
-            if state == ChipState::Idle {
-                style.bg(rgb(palette.surface_hover))
-            } else {
-                style.bg(rgb(palette.accent_hover))
-            }
-        })
-        .active(|style| {
-            if state == ChipState::Idle {
-                style.bg(rgb(palette.surface))
-            } else {
-                style.bg(rgb(palette.accent))
-            }
+        .on_click(on_click)
+        .child(label);
+    match state {
+        ChipState::Active => base
+            .bg(rgb(palette.surface_elevated))
+            .border_1()
+            .border_color(rgb(palette.border_subtle))
+            .font_weight(FontWeight::MEDIUM)
+            .text_color(rgb(palette.text)),
+        ChipState::Idle => base
+            .text_color(rgb(palette.text_muted))
+            .hover(|style| style.text_color(rgb(palette.text))),
+    }
+}
+
+/// Quiet ghost button with no border or background until hovered.
+pub(super) fn ghost_button(
+    id: &'static str,
+    label: impl Into<SharedString>,
+    palette: ThemePalette,
+    on_click: impl Fn(&gpui::ClickEvent, &mut gpui::Window, &mut gpui::App) + 'static,
+) -> impl IntoElement {
+    div()
+        .id(id)
+        .self_start()
+        .h(px(34.0))
+        .px(px(12.0))
+        .flex()
+        .items_center()
+        .justify_center()
+        .rounded(px(5.0))
+        .text_size(px(12.5))
+        .font_weight(FontWeight::MEDIUM)
+        .text_color(rgb(palette.text_muted))
+        .cursor_pointer()
+        .hover(move |style| {
+            style
+                .bg(palette.sidebar_hover())
+                .text_color(rgb(palette.text))
         })
         .on_click(on_click)
         .child(label.into())
 }
 
-/// Primary or secondary action button.
+/// Primary or secondary action button matching the Library toolbar standard.
 pub(super) fn action_button(
     id: &'static str,
     label: impl Into<SharedString>,
@@ -426,18 +467,19 @@ pub(super) fn action_button(
 ) -> impl IntoElement {
     let (bg, fg, border) = match kind {
         ActionKind::Primary => (palette.accent, palette.accent_fg, palette.accent),
-        ActionKind::Secondary => (palette.surface_elevated, palette.text, palette.border),
+        ActionKind::Secondary => (palette.surface, palette.text, palette.border),
     };
     div()
         .id(id)
         .self_start()
-        .min_h(px(38.0))
-        .px(px(14.0))
+        .h(px(34.0))
+        .px(px(12.0))
         .flex()
         .items_center()
-        .rounded(px(8.0))
+        .justify_center()
+        .rounded(px(5.0))
         .bg(rgb(bg))
-        .text_sm()
+        .text_size(px(12.5))
         .font_weight(FontWeight::MEDIUM)
         .text_color(rgb(fg))
         .border_1()
@@ -447,7 +489,7 @@ pub(super) fn action_button(
             if kind == ActionKind::Primary {
                 style.bg(rgb(palette.accent_hover))
             } else {
-                style.bg(rgb(palette.surface_hover))
+                style.bg(palette.sidebar_hover())
             }
         })
         .active(|style| {
@@ -497,7 +539,7 @@ pub(super) fn toggle_row(
         .justify_between()
         .gap(px(16.0))
         .cursor_pointer()
-        .hover(|style| style.bg(rgb(palette.surface_hover)))
+        .hover(move |style| style.bg(palette.sidebar_hover()))
         .on_click(on_click)
         .child(
             div()
@@ -550,21 +592,22 @@ pub(super) fn grouped_card(palette: ThemePalette) -> gpui::Div {
     div()
         .flex()
         .flex_col()
-        .rounded(px(12.0))
+        .rounded(px(8.0))
         .bg(rgb(palette.surface))
         .border_1()
         .border_color(rgb(palette.border))
         .overflow_hidden()
 }
 
-/// Padded content row inside a [`grouped_card`].
-pub(super) fn card_row() -> gpui::Div {
+/// Single horizontal label + control row inside a [`grouped_card`].
+pub(super) fn horizontal_row() -> gpui::Div {
     div()
-        .flex()
-        .flex_col()
-        .gap(px(10.0))
         .px(px(20.0))
         .py(px(16.0))
+        .flex()
+        .items_center()
+        .justify_between()
+        .gap(px(16.0))
 }
 
 /// Subtle hairline divider between sibling rows inside a [`grouped_card`].

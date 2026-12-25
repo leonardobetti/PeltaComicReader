@@ -12,8 +12,8 @@ use std::sync::Arc;
 
 use gpui::{
     deferred, div, prelude::*, px, rgb, rgba, Context, ExternalPaths, InteractiveElement,
-    IntoElement, KeyDownEvent, ParentElement, SharedString, StatefulInteractiveElement, Styled,
-    UniformListScrollHandle, Window,
+    IntoElement, KeyDownEvent, ParentElement, Render, SharedString, StatefulInteractiveElement,
+    Styled, UniformListScrollHandle, Window,
 };
 use gpui_kit::assets::IconName;
 use pelta_core::{
@@ -26,6 +26,39 @@ use crate::icons::icon;
 use crate::prefs::LibraryLayout;
 use crate::theme::ThemePalette;
 
+/// Payload carried while dragging a comic onto a sidebar folder.
+#[derive(Debug, Clone)]
+pub(crate) struct DraggedComic {
+    /// Relative path of the comic inside the library root.
+    pub(crate) rel_path: String,
+    /// Display title shown in the drag ghost.
+    pub(crate) title: String,
+}
+
+/// Compact pill painted under the cursor while dragging a comic.
+pub(crate) struct DragGhost {
+    /// Comic title.
+    pub(crate) title: String,
+    /// Active palette.
+    pub(crate) palette: ThemePalette,
+}
+
+impl Render for DragGhost {
+    fn render(&mut self, _window: &mut Window, _cx: &mut Context<'_, Self>) -> impl IntoElement {
+        div()
+            .px(px(10.0))
+            .py(px(6.0))
+            .rounded(px(6.0))
+            .bg(rgb(self.palette.surface_elevated))
+            .border_1()
+            .border_color(rgb(self.palette.accent))
+            .text_size(px(12.5))
+            .text_color(rgb(self.palette.text))
+            .shadow_lg()
+            .child(self.title.clone())
+    }
+}
+
 /// Which text field currently owns keyboard / IME input.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub(crate) enum InputTarget {
@@ -36,6 +69,8 @@ pub(crate) enum InputTarget {
     Search,
     /// New-folder dialog name.
     NewFolder,
+    /// Rename-folder dialog name.
+    RenameFolder,
     /// Move dialog custom folder name.
     MoveFolder,
 }
@@ -48,10 +83,21 @@ pub(crate) enum LibraryDialog {
     None,
     /// Create a folder in the current stack.
     NewFolder,
+    /// Rename an existing folder.
+    RenameFolder(RenameFolderDialog),
     /// Move one comic into another folder.
     Move(MoveDialog),
-    /// Confirm sending a comic to the system Trash.
+    /// Confirm sending a comic or folder to the system Trash.
     ConfirmTrash(ConfirmTrashDialog),
+}
+
+/// State for the Rename Folder overlay.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) struct RenameFolderDialog {
+    /// Current relative path of the folder.
+    pub(crate) rel_path: String,
+    /// Draft new folder name.
+    pub(crate) new_name: String,
 }
 
 /// State for the Move Comic overlay.
@@ -113,6 +159,8 @@ pub(crate) struct LibraryViewState {
     pub(crate) listed: bool,
     /// Comic id whose overflow menu is open, if any.
     pub(crate) open_card_menu: Option<i64>,
+    /// Folder relative path whose overflow menu is open, if any.
+    pub(crate) open_folder_menu: Option<String>,
     /// Persistent scroll handle for the virtualized grid view.
     pub(crate) grid_scroll: UniformListScrollHandle,
     /// Persistent scroll handle for the virtualized list view.
@@ -138,6 +186,7 @@ impl Default for LibraryViewState {
             input_target: InputTarget::None,
             listed: false,
             open_card_menu: None,
+            open_folder_menu: None,
             grid_scroll: UniformListScrollHandle::new(),
             list_scroll: UniformListScrollHandle::new(),
         }
@@ -151,6 +200,18 @@ impl LibraryViewState {
         self.new_folder_name.clear();
         self.input_target = InputTarget::NewFolder;
         self.open_card_menu = None;
+        self.open_folder_menu = None;
+    }
+
+    /// Open the Rename Folder dialog prefilled with `current_name`.
+    pub(crate) fn open_rename_folder(&mut self, rel_path: String, current_name: String) {
+        self.dialog = LibraryDialog::RenameFolder(RenameFolderDialog {
+            rel_path,
+            new_name: current_name,
+        });
+        self.input_target = InputTarget::RenameFolder;
+        self.open_card_menu = None;
+        self.open_folder_menu = None;
     }
 
     /// Open the Move dialog for `comic`.
@@ -176,6 +237,7 @@ impl LibraryViewState {
 
     /// Toggle the overflow menu for `comic_id`.
     pub(crate) fn toggle_card_menu(&mut self, comic_id: i64) {
+        self.open_folder_menu = None;
         self.open_card_menu = if self.open_card_menu == Some(comic_id) {
             None
         } else {
@@ -183,9 +245,20 @@ impl LibraryViewState {
         };
     }
 
-    /// Close any open comic overflow menu.
+    /// Toggle the overflow menu for folder `rel_path`.
+    pub(crate) fn toggle_folder_menu(&mut self, rel_path: String) {
+        self.open_card_menu = None;
+        self.open_folder_menu = if self.open_folder_menu.as_deref() == Some(rel_path.as_str()) {
+            None
+        } else {
+            Some(rel_path)
+        };
+    }
+
+    /// Close any open comic or folder overflow menu.
     pub(crate) fn close_card_menu(&mut self) {
         self.open_card_menu = None;
+        self.open_folder_menu = None;
     }
 
     /// Close any open dialog and return typing to the search box.
@@ -194,6 +267,7 @@ impl LibraryViewState {
         self.new_folder_name.clear();
         self.input_target = InputTarget::Search;
         self.open_card_menu = None;
+        self.open_folder_menu = None;
     }
 
     /// Mutable access to the text buffer for the active input.
@@ -202,6 +276,10 @@ impl LibraryViewState {
             InputTarget::None => None,
             InputTarget::Search => Some(&mut self.search_query),
             InputTarget::NewFolder => Some(&mut self.new_folder_name),
+            InputTarget::RenameFolder => match &mut self.dialog {
+                LibraryDialog::RenameFolder(dialog) => Some(&mut dialog.new_name),
+                _ => None,
+            },
             InputTarget::MoveFolder => match &mut self.dialog {
                 LibraryDialog::Move(dialog) => Some(&mut dialog.new_folder),
                 _ => None,
@@ -215,6 +293,10 @@ impl LibraryViewState {
             InputTarget::None => None,
             InputTarget::Search => Some(self.search_query.as_str()),
             InputTarget::NewFolder => Some(self.new_folder_name.as_str()),
+            InputTarget::RenameFolder => match &self.dialog {
+                LibraryDialog::RenameFolder(dialog) => Some(dialog.new_name.as_str()),
+                _ => None,
+            },
             InputTarget::MoveFolder => match &self.dialog {
                 LibraryDialog::Move(dialog) => Some(dialog.new_folder.as_str()),
                 _ => None,
@@ -361,16 +443,6 @@ pub(crate) fn visible_nodes(
     folders
         .into_iter()
         .chain(comics.into_iter().map(LibraryNode::Comic))
-        .collect()
-}
-
-/// Filter continue-reading comics by the live search query.
-pub(crate) fn visible_continue_reading(comics: &[ComicRecord], query: &str) -> Vec<ComicRecord> {
-    let needle = query.trim().to_lowercase();
-    comics
-        .iter()
-        .filter(|comic| needle.is_empty() || comic.title.to_lowercase().contains(&needle))
-        .cloned()
         .collect()
 }
 
@@ -531,28 +603,6 @@ pub(crate) fn supported_comic_paths(paths: &[PathBuf]) -> Vec<PathBuf> {
         .collect()
 }
 
-/// 1-based page label for a comic card badge.
-pub(crate) fn page_badge(
-    lang: crate::prefs::Language,
-    status: ReadStatus,
-    current_page: u32,
-    page_count: Option<u32>,
-) -> String {
-    match status {
-        ReadStatus::Unread => t(lang, Key::LibraryUnread).to_owned(),
-        ReadStatus::Finished => t(lang, Key::LibraryDone).to_owned(),
-        ReadStatus::Reading => match page_count {
-            Some(count) if count > 0 => format!(
-                "{} {}/{}",
-                t(lang, Key::LibraryPagePrefix),
-                current_page.saturating_add(1),
-                count
-            ),
-            _ => t(lang, Key::LibraryReading).to_owned(),
-        },
-    }
-}
-
 /// Progress fill in `0.0..=1.0` for a comic.
 pub(crate) fn progress_ratio(current_page: u32, page_count: Option<u32>) -> f32 {
     let Some(count) = page_count else {
@@ -577,25 +627,13 @@ pub(crate) fn render(
     let lang = app.prefs.language;
     let layout = app.prefs.library_layout;
     let has_root = app.library.is_some();
-    let show_continue = app.show_continue;
-    let visible: Arc<[LibraryNode]> = if show_continue {
-        visible_continue_reading(
-            &app.library_view.continue_reading,
-            &app.library_view.search_query,
-        )
-        .into_iter()
-        .map(LibraryNode::Comic)
-        .collect::<Vec<_>>()
-        .into()
-    } else {
-        visible_nodes(
-            &app.library_view.nodes,
-            &app.library_view.search_query,
-            app.library_view.sort,
-            app.library_view.filter.status,
-        )
-        .into()
-    };
+    let visible: Arc<[LibraryNode]> = visible_nodes(
+        &app.library_view.nodes,
+        &app.library_view.search_query,
+        app.library_view.sort,
+        app.library_view.filter.status,
+    )
+    .into();
     let empty = visible.is_empty();
     let scanning = app.library_view.is_scanning;
     let banner = app
@@ -605,7 +643,7 @@ pub(crate) fn render(
         .or_else(|| app.status.clone());
 
     let showing_empty = !has_root || (empty && !scanning);
-    let mut body = div().id("library-body").flex_1().min_h_0().px(px(24.0));
+    let mut body = div().id("library-body").flex_1().min_h_0().px(px(38.0));
     if showing_empty {
         body = body.overflow_y_scroll().pb(px(24.0));
     } else {
@@ -622,21 +660,13 @@ pub(crate) fn render(
             cx,
         ));
     } else if empty && !scanning {
-        let title = if show_continue {
-            t(lang, Key::LibraryContinueEmpty)
-        } else if !app.library_view.search_query.trim().is_empty() {
+        let title = if !app.library_view.search_query.trim().is_empty() {
             t(lang, Key::LibraryNoMatches)
         } else {
             t(lang, Key::LibraryEmptyTitle)
         };
-        let detail = if show_continue {
-            t(lang, Key::LibraryContinuePlaceholder)
-        } else {
-            t(lang, Key::LibraryEmptyBody)
-        };
-        let actions = if show_continue {
-            EmptyActions::Hide
-        } else if !app.library_view.search_query.trim().is_empty() {
+        let detail = t(lang, Key::LibraryEmptyBody);
+        let actions = if !app.library_view.search_query.trim().is_empty() {
             EmptyActions::ClearSearch
         } else {
             EmptyActions::Show
@@ -659,11 +689,13 @@ pub(crate) fn render(
             this.add_dropped_comics(paths.paths(), cx);
         }))
         .track_focus(&app.library_focus_handle(cx))
-        .on_key_down(cx.listener(|this, event: &KeyDownEvent, _, cx| {
-            this.on_library_key(event, cx);
+        .on_key_down(cx.listener(|this, event: &KeyDownEvent, window, cx| {
+            this.on_library_root_key(event, window, cx);
         }))
         .on_click(cx.listener(|this, _, _, cx| {
-            if this.library_view.open_card_menu.is_some() {
+            if this.library_view.open_card_menu.is_some()
+                || this.library_view.open_folder_menu.is_some()
+            {
                 this.close_card_menu(cx);
             }
         }))
@@ -671,7 +703,7 @@ pub(crate) fn render(
         .when_some(banner, |el, status| {
             el.child(
                 div()
-                    .px(px(24.0))
+                    .px(px(38.0))
                     .pb(px(8.0))
                     .text_sm()
                     .text_color(rgb(palette.danger))
@@ -689,8 +721,6 @@ pub(crate) fn render(
 enum EmptyActions {
     /// Show the call-to-action buttons.
     Show,
-    /// Hide the call-to-action buttons.
-    Hide,
     /// Search yielded no matches.
     ClearSearch,
 }
@@ -709,6 +739,19 @@ fn empty_state(
         .flex_col()
         .items_center()
         .gap(px(12.0))
+        .child(
+            div()
+                .w(px(52.0))
+                .h(px(52.0))
+                .flex()
+                .items_center()
+                .justify_center()
+                .rounded(px(12.0))
+                .bg(rgb(palette.surface))
+                .border_1()
+                .border_color(rgb(palette.border))
+                .child(icon(IconName::BookOpen, 24.0, palette.text_muted)),
+        )
         .child(
             div()
                 .text_xl()
@@ -917,6 +960,108 @@ pub(super) fn card_overflow_menu(
             }),
         ));
     deferred(menu).with_priority(1)
+}
+
+/// Floating Rename and Remove menu for a folder card, list row, or sidebar item.
+pub(crate) fn folder_overflow_menu(
+    rel_path: String,
+    name: String,
+    palette: ThemePalette,
+    lang: crate::prefs::Language,
+    cx: &mut Context<'_, PeltaApp>,
+) -> impl IntoElement {
+    let pop_id = SharedString::from(format!("folder-menu-pop-{rel_path}"));
+    let rename_id = SharedString::from(format!("folder-rename-{rel_path}"));
+    let trash_id = SharedString::from(format!("folder-trash-{rel_path}"));
+    let rename_rel = rel_path.clone();
+    let rename_name = name.clone();
+    let trash_rel = rel_path;
+    let trash_name = name;
+    let menu = div()
+        .id(pop_id)
+        .occlude()
+        .absolute()
+        .top(px(38.0))
+        .right(px(6.0))
+        .w(px(176.0))
+        .flex()
+        .flex_col()
+        .p(px(4.0))
+        .rounded(px(8.0))
+        .bg(rgb(palette.surface_elevated))
+        .border_1()
+        .border_color(rgb(palette.border))
+        .shadow_lg()
+        .on_click(cx.listener(|_, _, _, cx| cx.stop_propagation()))
+        .on_mouse_down(
+            gpui::MouseButton::Left,
+            cx.listener(|_, _, _, cx| cx.stop_propagation()),
+        )
+        .child(menu_row(
+            rename_id,
+            IconName::Folder,
+            t(lang, Key::LibraryRename),
+            palette.text,
+            palette,
+            cx.listener(move |this, _, window, cx| {
+                cx.stop_propagation();
+                this.open_rename_folder_dialog(rename_rel.clone(), rename_name.clone(), window, cx);
+            }),
+        ))
+        .child(
+            div()
+                .h(px(1.0))
+                .w_full()
+                .my(px(4.0))
+                .bg(rgb(palette.border_subtle)),
+        )
+        .child(menu_row(
+            trash_id,
+            IconName::Trash,
+            t(lang, Key::LibraryTrash),
+            palette.danger,
+            palette,
+            cx.listener(move |this, _, window, cx| {
+                cx.stop_propagation();
+                this.open_trash_dialog(trash_rel.clone(), trash_name.clone(), window, cx);
+            }),
+        ));
+    deferred(menu).with_priority(1)
+}
+
+/// Overflow button positioned over a folder card cover.
+pub(super) fn folder_ellipsis_button(
+    id: SharedString,
+    rel_path: String,
+    menu: OverflowMenu,
+    cx: &mut Context<'_, PeltaApp>,
+) -> impl IntoElement {
+    let scrim = if menu == OverflowMenu::Open {
+        rgba(0x0000_00cc)
+    } else {
+        rgba(0x0000_0088)
+    };
+    div()
+        .id(id)
+        .absolute()
+        .top(px(6.0))
+        .right(px(12.0))
+        .w(px(30.0))
+        .h(px(30.0))
+        .flex()
+        .items_center()
+        .justify_center()
+        .rounded(px(6.0))
+        .bg(scrim)
+        .border_1()
+        .border_color(rgba(0xffff_ff28))
+        .cursor_pointer()
+        .hover(|style| style.bg(rgba(0x0000_00cc)))
+        .on_click(cx.listener(move |this, _, window, cx| {
+            cx.stop_propagation();
+            this.toggle_folder_menu(rel_path.clone(), window, cx);
+        }))
+        .child(icon(IconName::Ellipsis, 15.0, 0x00ff_ffff))
 }
 
 fn menu_row(

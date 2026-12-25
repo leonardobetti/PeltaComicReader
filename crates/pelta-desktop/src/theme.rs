@@ -17,6 +17,10 @@ pub(crate) struct ThemePalette {
     pub(crate) surface_hover: u32,
     /// Sidebar background.
     pub(crate) sidebar_bg: u32,
+    /// Active / selected sidebar and settings rail item fill.
+    pub(crate) sidebar_active: u32,
+    /// Segmented control track fill.
+    pub(crate) segment_track: u32,
     /// Hairline borders.
     pub(crate) border: u32,
     /// Subtle inner divider inside grouped cards.
@@ -41,6 +45,13 @@ pub(crate) struct ThemePalette {
     pub(crate) progress_track: u32,
     /// Progress fill.
     pub(crate) progress_fill: u32,
+}
+
+impl ThemePalette {
+    /// Sidebar/rail hover fill: 50% opacity of the selected-item fill.
+    pub(crate) fn sidebar_hover(self) -> gpui::Rgba {
+        gpui::rgba((self.sidebar_active << 8) | 0x80)
+    }
 }
 
 /// True when the resolved appearance is a dark palette.
@@ -114,6 +125,8 @@ fn base_palette(preset: PalettePreset, appearance: Appearance) -> ThemePalette {
             surface_elevated: 0x00ff_ffff,
             surface_hover: 0x00f3_e6d4,
             sidebar_bg: 0x00ef_e4d4,
+            sidebar_active: 0x00e6_dac8,
+            segment_track: 0x00e6_dccb,
             border: 0x00dd_d0be,
             border_subtle: 0x00eb_e0d0,
             toggle_off_track: 0x00d8_cbb8,
@@ -134,6 +147,8 @@ fn base_palette(preset: PalettePreset, appearance: Appearance) -> ThemePalette {
                 surface_elevated: 0x0022_2630,
                 surface_hover: 0x0024_2834,
                 sidebar_bg: 0x000e_1016,
+                sidebar_active: 0x0022_2630,
+                segment_track: 0x000f_1117,
                 border: 0x002c_3140,
                 border_subtle: 0x0023_2734,
                 toggle_off_track: 0x0035_3b4d,
@@ -154,6 +169,8 @@ fn base_palette(preset: PalettePreset, appearance: Appearance) -> ThemePalette {
             surface_elevated: 0x0016_1616,
             surface_hover: 0x0018_181c,
             sidebar_bg: 0x000a_0b0f,
+            sidebar_active: 0x0018_181c,
+            segment_track: 0x000c_0c0e,
             border: 0x0024_2424,
             border_subtle: 0x001c_1c1e,
             toggle_off_track: 0x002c_2c30,
@@ -173,7 +190,9 @@ fn base_palette(preset: PalettePreset, appearance: Appearance) -> ThemePalette {
             surface: 0x00fb_faf8,
             surface_elevated: 0x00ff_ffff,
             surface_hover: 0x00f0_eee8,
-            sidebar_bg: 0x00ee_ece7,
+            sidebar_bg: 0x00ef_eff0,
+            sidebar_active: 0x00e1_e1e2,
+            segment_track: 0x00e6_e6e8,
             border: 0x00d8_d4cc,
             border_subtle: 0x00e8_e5de,
             toggle_off_track: 0x00d4_d0c8,

@@ -8,14 +8,16 @@ use gpui::{
     InteractiveElement, IntoElement, ObjectFit, ParentElement, SharedString,
     StatefulInteractiveElement, Styled,
 };
-use pelta_core::{ComicRecord, FolderSummary, LibraryNode};
+use pelta_core::{ComicRecord, FolderSummary, LibraryNode, ReadStatus};
 
 use super::{
-    card_overflow_menu, comic_list_metadata, list_ellipsis_button, page_badge, progress_ratio,
+    card_overflow_menu, comic_list_metadata, folder_overflow_menu, list_ellipsis_button,
+    progress_ratio, DragGhost, DraggedComic,
 };
 use crate::app::PeltaApp;
-use crate::icons::tabular_nums;
+use crate::icons::{icon, tabular_nums};
 use crate::theme::ThemePalette;
+use gpui_kit::assets::IconName;
 
 const LIST_ROW_HEIGHT: f32 = 74.0;
 const LIST_ROW_GAP: f32 = 8.0;
@@ -39,7 +41,7 @@ pub(crate) fn render(
                 };
                 let row: AnyElement = match node {
                     LibraryNode::Folder(folder) => {
-                        folder_row(folder, palette, cx).into_any_element()
+                        folder_row(this, folder, palette, cx).into_any_element()
                     }
                     LibraryNode::Comic(comic) => {
                         comic_row(this, comic, palette, cx).into_any_element()
@@ -56,16 +58,22 @@ pub(crate) fn render(
 }
 
 fn folder_row(
+    app: &PeltaApp,
     folder: &FolderSummary,
     palette: ThemePalette,
     cx: &mut Context<'_, PeltaApp>,
 ) -> impl IntoElement {
+    let lang = app.prefs.language;
     let rel = folder.rel_path.clone();
+    let menu_rel = folder.rel_path.clone();
+    let name = folder.name.clone();
+    let menu_open = app.library_view.open_folder_menu.as_deref() == Some(folder.rel_path.as_str());
     div()
         .id(SharedString::from(format!(
             "list-stack-{}",
             folder.rel_path
         )))
+        .relative()
         .h(px(LIST_ROW_HEIGHT))
         .w_full()
         .flex()
@@ -80,6 +88,7 @@ fn folder_row(
         .cursor_pointer()
         .hover(|style| style.bg(rgb(palette.surface_hover)))
         .on_click(cx.listener(move |this, _, _, cx| {
+            this.close_card_menu(cx);
             this.show_folder(rel.clone(), cx);
         }))
         .child(thumb_placeholder(palette))
@@ -111,6 +120,39 @@ fn folder_row(
                 .font_features(tabular_nums())
                 .child(folder.item_count.to_string()),
         )
+        .child(
+            div()
+                .relative()
+                .child(
+                    div()
+                        .id(SharedString::from(format!(
+                            "list-folder-menu-{}",
+                            folder.rel_path
+                        )))
+                        .w(px(30.0))
+                        .h(px(30.0))
+                        .flex()
+                        .items_center()
+                        .justify_center()
+                        .rounded(px(6.0))
+                        .cursor_pointer()
+                        .hover(move |style| style.bg(palette.sidebar_hover()))
+                        .on_click(cx.listener(move |this, _, window, cx| {
+                            cx.stop_propagation();
+                            this.toggle_folder_menu(menu_rel.clone(), window, cx);
+                        }))
+                        .child(icon(IconName::Ellipsis, 15.0, palette.text_muted)),
+                )
+                .when(menu_open, |el| {
+                    el.child(folder_overflow_menu(
+                        folder.rel_path.clone(),
+                        name.clone(),
+                        palette,
+                        lang,
+                        cx,
+                    ))
+                }),
+        )
 }
 
 fn comic_row(
@@ -123,7 +165,6 @@ fn comic_row(
     let comic_id = comic.id;
     let path = app.comic_abs_path(comic);
     let thumb = app.library_view.thumb_paths.get(&comic.id).cloned();
-    let badge = page_badge(lang, comic.status, comic.current_page, comic.page_count);
     let ratio = progress_ratio(comic.current_page, comic.page_count);
     let rel = comic.rel_path.clone();
     let title = comic.title.clone();
@@ -135,6 +176,10 @@ fn comic_row(
         None => format!("{folder} · {}", comic.format.to_uppercase()),
     };
     let menu_open = app.library_view.open_card_menu == Some(comic_id);
+    let drag_payload = DraggedComic {
+        rel_path: rel.clone(),
+        title: title.clone(),
+    };
     div()
         .id(SharedString::from(format!("list-comic-{comic_id}")))
         .relative()
@@ -150,6 +195,12 @@ fn comic_row(
         .border_1()
         .border_color(rgb(palette.border))
         .hover(|style| style.bg(rgb(palette.surface_hover)))
+        .on_drag(drag_payload, move |dragged, _, _, cx| {
+            cx.new(|_| DragGhost {
+                title: dragged.title.clone(),
+                palette,
+            })
+        })
         .child(
             div()
                 .id(SharedString::from(format!("list-open-{comic_id}")))
@@ -184,14 +235,9 @@ fn comic_row(
                                 .truncate()
                                 .child(meta_line),
                         )
-                        .child(progress_track(ratio, palette)),
-                )
-                .child(
-                    div()
-                        .text_sm()
-                        .text_color(rgb(palette.text_muted))
-                        .font_features(tabular_nums())
-                        .child(badge),
+                        .when(status == ReadStatus::Reading, |el| {
+                            el.child(progress_track(ratio, palette))
+                        }),
                 ),
         )
         .child(
@@ -229,7 +275,7 @@ fn list_thumb(
     let mut face = div()
         .w(px(36.0))
         .h(px(52.0))
-        .rounded(px(4.0))
+        .rounded(px(2.0))
         .overflow_hidden()
         .bg(rgb(palette.sidebar_bg))
         .border_1()
@@ -254,7 +300,7 @@ fn thumb_placeholder(palette: ThemePalette) -> impl IntoElement {
     div()
         .w(px(36.0))
         .h(px(52.0))
-        .rounded(px(4.0))
+        .rounded(px(2.0))
         .bg(rgb(palette.sidebar_bg))
         .border_1()
         .border_color(rgb(palette.border))

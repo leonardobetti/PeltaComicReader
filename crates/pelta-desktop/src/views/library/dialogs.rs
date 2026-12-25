@@ -33,6 +33,7 @@ pub(crate) fn render(
         .on_click(cx.listener(|this, _, _, cx| this.cancel_library_dialog(cx)))
         .child(match &app.library_view.dialog {
             LibraryDialog::NewFolder => new_folder_dialog(app, palette, cx),
+            LibraryDialog::RenameFolder(_) => rename_folder_dialog(app, palette, cx),
             LibraryDialog::Move(_) => move_dialog(app, palette, cx),
             LibraryDialog::ConfirmTrash(_) => trash_dialog(app, palette, cx),
             LibraryDialog::None => div().into_any_element(),
@@ -48,10 +49,11 @@ fn panel(palette: ThemePalette, cx: &mut Context<'_, PeltaApp>) -> gpui::Statefu
         .flex_col()
         .gap(px(12.0))
         .p(px(20.0))
-        .rounded(px(16.0))
+        .rounded(px(10.0))
         .bg(rgb(palette.surface_elevated))
         .border_1()
         .border_color(rgb(palette.border))
+        .shadow_lg()
         .on_click(cx.listener(|_, _, _, cx| {
             cx.stop_propagation();
         }))
@@ -115,6 +117,72 @@ fn new_folder_dialog(
                     palette,
                     ButtonKind::Primary,
                     cx.listener(|this, _, _, cx| this.confirm_new_folder(cx)),
+                )),
+        )
+        .into_any_element()
+}
+
+fn rename_folder_dialog(
+    app: &PeltaApp,
+    palette: ThemePalette,
+    cx: &mut Context<'_, PeltaApp>,
+) -> AnyElement {
+    let lang = app.prefs.language;
+    let LibraryDialog::RenameFolder(dialog) = &app.library_view.dialog else {
+        return panel(palette, cx).into_any_element();
+    };
+    let name = dialog.new_name.clone();
+    let tone = if name.is_empty() {
+        TextTone::Muted
+    } else {
+        TextTone::Normal
+    };
+    let display = if name.is_empty() {
+        t(lang, Key::LibraryRenameFolderPlaceholder).to_owned()
+    } else {
+        name
+    };
+    let focus_state = if app.library_view.input_target == InputTarget::RenameFolder {
+        FieldFocus::Active
+    } else {
+        FieldFocus::Idle
+    };
+    panel(palette, cx)
+        .child(
+            div()
+                .text_lg()
+                .font_weight(FontWeight::SEMIBOLD)
+                .child(t(lang, Key::LibraryRename)),
+        )
+        .child(text_field(TextField {
+            id: "rename-folder-name",
+            display,
+            tone,
+            palette,
+            focus: app.dialog_focus(cx),
+            focus_state,
+            view: cx.entity(),
+            on_click: cx.listener(|this, _, window, cx| this.focus_dialog_input(window, cx)),
+            on_key: cx.listener(|this, event, _, cx| this.on_library_key(event, cx)),
+        }))
+        .child(
+            div()
+                .flex()
+                .justify_end()
+                .gap(px(8.0))
+                .child(action_button(
+                    "rename-folder-cancel",
+                    t(lang, Key::LibraryCancel),
+                    palette,
+                    ButtonKind::Secondary,
+                    cx.listener(|this, _, _, cx| this.cancel_library_dialog(cx)),
+                ))
+                .child(action_button(
+                    "rename-folder-confirm",
+                    t(lang, Key::LibraryRename),
+                    palette,
+                    ButtonKind::Primary,
+                    cx.listener(|this, _, _, cx| this.confirm_rename_folder(cx)),
                 )),
         )
         .into_any_element()

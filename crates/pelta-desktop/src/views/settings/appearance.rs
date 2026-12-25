@@ -6,12 +6,12 @@ use gpui::{
 };
 
 use super::{
-    card_row, chip, chip_row, field_label, grouped_card, row_divider, section_group, section_intro,
-    ChipState,
+    field_label, grouped_card, horizontal_row, row_divider, section_group, section_intro,
+    segment_item, segmented_control, ChipState,
 };
 use crate::app::PeltaApp;
 use crate::i18n::{t, Key};
-use crate::prefs::{AccentColor, Density, NamedAccent, PalettePreset, ThemeMode};
+use crate::prefs::{AccentColor, NamedAccent, PalettePreset, ThemeMode};
 use crate::theme::ThemePalette;
 
 /// Render Appearance settings.
@@ -34,43 +34,48 @@ pub(super) fn render(
             t(lang, Key::SettingsGroupTheme),
             grouped_card(palette)
                 .child(
-                    card_row()
+                    horizontal_row()
                         .child(field_label(t(lang, Key::SettingsThemeMode), palette))
                         .child(
-                            chip_row()
-                                .child(theme_chip(
+                            segmented_control(palette)
+                                .child(segment_item(
                                     "settings-theme-light",
-                                    ThemeMode::Light,
                                     t(lang, Key::SettingsThemeLight),
-                                    app,
+                                    if app.prefs.theme_mode == ThemeMode::Light {
+                                        ChipState::Active
+                                    } else {
+                                        ChipState::Idle
+                                    },
                                     palette,
-                                    cx,
+                                    cx.listener(|this, _, _, cx| {
+                                        this.set_theme_mode(ThemeMode::Light, cx);
+                                    }),
                                 ))
-                                .child(theme_chip(
+                                .child(segment_item(
                                     "settings-theme-dark",
-                                    ThemeMode::Dark,
                                     t(lang, Key::SettingsThemeDark),
-                                    app,
+                                    if app.prefs.theme_mode == ThemeMode::Dark {
+                                        ChipState::Active
+                                    } else {
+                                        ChipState::Idle
+                                    },
                                     palette,
-                                    cx,
-                                ))
-                                .child(theme_chip(
-                                    "settings-theme-system",
-                                    ThemeMode::System,
-                                    t(lang, Key::SettingsThemeSystem),
-                                    app,
-                                    palette,
-                                    cx,
+                                    cx.listener(|this, _, _, cx| {
+                                        this.set_theme_mode(ThemeMode::Dark, cx);
+                                    }),
                                 )),
                         ),
                 )
                 .child(row_divider(palette))
                 .child(
-                    card_row()
+                    horizontal_row()
                         .child(field_label(t(lang, Key::SettingsLightPalettes), palette))
                         .child(
-                            chip_row()
-                                .child(light_preset_chip(
+                            div()
+                                .flex()
+                                .items_center()
+                                .gap(px(8.0))
+                                .child(light_preset_pill(
                                     "settings-preset-paper",
                                     PalettePreset::Paper,
                                     t(lang, Key::SettingsPalettePaper),
@@ -79,7 +84,7 @@ pub(super) fn render(
                                     palette,
                                     cx,
                                 ))
-                                .child(light_preset_chip(
+                                .child(light_preset_pill(
                                     "settings-preset-warm",
                                     PalettePreset::Warm,
                                     t(lang, Key::SettingsPaletteWarm),
@@ -92,11 +97,14 @@ pub(super) fn render(
                 )
                 .child(row_divider(palette))
                 .child(
-                    card_row()
+                    horizontal_row()
                         .child(field_label(t(lang, Key::SettingsDarkPalettes), palette))
                         .child(
-                            chip_row()
-                                .child(dark_preset_chip(
+                            div()
+                                .flex()
+                                .items_center()
+                                .gap(px(8.0))
+                                .child(dark_preset_pill(
                                     "settings-preset-night",
                                     PalettePreset::Night,
                                     t(lang, Key::SettingsPaletteNight),
@@ -105,7 +113,7 @@ pub(super) fn render(
                                     palette,
                                     cx,
                                 ))
-                                .child(dark_preset_chip(
+                                .child(dark_preset_pill(
                                     "settings-preset-oled",
                                     PalettePreset::Oled,
                                     t(lang, Key::SettingsPaletteOled),
@@ -122,78 +130,44 @@ pub(super) fn render(
             t(lang, Key::SettingsGroupInterface),
             grouped_card(palette)
                 .child(
-                    card_row()
+                    horizontal_row()
                         .child(field_label(t(lang, Key::SettingsAccent), palette))
                         .child(
-                            chip_row()
-                                .child(accent_chip(
+                            div()
+                                .flex()
+                                .items_center()
+                                .gap(px(8.0))
+                                .child(accent_circle(
                                     "settings-accent-cobalt",
                                     NamedAccent::Cobalt,
-                                    t(lang, Key::SettingsAccentCobalt),
                                     app,
                                     palette,
                                     cx,
                                 ))
-                                .child(accent_chip(
+                                .child(accent_circle(
                                     "settings-accent-coral",
                                     NamedAccent::Coral,
-                                    t(lang, Key::SettingsAccentCoral),
                                     app,
                                     palette,
                                     cx,
                                 ))
-                                .child(accent_chip(
+                                .child(accent_circle(
                                     "settings-accent-emerald",
                                     NamedAccent::Emerald,
-                                    t(lang, Key::SettingsAccentEmerald),
                                     app,
                                     palette,
                                     cx,
                                 ))
-                                .child(accent_chip(
+                                .child(accent_circle(
                                     "settings-accent-amber",
                                     NamedAccent::Amber,
-                                    t(lang, Key::SettingsAccentAmber),
                                     app,
                                     palette,
                                     cx,
                                 ))
-                                .child(accent_chip(
+                                .child(accent_circle(
                                     "settings-accent-violet",
                                     NamedAccent::Violet,
-                                    t(lang, Key::SettingsAccentViolet),
-                                    app,
-                                    palette,
-                                    cx,
-                                )),
-                        ),
-                )
-                .child(row_divider(palette))
-                .child(
-                    card_row()
-                        .child(field_label(t(lang, Key::SettingsDensity), palette))
-                        .child(
-                            chip_row()
-                                .child(density_chip(
-                                    "settings-density-compact",
-                                    Density::Compact,
-                                    t(lang, Key::SettingsDensityCompact),
-                                    app,
-                                    palette,
-                                    cx,
-                                ))
-                                .child(density_chip(
-                                    "settings-density-normal",
-                                    Density::Normal,
-                                    t(lang, Key::SettingsDensityNormal),
-                                    app,
-                                    palette,
-                                    cx,
-                                ))
-                                .child(density_chip(
-                                    "settings-density-comfortable",
-                                    Density::Comfortable,
-                                    t(lang, Key::SettingsDensityComfortable),
                                     app,
                                     palette,
                                     cx,
@@ -204,29 +178,7 @@ pub(super) fn render(
         ))
 }
 
-fn theme_chip(
-    id: &'static str,
-    mode: ThemeMode,
-    label: &'static str,
-    app: &PeltaApp,
-    palette: ThemePalette,
-    cx: &mut Context<'_, PeltaApp>,
-) -> AnyElement {
-    chip(
-        id,
-        label,
-        if app.prefs.theme_mode == mode {
-            ChipState::Active
-        } else {
-            ChipState::Idle
-        },
-        palette,
-        cx.listener(move |this, _, _, cx| this.set_theme_mode(mode, cx)),
-    )
-    .into_any_element()
-}
-
-fn light_preset_chip(
+fn light_preset_pill(
     id: &'static str,
     preset: PalettePreset,
     label: &'static str,
@@ -235,7 +187,7 @@ fn light_preset_chip(
     palette: ThemePalette,
     cx: &mut Context<'_, PeltaApp>,
 ) -> AnyElement {
-    preset_chip(
+    preset_pill(
         id,
         label,
         swatch,
@@ -250,7 +202,7 @@ fn light_preset_chip(
     .into_any_element()
 }
 
-fn dark_preset_chip(
+fn dark_preset_pill(
     id: &'static str,
     preset: PalettePreset,
     label: &'static str,
@@ -259,7 +211,7 @@ fn dark_preset_chip(
     palette: ThemePalette,
     cx: &mut Context<'_, PeltaApp>,
 ) -> AnyElement {
-    preset_chip(
+    preset_pill(
         id,
         label,
         swatch,
@@ -274,7 +226,7 @@ fn dark_preset_chip(
     .into_any_element()
 }
 
-fn preset_chip(
+fn preset_pill(
     id: &'static str,
     label: &'static str,
     swatch: u32,
@@ -282,46 +234,32 @@ fn preset_chip(
     palette: ThemePalette,
     on_click: impl Fn(&gpui::ClickEvent, &mut gpui::Window, &mut gpui::App) + 'static,
 ) -> impl IntoElement {
-    let (bg, fg, border) = match state {
-        ChipState::Active => (palette.accent, palette.accent_fg, palette.accent),
-        ChipState::Idle => (palette.surface_elevated, palette.text, palette.border),
+    let border = match state {
+        ChipState::Active => palette.accent,
+        ChipState::Idle => palette.border,
     };
     div()
         .id(id)
-        .min_h(px(36.0))
+        .h(px(32.0))
+        .px(px(10.0))
         .flex()
         .items_center()
         .gap(px(8.0))
-        .px(px(12.0))
-        .py(px(7.0))
-        .rounded(px(8.0))
-        .bg(rgb(bg))
+        .rounded(px(5.0))
+        .bg(rgb(palette.surface_elevated))
         .text_sm()
         .font_weight(FontWeight::MEDIUM)
-        .text_color(rgb(fg))
+        .text_color(rgb(palette.text))
         .border_1()
         .border_color(rgb(border))
         .cursor_pointer()
-        .hover(|style| {
-            if state == ChipState::Idle {
-                style.bg(rgb(palette.surface_hover))
-            } else {
-                style.bg(rgb(palette.accent_hover))
-            }
-        })
-        .active(|style| {
-            if state == ChipState::Idle {
-                style.bg(rgb(palette.surface))
-            } else {
-                style.bg(rgb(palette.accent))
-            }
-        })
+        .hover(move |style| style.bg(palette.sidebar_hover()))
         .on_click(on_click)
         .child(
             div()
-                .w(px(14.0))
-                .h(px(14.0))
-                .rounded(px(4.0))
+                .w(px(12.0))
+                .h(px(12.0))
+                .rounded(px(3.0))
                 .bg(rgb(swatch))
                 .border_1()
                 .border_color(rgb(palette.border)),
@@ -329,49 +267,41 @@ fn preset_chip(
         .child(label)
 }
 
-fn accent_chip(
+fn accent_circle(
     id: &'static str,
     accent: NamedAccent,
-    label: &'static str,
     app: &PeltaApp,
     palette: ThemePalette,
     cx: &mut Context<'_, PeltaApp>,
 ) -> AnyElement {
     let selected = matches!(&app.prefs.accent, AccentColor::Named(current) if *current == accent);
     let swatch = AccentColor::Named(accent).rgb();
-    preset_chip(
-        id,
-        label,
-        swatch,
-        if selected {
-            ChipState::Active
-        } else {
-            ChipState::Idle
-        },
-        palette,
-        cx.listener(move |this, _, _, cx| this.set_named_accent(accent, cx)),
-    )
-    .into_any_element()
-}
-
-fn density_chip(
-    id: &'static str,
-    density: Density,
-    label: &'static str,
-    app: &PeltaApp,
-    palette: ThemePalette,
-    cx: &mut Context<'_, PeltaApp>,
-) -> AnyElement {
-    chip(
-        id,
-        label,
-        if app.prefs.density == density {
-            ChipState::Active
-        } else {
-            ChipState::Idle
-        },
-        palette,
-        cx.listener(move |this, _, _, cx| this.set_density(density, cx)),
-    )
-    .into_any_element()
+    let ring_color = if selected { swatch } else { palette.surface };
+    div()
+        .id(id)
+        .w(px(26.0))
+        .h(px(26.0))
+        .rounded(px(999.0))
+        .border_2()
+        .border_color(rgb(ring_color))
+        .flex()
+        .items_center()
+        .justify_center()
+        .cursor_pointer()
+        .hover(move |style| {
+            if selected {
+                style
+            } else {
+                style.border_color(rgb(palette.border))
+            }
+        })
+        .on_click(cx.listener(move |this, _, _, cx| this.set_named_accent(accent, cx)))
+        .child(
+            div()
+                .w(px(18.0))
+                .h(px(18.0))
+                .rounded(px(999.0))
+                .bg(rgb(swatch)),
+        )
+        .into_any_element()
 }

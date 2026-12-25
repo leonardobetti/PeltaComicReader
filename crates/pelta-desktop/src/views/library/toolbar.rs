@@ -66,7 +66,7 @@ pub(crate) fn render(
         .flex()
         .flex_col()
         .gap(px(12.0))
-        .px(px(24.0))
+        .px(px(38.0))
         .pt(px(20.0))
         .pb(px(12.0))
         .child(crumb_row)
@@ -80,32 +80,24 @@ pub(crate) fn render(
                 .child(
                     div()
                         .w(px(220.0))
-                        .h(px(40.0))
+                        .h(px(34.0))
                         .flex()
                         .items_center()
                         .overflow_hidden()
-                        .text_sm()
+                        .text_size(px(12.5))
                         .text_color(rgb(palette.accent_text))
                         .child(scanning_label),
                 )
                 .child(div().flex_1())
-                .child(
-                    div()
-                        .id("tb-new-folder")
-                        .h(px(40.0))
-                        .px(px(12.0))
-                        .flex()
-                        .items_center()
-                        .rounded(px(8.0))
-                        .text_sm()
-                        .text_color(rgb(palette.text_muted))
-                        .cursor_pointer()
-                        .hover(|style| style.bg(rgb(palette.surface_hover)))
-                        .on_click(cx.listener(|this, _, window, cx| {
-                            this.open_new_folder_dialog(window, cx);
-                        }))
-                        .child(t(lang, Key::LibraryNewFolder)),
-                )
+                .child(action_button(
+                    "tb-new-folder",
+                    t(lang, Key::LibraryNewFolder),
+                    palette,
+                    ButtonKind::Secondary,
+                    cx.listener(|this, _, window, cx| {
+                        this.open_new_folder_dialog(window, cx);
+                    }),
+                ))
                 .child(add_comics_button(lang, palette, cx)),
         )
 }
@@ -146,7 +138,7 @@ pub(crate) fn action_button(
     palette: ThemePalette,
     kind: ButtonKind,
     on_click: impl Fn(&gpui::ClickEvent, &mut Window, &mut gpui::App) + 'static,
-) -> impl IntoElement {
+) -> gpui::Stateful<gpui::Div> {
     let (bg, fg, border) = match kind {
         ButtonKind::Primary => (palette.accent, palette.accent_fg, palette.accent),
         ButtonKind::Secondary => (palette.surface, palette.text, palette.border),
@@ -158,16 +150,24 @@ pub(crate) fn action_button(
     };
     div()
         .id(id)
-        .h(px(40.0))
+        .h(px(34.0))
         .px(px(12.0))
         .flex()
         .items_center()
-        .rounded(px(8.0))
+        .justify_center()
+        .rounded(px(5.0))
         .bg(rgb(bg))
+        .text_size(px(12.5))
+        .font_weight(FontWeight::MEDIUM)
         .text_color(rgb(fg))
         .border_1()
         .border_color(rgb(border))
         .cursor_pointer()
+        .hover(move |style| match kind {
+            ButtonKind::Primary => style.bg(rgb(palette.accent_hover)),
+            ButtonKind::Secondary => style.bg(palette.sidebar_hover()),
+            ButtonKind::Danger => style,
+        })
         .on_click(on_click)
         .child(label)
 }
@@ -187,19 +187,19 @@ fn add_comics_button(
 ) -> impl IntoElement {
     div()
         .id("tb-add")
-        .h(px(40.0))
-        .pl(px(12.0))
-        .pr(px(16.0))
+        .h(px(34.0))
+        .px(px(12.0))
         .flex()
         .items_center()
-        .gap(px(6.0))
-        .rounded(px(8.0))
+        .justify_center()
+        .rounded(px(5.0))
         .bg(rgb(palette.accent))
+        .text_size(px(12.5))
+        .font_weight(FontWeight::MEDIUM)
         .text_color(rgb(palette.accent_fg))
         .cursor_pointer()
         .hover(|style| style.bg(rgb(palette.accent_hover)))
         .on_click(cx.listener(|this, _, _, cx| this.add_comics(cx)))
-        .child(icon(IconName::Plus, 16.0, palette.accent_fg))
         .child(t(lang, Key::LibraryAddComics))
 }
 
@@ -210,8 +210,8 @@ fn layout_toggle(
 ) -> impl IntoElement {
     div()
         .flex()
-        .h(px(40.0))
-        .rounded(px(8.0))
+        .h(px(34.0))
+        .rounded(px(5.0))
         .border_1()
         .border_color(rgb(palette.border))
         .overflow_hidden()
@@ -262,16 +262,16 @@ fn layout_icon_button(
     };
     div()
         .id(id)
-        .w(px(40.0))
-        .h(px(40.0))
+        .w(px(34.0))
+        .h(px(34.0))
         .flex()
         .items_center()
         .justify_center()
         .bg(rgb(bg))
         .cursor_pointer()
-        .hover(|style| style.bg(rgb(palette.surface_hover)))
+        .hover(move |style| style.bg(palette.sidebar_hover()))
         .on_click(on_click)
-        .child(icon(glyph, 16.0, fg))
+        .child(icon(glyph, 14.0, fg))
 }
 
 fn search_box(app: &PeltaApp, palette: ThemePalette, cx: &mut Context<'_, PeltaApp>) -> AnyElement {
@@ -296,24 +296,25 @@ fn search_box(app: &PeltaApp, palette: ThemePalette, cx: &mut Context<'_, PeltaA
     let mut field = div()
         .id("library-search")
         .relative()
-        .h(px(40.0))
+        .h(px(34.0))
         .min_w(px(220.0))
         .flex_1()
         .flex()
         .items_center()
         .gap(px(8.0))
-        .px(px(12.0))
-        .rounded(px(8.0))
+        .px(px(10.0))
+        .rounded(px(5.0))
         .overflow_hidden()
         .bg(rgb(palette.surface))
         .border_1()
         .border_color(rgb(border))
+        .text_size(px(12.5))
         .text_color(rgb(color))
         .track_focus(&focus)
         .cursor_pointer()
         .on_click(cx.listener(|this, _, window, cx| this.focus_search(window, cx)))
         .on_key_down(cx.listener(|this, event, _, cx| this.on_library_key(event, cx)))
-        .child(icon(IconName::Search, 16.0, palette.text_muted))
+        .child(icon(IconName::Search, 14.0, palette.text_muted))
         .child(div().flex_1().min_w_0().truncate().child(display))
         .child(
             canvas(
@@ -340,7 +341,7 @@ fn search_box(app: &PeltaApp, palette: ThemePalette, cx: &mut Context<'_, PeltaA
                 .justify_center()
                 .rounded(px(6.0))
                 .cursor_pointer()
-                .hover(|style| style.bg(rgb(palette.surface_hover)))
+                .hover(move |style| style.bg(palette.sidebar_hover()))
                 .on_click(cx.listener(|this, event, _, cx| {
                     cx.stop_propagation();
                     this.clear_library_search(cx);
@@ -395,14 +396,15 @@ where
         .relative()
         .min_w(px(220.0))
         .flex_1()
-        .h(px(40.0))
-        .px(px(12.0))
+        .h(px(34.0))
+        .px(px(10.0))
         .flex()
         .items_center()
-        .rounded(px(8.0))
+        .rounded(px(5.0))
         .bg(rgb(field.palette.surface))
         .border_1()
         .border_color(rgb(border))
+        .text_size(px(12.5))
         .text_color(rgb(color))
         .track_focus(&field.focus)
         .cursor_pointer()

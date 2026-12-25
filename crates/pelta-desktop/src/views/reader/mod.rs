@@ -36,6 +36,7 @@ use crate::app::PeltaApp;
 use crate::i18n::{t, Key};
 use crate::icons::icon;
 use crate::nav::ComicSource;
+use crate::prefs::ShortcutAction;
 use crate::theme::ThemePalette;
 
 /// Minimum manual zoom.
@@ -489,6 +490,7 @@ pub(crate) fn progress_payload(anchor_page: usize, page_count: usize) -> Progres
 }
 
 /// Reading progress as a whole-number percent of pages seen.
+#[cfg(test)]
 #[must_use]
 pub(crate) fn reading_percent(anchor: usize, count: usize) -> u32 {
     if count == 0 {
@@ -1368,18 +1370,21 @@ pub(crate) fn reader_back_button(
 ) -> impl IntoElement {
     div()
         .id("reader-status-back")
-        .min_h(px(40.0))
+        .h(px(34.0))
         .px(px(12.0))
         .flex()
         .items_center()
+        .justify_center()
         .gap(px(6.0))
-        .rounded(px(8.0))
+        .rounded(px(5.0))
         .bg(rgb(palette.accent))
+        .text_size(px(12.5))
+        .font_weight(gpui::FontWeight::MEDIUM)
         .text_color(rgb(palette.accent_fg))
         .cursor_pointer()
         .hover(|style| style.bg(rgb(palette.accent_hover)))
         .on_click(cx.listener(|this, _, _, cx| this.close_reader(cx)))
-        .child(icon(IconName::ArrowLeft, 16.0, palette.accent_fg))
+        .child(icon(IconName::ArrowLeft, 14.0, palette.accent_fg))
         .child(t(lang, Key::ReaderBack))
 }
 
@@ -1390,26 +1395,63 @@ pub(crate) fn handle_key(
     window: &mut Window,
     cx: &mut Context<'_, PeltaApp>,
 ) {
-    let key = event.keystroke.key.as_str();
-    match key {
-        "left" => app.reader_step_visual_left(cx),
-        "right" => app.reader_step_visual_right(cx),
+    let kb = &app.prefs.keybindings;
+    let ks = &event.keystroke;
+    if kb.matches(ShortcutAction::Quit, ks) {
+        cx.quit();
+        return;
+    }
+    if kb.matches(ShortcutAction::PrevPage, ks) {
+        app.reader_step_visual_left(cx);
+        return;
+    }
+    if kb.matches(ShortcutAction::NextPage, ks) {
+        app.reader_step_visual_right(cx);
+        return;
+    }
+    if kb.matches(ShortcutAction::FirstPage, ks) {
+        app.reader_first(cx);
+        return;
+    }
+    if kb.matches(ShortcutAction::LastPage, ks) {
+        app.reader_last(cx);
+        return;
+    }
+    if kb.matches(ShortcutAction::ToggleFullscreen, ks) {
+        app.toggle_reader_fullscreen(window, cx);
+        return;
+    }
+    if kb.matches(ShortcutAction::CloseReader, ks) {
+        if window.is_fullscreen() {
+            window.toggle_fullscreen();
+        } else {
+            app.close_reader(cx);
+        }
+        return;
+    }
+    if kb.matches(ShortcutAction::ZoomIn, ks) {
+        app.reader_zoom_by(ZOOM_STEP, cx);
+        return;
+    }
+    if kb.matches(ShortcutAction::ZoomOut, ks) {
+        app.reader_zoom_by(-ZOOM_STEP, cx);
+        return;
+    }
+    if kb.matches(ShortcutAction::ZoomReset, ks) {
+        app.reader_reset_zoom(cx);
+        return;
+    }
+    if kb.matches(ShortcutAction::ToggleHud, ks) {
+        app.toggle_reader_hud(cx);
+        return;
+    }
+
+    match ks.key.as_str() {
         "space" | "pagedown" => app.reader_next(cx),
         "pageup" => app.reader_prev(cx),
-        "home" => app.reader_first(cx),
-        "end" => app.reader_last(cx),
-        "f" | "f11" => app.toggle_reader_fullscreen(window, cx),
-        "escape" => {
-            if window.is_fullscreen() {
-                window.toggle_fullscreen();
-            } else {
-                app.close_reader(cx);
-            }
-        }
-        "=" | "+" | "plus" => app.reader_zoom_by(ZOOM_STEP, cx),
-        "-" | "minus" => app.reader_zoom_by(-ZOOM_STEP, cx),
-        "0" => app.reader_reset_zoom(cx),
-        "h" => app.toggle_reader_hud(cx),
+        "f11" => app.toggle_reader_fullscreen(window, cx),
+        "+" | "plus" => app.reader_zoom_by(ZOOM_STEP, cx),
+        "minus" => app.reader_zoom_by(-ZOOM_STEP, cx),
         _ => {}
     }
 }
@@ -1652,8 +1694,6 @@ mod tests {
                 Key::ReaderLoading,
                 Key::ReaderOpenFailed,
                 Key::ReaderBack,
-                Key::ReaderFullscreen,
-                Key::ReaderExitFullscreen,
             ] {
                 assert!(!t(lang, key).trim().is_empty(), "{lang:?} {key:?}");
             }

@@ -5,26 +5,24 @@ use std::path::PathBuf;
 use std::sync::Arc;
 
 use gpui::{
-    div, img, prelude::*, px, rgb, rgba, uniform_list, Context, FontWeight, InteractiveElement,
+    div, img, prelude::*, px, rgb, uniform_list, Context, FontWeight, InteractiveElement,
     IntoElement, ObjectFit, ParentElement, SharedString, StatefulInteractiveElement, Styled,
     Window,
 };
-use pelta_core::{ComicRecord, FolderSummary, LibraryNode};
+use pelta_core::{ComicRecord, FolderSummary, LibraryNode, ReadStatus};
 
 use super::{
-    card_overflow_menu, comic_card_subtitle, ellipsis_button, page_badge, progress_ratio,
-    OverflowMenu,
+    card_overflow_menu, comic_card_subtitle, ellipsis_button, folder_ellipsis_button,
+    folder_overflow_menu, progress_ratio, DragGhost, DraggedComic, OverflowMenu,
 };
 use crate::app::PeltaApp;
-use crate::i18n::{t, Key};
-use crate::icons::tabular_nums;
 use crate::theme::ThemePalette;
 use crate::views::sidebar::SIDEBAR_WIDTH;
 
 const CARD_WIDTH: f32 = 148.0;
 const COVER_HEIGHT: f32 = 222.0;
 const CARD_GAP: f32 = 16.0;
-const BODY_H_PADDING: f32 = 48.0;
+const BODY_H_PADDING: f32 = 76.0;
 
 /// Number of cover columns that fit inside `available_width`.
 #[must_use]
@@ -103,41 +101,71 @@ fn folder_card(
     palette: ThemePalette,
     cx: &mut Context<'_, PeltaApp>,
 ) -> impl IntoElement {
+    let lang = app.prefs.language;
     let rel = folder.rel_path.clone();
+    let name = folder.name.clone();
     let cover = folder
         .cover_comic_id
         .and_then(|id| app.library_view.thumb_paths.get(&id).cloned());
-    let lang = app.prefs.language;
-    let count = format!("{} {}", folder.item_count, t(lang, Key::LibraryItems));
+    let menu_open = app.library_view.open_folder_menu.as_deref() == Some(folder.rel_path.as_str());
     div()
         .id(SharedString::from(format!("stack-{}", folder.rel_path)))
+        .relative()
         .w(px(CARD_WIDTH))
         .flex()
         .flex_col()
         .gap(px(8.0))
         .cursor_pointer()
         .on_click(cx.listener(move |this, _, _, cx| {
+            this.close_card_menu(cx);
             this.show_folder(rel.clone(), cx);
         }))
-        .child(stack_cover(cover, palette, &count))
         .child(
             div()
+                .relative()
+                .child(stack_cover(cover, palette))
+                .child(folder_ellipsis_button(
+                    SharedString::from(format!("folder-menu-{}", folder.rel_path)),
+                    folder.rel_path.clone(),
+                    if menu_open {
+                        OverflowMenu::Open
+                    } else {
+                        OverflowMenu::Closed
+                    },
+                    cx,
+                ))
+                .when(menu_open, |el| {
+                    el.child(folder_overflow_menu(
+                        folder.rel_path.clone(),
+                        name.clone(),
+                        palette,
+                        lang,
+                        cx,
+                    ))
+                }),
+        )
+        .child(
+            div()
+                .w_full()
                 .flex()
                 .flex_col()
                 .gap(px(2.0))
                 .child(
                     div()
-                        .h(px(36.0))
-                        .text_sm()
+                        .w_full()
+                        .h(px(38.0))
+                        .text_size(px(13.0))
+                        .line_height(px(18.0))
                         .font_weight(FontWeight::MEDIUM)
+                        .overflow_hidden()
                         .line_clamp(2)
-                        .child(folder.name.clone()),
+                        .child(format!("{} ({})", folder.name, folder.item_count)),
                 )
                 .child(div().h(px(16.0))),
         )
 }
 
-fn stack_cover(cover: Option<PathBuf>, palette: ThemePalette, count: &str) -> impl IntoElement {
+fn stack_cover(cover: Option<PathBuf>, palette: ThemePalette) -> impl IntoElement {
     div()
         .relative()
         .w(px(CARD_WIDTH))
@@ -149,7 +177,7 @@ fn stack_cover(cover: Option<PathBuf>, palette: ThemePalette, count: &str) -> im
                 .left(px(8.0))
                 .w(px(CARD_WIDTH - 8.0))
                 .h(px(COVER_HEIGHT - 8.0))
-                .rounded(px(10.0))
+                .rounded(px(2.0))
                 .bg(rgb(palette.sidebar_bg))
                 .border_1()
                 .border_color(rgb(palette.border)),
@@ -161,7 +189,7 @@ fn stack_cover(cover: Option<PathBuf>, palette: ThemePalette, count: &str) -> im
                 .left(px(4.0))
                 .w(px(CARD_WIDTH - 8.0))
                 .h(px(COVER_HEIGHT - 8.0))
-                .rounded(px(10.0))
+                .rounded(px(2.0))
                 .bg(rgb(palette.surface_elevated))
                 .border_1()
                 .border_color(rgb(palette.border)),
@@ -175,20 +203,6 @@ fn stack_cover(cover: Option<PathBuf>, palette: ThemePalette, count: &str) -> im
             COVER_HEIGHT - 8.0,
             None,
         ))
-        .child(
-            div()
-                .absolute()
-                .bottom(px(8.0))
-                .right(px(8.0))
-                .px(px(8.0))
-                .py(px(4.0))
-                .rounded(px(999.0))
-                .bg(rgb(palette.accent))
-                .text_color(rgb(palette.accent_fg))
-                .text_xs()
-                .font_features(tabular_nums())
-                .child(count.to_owned()),
-        )
 }
 
 fn comic_card(
@@ -201,7 +215,6 @@ fn comic_card(
     let comic_id = comic.id;
     let path = app.comic_abs_path(comic);
     let thumb = app.library_view.thumb_paths.get(&comic.id).cloned();
-    let badge = page_badge(lang, comic.status, comic.current_page, comic.page_count);
     let ratio = progress_ratio(comic.current_page, comic.page_count);
     let title = comic.title.clone();
     let rel = comic.rel_path.clone();
@@ -210,6 +223,12 @@ fn comic_card(
     let format = comic.format.to_uppercase();
     let menu_open = app.library_view.open_card_menu == Some(comic_id);
     let group = SharedString::from(format!("comic-card-{comic_id}"));
+    let show_progress = comic.status == ReadStatus::Reading;
+    let progress = show_progress.then_some(ratio);
+    let drag_payload = DraggedComic {
+        rel_path: rel.clone(),
+        title: title.clone(),
+    };
     div()
         .w(px(CARD_WIDTH))
         .flex()
@@ -221,6 +240,12 @@ fn comic_card(
                 .group(group.clone())
                 .relative()
                 .cursor_pointer()
+                .on_drag(drag_payload, move |dragged, _, _, cx| {
+                    cx.new(|_| DragGhost {
+                        title: dragged.title.clone(),
+                        palette,
+                    })
+                })
                 .on_click(cx.listener(move |this, _, _, cx| {
                     this.close_card_menu(cx);
                     this.open_library_comic(comic_id, path.clone(), cx);
@@ -232,22 +257,8 @@ fn comic_card(
                     Some(comic.title.clone()),
                     CARD_WIDTH,
                     COVER_HEIGHT,
-                    Some(&(ratio, group)),
+                    Some(&(progress, group)),
                 ))
-                .child(
-                    div()
-                        .absolute()
-                        .top(px(8.0))
-                        .left(px(8.0))
-                        .px(px(6.0))
-                        .py(px(2.0))
-                        .rounded(px(6.0))
-                        .bg(rgba(0x0000_00a6))
-                        .text_color(rgb(0x00ff_ffff))
-                        .text_xs()
-                        .font_features(tabular_nums())
-                        .child(badge),
-                )
                 .child(ellipsis_button(
                     SharedString::from(format!("comic-menu-{comic_id}")),
                     comic_id,
@@ -272,19 +283,24 @@ fn comic_card(
         )
         .child(
             div()
+                .w_full()
                 .flex()
                 .flex_col()
                 .gap(px(2.0))
                 .child(
                     div()
-                        .h(px(36.0))
-                        .text_sm()
+                        .w_full()
+                        .h(px(38.0))
+                        .text_size(px(13.0))
+                        .line_height(px(18.0))
                         .font_weight(FontWeight::MEDIUM)
+                        .overflow_hidden()
                         .line_clamp(2)
                         .child(title),
                 )
                 .child(
                     div()
+                        .w_full()
                         .h(px(16.0))
                         .text_xs()
                         .text_color(rgb(palette.text_muted))
@@ -301,13 +317,13 @@ fn cover_face(
     title: Option<String>,
     width: f32,
     height: f32,
-    progress: Option<&(f32, SharedString)>,
+    progress: Option<&(Option<f32>, SharedString)>,
 ) -> impl IntoElement {
     let mut face = div()
         .relative()
         .w(px(width))
         .h(px(height))
-        .rounded(px(10.0))
+        .rounded(px(2.0))
         .overflow_hidden()
         .bg(rgb(palette.sidebar_bg))
         .border_1()
@@ -351,7 +367,7 @@ fn cover_face(
                 }),
         );
     }
-    if let Some((ratio, _)) = progress {
+    if let Some((Some(ratio), _)) = progress {
         face = face.child(
             div()
                 .absolute()

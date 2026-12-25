@@ -1,10 +1,10 @@
 [Desktop Entry]
 Type=Application
-Name=Pelta Comic Reader
+Name=Pelta CBR
 Comment=Open and read comic archives
 Exec=pelta-desktop %f
 Icon=com.pelta.ComicReader
 Terminal=false
 Categories=Graphics;Viewer;
 MimeType=application/vnd.comicbook+zip;application/vnd.comicbook-rar;application/x-cbz;application/x-cbr;application/x-cbt;
-StartupWMClass=pelta-desktop
+StartupWMClass=com.pelta.ComicReader

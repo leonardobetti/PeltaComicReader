@@ -21,8 +21,8 @@ use pelta_core::{
 use crate::i18n::{t, Key};
 use crate::nav::{sidebar_visible, AppRoute, CliArgs, ComicSource, SettingsSection};
 use crate::prefs::{
-    default_library_suggestion, Density, DesktopPrefs, Language, LibraryLayout, NamedAccent,
-    PalettePreset, ThemeMode,
+    default_library_suggestion, DesktopPrefs, Keybindings, Language, LibraryLayout, NamedAccent,
+    PalettePreset, SavedWindowBounds, ShortcutAction, ThemeMode,
 };
 use crate::theme::{palette_for, ThemePalette};
 use crate::updates::{self, UpdateStatus};
@@ -134,8 +134,10 @@ pub(crate) struct PeltaApp {
     prefs_path: Option<PathBuf>,
     /// True after the user skipped folder selection during onboarding.
     pub(crate) folder_skipped: bool,
-    /// Continue Reading placeholder is showing.
-    pub(crate) show_continue: bool,
+    /// True while the interface language dropdown menu is open.
+    pub(crate) language_dropdown_open: bool,
+    /// Shortcut currently waiting for a new key press in Settings → Keyboard.
+    pub(crate) recording_shortcut: Option<ShortcutAction>,
     /// Last recoverable error, shown in the workspace.
     pub(crate) status: Option<String>,
     /// Library browser state.
@@ -192,7 +194,8 @@ impl PeltaApp {
             route,
             prefs_path,
             folder_skipped: false,
-            show_continue: false,
+            language_dropdown_open: false,
+            recording_shortcut: None,
             status: None,
             library_view: LibraryViewState::default(),
             search_focus: None,
@@ -229,6 +232,27 @@ impl PeltaApp {
                 WindowFocus::Inactive
             };
             app.on_window_activation_changed(focus, cx);
+        });
+        self.subscriptions.push(sub);
+    }
+
+    fn observe_window_bounds(&mut self, window: &mut Window, cx: &mut Context<'_, Self>) {
+        let sub = cx.observe_window_bounds(window, |app, window, _cx| {
+            if let WindowBounds::Windowed(bounds) = window.window_bounds() {
+                let saved = SavedWindowBounds {
+                    x: px_to_i32(bounds.origin.x),
+                    y: px_to_i32(bounds.origin.y),
+                    width: px_to_i32(bounds.size.width),
+                    height: px_to_i32(bounds.size.height),
+                };
+                if saved.width >= 400
+                    && saved.height >= 300
+                    && app.prefs.window_bounds != Some(saved)
+                {
+                    app.prefs.window_bounds = Some(saved);
+                    app.persist_prefs();
+                }
+            }
         });
         self.subscriptions.push(sub);
     }
@@ -390,12 +414,6 @@ impl PeltaApp {
         .detach();
     }
 
-    pub(crate) fn skip_library_folder(&mut self, cx: &mut Context<'_, Self>) {
-        self.prefs.library_root = None;
-        self.folder_skipped = true;
-        cx.notify();
-    }
-
     pub(crate) fn set_library_layout(&mut self, layout: LibraryLayout, cx: &mut Context<'_, Self>) {
         self.prefs.library_layout = layout;
         cx.notify();
@@ -425,7 +443,6 @@ impl PeltaApp {
         self.persist_prefs();
         self.open_library_handle();
         self.route = AppRoute::Library { folder: None };
-        self.show_continue = false;
         self.library_view.folder_rel_path.clear();
         self.start_library_refresh(cx);
         cx.notify();
@@ -435,7 +452,7 @@ impl PeltaApp {
         let pending = self.take_progress_write();
         self.reader = None;
         self.route = AppRoute::Library { folder: None };
-        self.show_continue = false;
+        self.recording_shortcut = None;
         self.library_view.folder_rel_path.clear();
         if let Some(write) = pending {
             cx.spawn(async move |this, cx| {
@@ -459,21 +476,14 @@ impl PeltaApp {
         self.route = AppRoute::Library {
             folder: Some(folder.clone()),
         };
-        self.show_continue = false;
         self.library_view.folder_rel_path = folder;
         self.reload_listing();
         cx.notify();
     }
 
-    pub(crate) fn show_continue_reading(&mut self, cx: &mut Context<'_, Self>) {
-        self.route = AppRoute::Library { folder: None };
-        self.show_continue = true;
-        cx.notify();
-    }
-
     pub(crate) fn show_settings(&mut self, section: SettingsSection, cx: &mut Context<'_, Self>) {
         self.route = AppRoute::Settings(section);
-        self.show_continue = false;
+        self.recording_shortcut = None;
         self.library_view.close_card_menu();
         cx.notify();
     }
@@ -485,34 +495,7 @@ impl PeltaApp {
         cx: &mut Context<'_, Self>,
     ) {
         self.route = AppRoute::Reader(ComicSource::Library { comic_id, path });
-        self.show_continue = false;
         cx.notify();
-    }
-
-    pub(crate) fn open_file(&mut self, cx: &mut Context<'_, Self>) {
-        let prompt = t(self.prefs.language, Key::SidebarOpenFile);
-        let rx = cx.prompt_for_paths(PathPromptOptions {
-            files: true,
-            directories: false,
-            multiple: false,
-            prompt: Some(SharedString::from(prompt)),
-        });
-        cx.spawn(async move |this, cx| {
-            let picked = match rx.await {
-                Ok(Ok(Some(paths))) => paths.into_iter().next(),
-                _ => None,
-            };
-            let Some(path) = picked else {
-                return;
-            };
-            this.update(cx, |app, cx| {
-                app.route = AppRoute::Reader(ComicSource::Standalone(path));
-                app.show_continue = false;
-                cx.notify();
-            })
-            .ok();
-        })
-        .detach();
     }
 
     /// Prompt for comic files and copy them into the current folder.
@@ -789,7 +772,26 @@ impl PeltaApp {
 
     /// Focus the dialog text field.
     pub(crate) fn focus_dialog_input(&mut self, window: &mut Window, cx: &mut Context<'_, Self>) {
-        self.library_view.input_target = InputTarget::NewFolder;
+        self.library_view.input_target = match self.library_view.dialog {
+            LibraryDialog::RenameFolder(_) => InputTarget::RenameFolder,
+            _ => InputTarget::NewFolder,
+        };
+        self.ensure_focus_handles(cx);
+        if let Some(handle) = &self.dialog_focus {
+            window.focus(handle, cx);
+        }
+        cx.notify();
+    }
+
+    /// Open the Rename Folder dialog for `rel_path`.
+    pub(crate) fn open_rename_folder_dialog(
+        &mut self,
+        rel_path: String,
+        current_name: String,
+        window: &mut Window,
+        cx: &mut Context<'_, Self>,
+    ) {
+        self.library_view.open_rename_folder(rel_path, current_name);
         self.ensure_focus_handles(cx);
         if let Some(handle) = &self.dialog_focus {
             window.focus(handle, cx);
@@ -893,9 +895,26 @@ impl PeltaApp {
         cx.notify();
     }
 
-    /// Close any open comic overflow menu.
+    /// Toggle the overflow menu for one folder in the grid, list, or sidebar.
+    pub(crate) fn toggle_folder_menu(
+        &mut self,
+        rel_path: String,
+        window: &mut Window,
+        cx: &mut Context<'_, Self>,
+    ) {
+        self.library_view.toggle_folder_menu(rel_path);
+        self.ensure_focus_handles(cx);
+        if let Some(handle) = &self.library_focus {
+            window.focus(handle, cx);
+        }
+        cx.notify();
+    }
+
+    /// Close any open comic or folder overflow menu.
     pub(crate) fn close_card_menu(&mut self, cx: &mut Context<'_, Self>) {
-        if self.library_view.open_card_menu.is_some() {
+        if self.library_view.open_card_menu.is_some()
+            || self.library_view.open_folder_menu.is_some()
+        {
             self.library_view.close_card_menu();
             cx.notify();
         }
@@ -1029,7 +1048,99 @@ impl PeltaApp {
         .detach();
     }
 
-    /// Send the comic selected in the Trash dialog to the system Trash.
+    /// Rename the folder named in the Rename Folder dialog.
+    pub(crate) fn confirm_rename_folder(&mut self, cx: &mut Context<'_, Self>) {
+        let LibraryDialog::RenameFolder(dialog) = self.library_view.dialog.clone() else {
+            return;
+        };
+        let new_name = dialog.new_name.trim().to_owned();
+        if new_name.is_empty()
+            || new_name.contains('/')
+            || new_name.contains('\\')
+            || new_name == "."
+            || new_name == ".."
+        {
+            return;
+        }
+        let Some(library) = self.library.clone() else {
+            return;
+        };
+        let old_rel = dialog.rel_path;
+        let new_rel = match old_rel.rsplit_once('/') {
+            Some((parent, _)) => format!("{parent}/{new_name}"),
+            None => new_name,
+        };
+        self.library_view.cancel_dialog();
+        if new_rel == old_rel {
+            cx.notify();
+            return;
+        }
+        let root = library.config().root_dir.clone();
+        let old_abs = root.join(&old_rel);
+        let new_abs = root.join(&new_rel);
+        cx.spawn(async move |this, cx| {
+            let result = cx
+                .background_spawn(async move { fs::rename(&old_abs, &new_abs) })
+                .await;
+            this.update(cx, |app, cx| match result {
+                Ok(()) => {
+                    if app.library_view.folder_rel_path == old_rel {
+                        app.library_view.folder_rel_path.clone_from(&new_rel);
+                        app.route = AppRoute::Library {
+                            folder: Some(new_rel),
+                        };
+                    } else if let Some(rest) =
+                        app.library_view.folder_rel_path.strip_prefix(&format!("{old_rel}/"))
+                    {
+                        let updated = format!("{new_rel}/{rest}");
+                        app.library_view.folder_rel_path.clone_from(&updated);
+                        app.route = AppRoute::Library {
+                            folder: Some(updated),
+                        };
+                    }
+                    app.start_library_refresh(cx);
+                }
+                Err(err) => {
+                    app.library_view.status_banner = Some(err.to_string());
+                    cx.notify();
+                }
+            })
+            .ok();
+        })
+        .detach();
+    }
+
+    /// Move a comic directly into `dest_rel` (used by sidebar drag-and-drop).
+    pub(crate) fn move_comic_to_folder(
+        &mut self,
+        src_rel: String,
+        dest_rel: String,
+        cx: &mut Context<'_, Self>,
+    ) {
+        let Some(library) = self.library.clone() else {
+            return;
+        };
+        let current_parent = src_rel.rsplit_once('/').map_or("", |(parent, _)| parent);
+        if current_parent == dest_rel {
+            return;
+        }
+        cx.spawn(async move |this, cx| {
+            let result = cx
+                .background_spawn(async move { library.move_item(&src_rel, &dest_rel) })
+                .await;
+            this.update(cx, |app, cx| match result {
+                Ok(_) => app.start_library_refresh(cx),
+                Err(err) => {
+                    app.library_view.status_banner = Some(err.to_string());
+                    cx.notify();
+                }
+            })
+            .ok();
+        })
+        .detach();
+    }
+
+    /// Send the comic or folder selected in the Trash dialog to the system Trash.
     pub(crate) fn confirm_trash(&mut self, cx: &mut Context<'_, Self>) {
         let LibraryDialog::ConfirmTrash(dialog) = self.library_view.dialog.clone() else {
             return;
@@ -1038,13 +1149,25 @@ impl PeltaApp {
             return;
         };
         let rel = dialog.rel_path;
+        let rel_bg = rel.clone();
         self.library_view.cancel_dialog();
         cx.spawn(async move |this, cx| {
             let result = cx
-                .background_spawn(async move { library.remove_item(&rel) })
+                .background_spawn(async move { library.remove_item(&rel_bg) })
                 .await;
             this.update(cx, |app, cx| match result {
-                Ok(()) => app.start_library_refresh(cx),
+                Ok(()) => {
+                    if app.library_view.folder_rel_path == rel
+                        || app
+                            .library_view
+                            .folder_rel_path
+                            .starts_with(&format!("{rel}/"))
+                    {
+                        app.library_view.folder_rel_path.clear();
+                        app.route = AppRoute::Library { folder: None };
+                    }
+                    app.start_library_refresh(cx);
+                }
                 Err(err) => {
                     app.library_view.status_banner = Some(format!(
                         "{} {err}",
@@ -1058,8 +1181,62 @@ impl PeltaApp {
         .detach();
     }
 
+    /// Handle global shortcuts (`Quit`, `OpenSettings`) when not recording.
+    pub(crate) fn handle_global_shortcut(
+        &mut self,
+        event: &KeyDownEvent,
+        cx: &mut Context<'_, Self>,
+    ) -> bool {
+        if self.recording_shortcut.is_some() {
+            return false;
+        }
+        if self
+            .prefs
+            .keybindings
+            .matches(ShortcutAction::Quit, &event.keystroke)
+        {
+            cx.quit();
+            return true;
+        }
+        if self
+            .prefs
+            .keybindings
+            .matches(ShortcutAction::OpenSettings, &event.keystroke)
+            && !matches!(self.route, AppRoute::Settings(_))
+        {
+            self.show_settings(SettingsSection::General, cx);
+            return true;
+        }
+        false
+    }
+
+    /// Handle keyboard events at the library root, including SearchLibrary shortcut.
+    pub(crate) fn on_library_root_key(
+        &mut self,
+        event: &KeyDownEvent,
+        window: &mut Window,
+        cx: &mut Context<'_, Self>,
+    ) {
+        if self.handle_global_shortcut(event, cx) {
+            return;
+        }
+        if self.library_view.dialog == LibraryDialog::None
+            && self
+                .prefs
+                .keybindings
+                .matches(ShortcutAction::SearchLibrary, &event.keystroke)
+        {
+            self.focus_search(window, cx);
+            return;
+        }
+        self.on_library_key(event, cx);
+    }
+
     /// Handle control keys for the active library text field.
     pub(crate) fn on_library_key(&mut self, event: &KeyDownEvent, cx: &mut Context<'_, Self>) {
+        if self.handle_global_shortcut(event, cx) {
+            return;
+        }
         match event.keystroke.key.as_str() {
             "backspace" => {
                 if let Some(text) = self.library_view.active_text_mut() {
@@ -1069,7 +1246,9 @@ impl PeltaApp {
                 }
             }
             "escape" => {
-                if self.library_view.open_card_menu.is_some() {
+                if self.library_view.open_card_menu.is_some()
+                    || self.library_view.open_folder_menu.is_some()
+                {
                     self.close_card_menu(cx);
                 } else if self.library_view.dialog != LibraryDialog::None {
                     self.cancel_library_dialog(cx);
@@ -1081,6 +1260,7 @@ impl PeltaApp {
             }
             "enter" => match self.library_view.dialog {
                 LibraryDialog::NewFolder => self.confirm_new_folder(cx),
+                LibraryDialog::RenameFolder(_) => self.confirm_rename_folder(cx),
                 LibraryDialog::Move(_) => self.confirm_move(cx),
                 LibraryDialog::ConfirmTrash(_) => self.confirm_trash(cx),
                 LibraryDialog::None => {}
@@ -1736,9 +1916,81 @@ impl PeltaApp {
         self.reload_reader_view(cx);
     }
 
+    /// Toggle the sidebar Folders section open or closed and persist the state.
+    pub(crate) fn toggle_folders_expanded(&mut self, cx: &mut Context<'_, Self>) {
+        self.prefs.folders_expanded = !self.prefs.folders_expanded;
+        self.persist_prefs();
+        cx.notify();
+    }
+
+    /// Begin or cancel recording a new keyboard shortcut for `action`.
+    pub(crate) fn toggle_recording_shortcut(
+        &mut self,
+        action: ShortcutAction,
+        window: &mut Window,
+        cx: &mut Context<'_, Self>,
+    ) {
+        if self.recording_shortcut == Some(action) {
+            self.recording_shortcut = None;
+        } else {
+            self.recording_shortcut = Some(action);
+            self.ensure_focus_handles(cx);
+            if let Some(handle) = &self.settings_focus {
+                window.focus(handle, cx);
+            }
+        }
+        cx.notify();
+    }
+
+    /// Capture the next keystroke while rebinding a shortcut in Settings → Keyboard.
+    pub(crate) fn capture_shortcut(&mut self, event: &KeyDownEvent, cx: &mut Context<'_, Self>) {
+        let Some(action) = self.recording_shortcut else {
+            return;
+        };
+        if event.keystroke.key.as_str() == "escape"
+            && !event.keystroke.modifiers.control
+            && !event.keystroke.modifiers.alt
+            && !event.keystroke.modifiers.shift
+            && !event.keystroke.modifiers.platform
+        {
+            self.recording_shortcut = None;
+            cx.notify();
+            return;
+        }
+        if let Some(binding) = Keybindings::format_keystroke(&event.keystroke) {
+            self.prefs.keybindings.set(action, binding);
+            self.recording_shortcut = None;
+            self.persist_prefs();
+            cx.notify();
+        }
+    }
+
+    /// Restore all keyboard shortcuts to their default bindings.
+    pub(crate) fn reset_keybindings(&mut self, cx: &mut Context<'_, Self>) {
+        self.prefs.keybindings = Keybindings::default();
+        self.recording_shortcut = None;
+        self.persist_prefs();
+        cx.notify();
+    }
+
+    /// Toggle the interface language dropdown menu.
+    pub(crate) fn toggle_language_dropdown(&mut self, cx: &mut Context<'_, Self>) {
+        self.language_dropdown_open = !self.language_dropdown_open;
+        cx.notify();
+    }
+
+    /// Close the interface language dropdown menu if open.
+    pub(crate) fn close_language_dropdown(&mut self, cx: &mut Context<'_, Self>) {
+        if self.language_dropdown_open {
+            self.language_dropdown_open = false;
+            cx.notify();
+        }
+    }
+
     /// Switch UI language and persist desktop prefs.
     pub(crate) fn set_language(&mut self, language: Language, cx: &mut Context<'_, Self>) {
         self.prefs.language = language;
+        self.language_dropdown_open = false;
         self.persist_prefs();
         cx.notify();
     }
@@ -1771,13 +2023,6 @@ impl PeltaApp {
         cx.notify();
     }
 
-    /// Switch UI density and persist desktop prefs.
-    pub(crate) fn set_density(&mut self, density: Density, cx: &mut Context<'_, Self>) {
-        self.prefs.density = density;
-        self.persist_prefs();
-        cx.notify();
-    }
-
     /// Flip the startup update-check preference.
     pub(crate) fn toggle_check_updates_on_startup(&mut self, cx: &mut Context<'_, Self>) {
         self.prefs.check_updates_on_startup = !self.prefs.check_updates_on_startup;
@@ -1790,7 +2035,6 @@ impl PeltaApp {
         self.prefs.onboarding_completed = false;
         self.persist_prefs();
         self.route = AppRoute::Onboarding;
-        self.show_continue = false;
         cx.notify();
     }
 
@@ -2085,6 +2329,7 @@ impl Render for PeltaApp {
             .id("pelta-root")
             .size_full()
             .flex()
+            .font_family("Inter")
             .bg(rgb(palette.bg))
             .text_color(rgb(palette.text))
             .when(show_sidebar, |el| {
@@ -2103,6 +2348,40 @@ impl Render for PeltaApp {
     }
 }
 
+/// Desktop application identifier matching `com.pelta.ComicReader.desktop`.
+const APP_ID: &str = "com.pelta.ComicReader";
+
+/// Bundled PNG application icon used for X11 `_NET_WM_ICON`.
+const APP_ICON_PNG: &[u8] = include_bytes!("../../../packaging/linux/com.pelta.ComicReader.png");
+
+fn window_icon() -> Option<Arc<image::RgbaImage>> {
+    image::load_from_memory(APP_ICON_PNG)
+        .ok()
+        .map(|decoded| Arc::new(decoded.to_rgba8()))
+}
+
+fn px_to_i32(value: Pixels) -> i32 {
+    #[expect(
+        clippy::as_conversions,
+        clippy::cast_possible_truncation,
+        reason = "window pixel coordinates fit comfortably in i32"
+    )]
+    {
+        f32::from(value).round() as i32
+    }
+}
+
+fn i32_to_px(value: i32) -> Pixels {
+    #[expect(
+        clippy::as_conversions,
+        clippy::cast_precision_loss,
+        reason = "window pixel coordinates are small integers"
+    )]
+    {
+        px(value as f32)
+    }
+}
+
 /// Open the main window and run the GPUI event loop.
 pub(crate) fn run(prefs: DesktopPrefs, settings: AppSettings, cli: &CliArgs) {
     let route = crate::nav::initial_route(&prefs, cli);
@@ -2112,14 +2391,26 @@ pub(crate) fn run(prefs: DesktopPrefs, settings: AppSettings, cli: &CliArgs) {
         .with_assets(gpui_kit::assets::AllAssets)
         .with_quit_mode(QuitMode::LastWindowClosed)
         .run(move |cx: &mut App| {
-            let bounds = Bounds::centered(None, size(px(1100.0), px(720.0)), cx);
+            let bounds = if let Some(saved) = prefs.window_bounds {
+                Bounds::new(
+                    Point::new(i32_to_px(saved.x), i32_to_px(saved.y)),
+                    size(
+                        i32_to_px(saved.width.max(640)),
+                        i32_to_px(saved.height.max(480)),
+                    ),
+                )
+            } else {
+                Bounds::centered(None, size(px(1100.0), px(720.0)), cx)
+            };
             cx.open_window(
                 WindowOptions {
                     window_bounds: Some(WindowBounds::Windowed(bounds)),
                     titlebar: Some(gpui::TitlebarOptions {
-                        title: Some(SharedString::from("Pelta")),
+                        title: Some(SharedString::from("Pelta CBR")),
                         ..Default::default()
                     }),
+                    app_id: Some(APP_ID.to_owned()),
+                    icon: window_icon(),
                     ..Default::default()
                 },
                 move |window, cx| {
@@ -2132,6 +2423,7 @@ pub(crate) fn run(prefs: DesktopPrefs, settings: AppSettings, cli: &CliArgs) {
                             settings_path.clone(),
                         );
                         app.observe_window_activation(window, cx);
+                        app.observe_window_bounds(window, cx);
                         app
                     })
                 },

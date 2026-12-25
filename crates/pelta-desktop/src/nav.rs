@@ -30,6 +30,10 @@ pub(crate) enum SettingsSection {
     Image,
     /// Theme, presets, accent, density.
     Appearance,
+    /// Interface language selection.
+    Language,
+    /// Customizable keyboard shortcuts.
+    Keyboard,
     /// Update checker and about.
     Updates,
 }

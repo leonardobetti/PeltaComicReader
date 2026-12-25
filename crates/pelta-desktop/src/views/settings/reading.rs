@@ -4,8 +4,8 @@ use gpui::{div, px, Context, IntoElement, ParentElement, Styled};
 use pelta_core::{FitMode, ReadingDirection, ReadingMode};
 
 use super::{
-    card_row, chip, chip_row, field_label, grouped_card, row_divider, section_group, section_intro,
-    ChipState,
+    field_label, grouped_card, horizontal_row, row_divider, section_group, section_intro,
+    segment_item, segmented_control, ChipState,
 };
 use crate::app::PeltaApp;
 use crate::i18n::{t, Key};
@@ -31,11 +31,11 @@ pub(super) fn render(
             t(lang, Key::SettingsReading),
             grouped_card(palette)
                 .child(
-                    card_row()
+                    horizontal_row()
                         .child(field_label(t(lang, Key::SettingsPageLayout), palette))
                         .child(
-                            chip_row()
-                                .child(chip(
+                            segmented_control(palette)
+                                .child(segment_item(
                                     "settings-single",
                                     t(lang, Key::SettingsSinglePage),
                                     if app.settings.reading.mode == ReadingMode::SinglePage {
@@ -48,7 +48,7 @@ pub(super) fn render(
                                         this.set_reader_mode(ReadingMode::SinglePage, cx);
                                     }),
                                 ))
-                                .child(chip(
+                                .child(segment_item(
                                     "settings-spread",
                                     t(lang, Key::SettingsTwoPage),
                                     if app.settings.reading.mode == ReadingMode::TwoPageSpreads {
@@ -65,11 +65,11 @@ pub(super) fn render(
                 )
                 .child(row_divider(palette))
                 .child(
-                    card_row()
+                    horizontal_row()
                         .child(field_label(t(lang, Key::SettingsDirection), palette))
                         .child(
-                            chip_row()
-                                .child(chip(
+                            segmented_control(palette)
+                                .child(segment_item(
                                     "settings-ltr",
                                     t(lang, Key::SettingsLtr),
                                     if app.settings.reading.direction
@@ -87,7 +87,7 @@ pub(super) fn render(
                                         );
                                     }),
                                 ))
-                                .child(chip(
+                                .child(segment_item(
                                     "settings-rtl",
                                     t(lang, Key::SettingsRtl),
                                     if app.settings.reading.direction
@@ -109,11 +109,11 @@ pub(super) fn render(
                 )
                 .child(row_divider(palette))
                 .child(
-                    card_row()
+                    horizontal_row()
                         .child(field_label(t(lang, Key::SettingsFitMode), palette))
                         .child(
-                            chip_row()
-                                .child(chip(
+                            segmented_control(palette)
+                                .child(segment_item(
                                     "settings-fit-h",
                                     t(lang, Key::SettingsFitHeight),
                                     if app.settings.reading.fit == FitMode::FitHeight {
@@ -126,7 +126,7 @@ pub(super) fn render(
                                         this.set_reader_fit(FitMode::FitHeight, cx);
                                     }),
                                 ))
-                                .child(chip(
+                                .child(segment_item(
                                     "settings-fit-w",
                                     t(lang, Key::SettingsFitWidth),
                                     if app.settings.reading.fit == FitMode::FitWidth {
@@ -139,7 +139,7 @@ pub(super) fn render(
                                         this.set_reader_fit(FitMode::FitWidth, cx);
                                     }),
                                 ))
-                                .child(chip(
+                                .child(segment_item(
                                     "settings-fit-o",
                                     t(lang, Key::SettingsOriginal),
                                     if app.settings.reading.fit == FitMode::Original {
