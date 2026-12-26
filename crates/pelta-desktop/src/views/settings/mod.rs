@@ -167,13 +167,7 @@ fn category_rail(
         )
         .child(
             div()
-                .h(px(1.0))
-                .w_full()
-                .bg(rgb(palette.border_subtle))
-                .my(px(8.0)),
-        )
-        .child(
-            div()
+                .mt(px(8.0))
                 .px(px(8.0))
                 .pb(px(4.0))
                 .text_xs()

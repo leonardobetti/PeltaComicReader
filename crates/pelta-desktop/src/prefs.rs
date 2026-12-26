@@ -10,26 +10,13 @@ use serde::{Deserialize, Serialize};
 /// Light, dark, or follow the system appearance.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
 pub(crate) enum ThemeMode {
-    /// Light palettes (default).
+    /// Light Paper surface (default).
     #[default]
     Light,
-    /// Dark palettes.
+    /// Dark OLED surface.
     Dark,
     /// Follow the compositor / OS appearance.
     System,
-}
-
-/// Named surface palettes. Light uses Paper/Warm; dark uses Night/Oled.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
-pub(crate) enum PalettePreset {
-    /// Crisp paper-white light surfaces (default light).
-    Paper,
-    /// Warm cream light surfaces.
-    Warm,
-    /// Soft charcoal dark surfaces (default dark).
-    Night,
-    /// True-black OLED dark surfaces.
-    Oled,
 }
 
 /// Named accent swatches.
@@ -359,10 +346,6 @@ impl Language {
 pub(crate) struct DesktopPrefs {
     /// Light / Dark / System.
     pub(crate) theme_mode: ThemeMode,
-    /// Light palette preset.
-    pub(crate) light_preset: PalettePreset,
-    /// Dark palette preset.
-    pub(crate) dark_preset: PalettePreset,
     /// Accent colour.
     pub(crate) accent: AccentColor,
     /// Spacing density.
@@ -389,8 +372,6 @@ impl Default for DesktopPrefs {
     fn default() -> Self {
         Self {
             theme_mode: ThemeMode::Light,
-            light_preset: PalettePreset::Paper,
-            dark_preset: PalettePreset::Night,
             accent: AccentColor::default(),
             density: Density::Normal,
             library_layout: LibraryLayout::Grid,
@@ -501,7 +482,6 @@ mod tests {
     fn defaults_are_light_grid_english() {
         let prefs = DesktopPrefs::default();
         assert_eq!(prefs.theme_mode, ThemeMode::Light);
-        assert_eq!(prefs.light_preset, PalettePreset::Paper);
         assert_eq!(prefs.library_layout, LibraryLayout::Grid);
         assert_eq!(prefs.language, Language::En);
         assert!(!prefs.onboarding_completed);

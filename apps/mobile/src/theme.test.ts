@@ -20,14 +20,13 @@ describe("theme contrast", () => {
     expect(ratio(palette.accentText, palette.bg)).toBeGreaterThanOrEqual(4.5)
   })
 
-  test("dark night and OLED keep accent text readable", () => {
-    const night = paletteFor({ ...DEFAULT_MOBILE_PREFS, themeMode: "dark", darkPreset: "night" })
-    const oled = paletteFor({ ...DEFAULT_MOBILE_PREFS, themeMode: "dark", darkPreset: "oled" })
-    expect(ratio(night.text, night.bg)).toBeGreaterThanOrEqual(4.5)
-    expect(ratio(night.accentText, night.surface)).toBeGreaterThanOrEqual(4.5)
+  test("dark OLED keeps text and accent readable", () => {
+    const oled = paletteFor({ ...DEFAULT_MOBILE_PREFS, themeMode: "dark" })
     expect(oled.bg).toBe("#050507")
     expect(oled.sidebarBg).toBe("#0a0b0f")
     expect(oled.bg).not.toBe(oled.sidebarBg)
+    expect(ratio(oled.text, oled.bg)).toBeGreaterThanOrEqual(4.5)
+    expect(ratio(oled.textMuted, oled.bg)).toBeGreaterThanOrEqual(4.5)
     expect(ratio(oled.accentText, oled.surface)).toBeGreaterThanOrEqual(4.5)
   })
 

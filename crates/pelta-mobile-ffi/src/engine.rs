@@ -185,6 +185,7 @@ impl MobileEngine {
             );
             let dest = pages_dir.join(&file_name);
             write_jpeg_atomic(&dest, &processed.rgba, processed.width, processed.height)?;
+            prune_page_cache(&pages_dir, &dest);
             Ok(json!({
                 "path": path_string(&dest),
                 "width": processed.width,
@@ -355,6 +356,51 @@ impl MobileEngine {
             .get(&handle_id)
             .cloned()
             .ok_or_else(|| format!("unknown comic handle {handle_id}"))
+    }
+}
+
+/// Maximum total size of rendered page JPEGs kept in `cache/pages` (128 MiB).
+const PAGE_CACHE_MAX_BYTES: u64 = 128 * 1024 * 1024;
+/// Target size after pruning oldest cached pages (96 MiB).
+const PAGE_CACHE_TARGET_BYTES: u64 = 96 * 1024 * 1024;
+
+/// Evict oldest cached JPEG pages when `pages_dir` exceeds [`PAGE_CACHE_MAX_BYTES`].
+fn prune_page_cache(pages_dir: &Path, keep_path: &Path) {
+    let Ok(entries) = fs::read_dir(pages_dir) else {
+        return;
+    };
+    let mut files = Vec::new();
+    let mut total_bytes: u64 = 0;
+    for entry in entries.flatten() {
+        let path = entry.path();
+        if path == keep_path {
+            if let Ok(meta) = entry.metadata() {
+                total_bytes = total_bytes.saturating_add(meta.len());
+            }
+            continue;
+        }
+        let Ok(meta) = entry.metadata() else {
+            continue;
+        };
+        if !meta.is_file() {
+            continue;
+        }
+        let len = meta.len();
+        total_bytes = total_bytes.saturating_add(len);
+        let modified = meta.modified().unwrap_or(std::time::UNIX_EPOCH);
+        files.push((modified, len, path));
+    }
+    if total_bytes <= PAGE_CACHE_MAX_BYTES {
+        return;
+    }
+    files.sort_by_key(|(modified, _, _)| *modified);
+    for (_, len, path) in files {
+        if total_bytes <= PAGE_CACHE_TARGET_BYTES {
+            break;
+        }
+        if fs::remove_file(&path).is_ok() {
+            total_bytes = total_bytes.saturating_sub(len);
+        }
     }
 }
 

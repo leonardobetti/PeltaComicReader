@@ -1,5 +1,5 @@
 import * as DocumentPicker from "expo-document-picker"
-import { Directory, Paths } from "expo-file-system"
+import { Directory, File, Paths } from "expo-file-system"
 
 import type { LibraryPaths } from "@/bridge"
 
@@ -60,11 +60,7 @@ export function ensureDirectoryExists(dirPath: string): void {
 }
 
 export function getRuntimeLibraryPaths(libraryRoot: string | null): LibraryPaths {
-  const normalizedRoot =
-    libraryRoot && (libraryRoot.startsWith("/storage/") || libraryRoot.startsWith("/sdcard/"))
-      ? getDefaultLibraryRoot()
-      : libraryRoot
-  const paths = resolveLibraryPaths(normalizedRoot, safeDocumentDir(), safeCacheDir())
+  const paths = resolveLibraryPaths(libraryRoot, safeDocumentDir(), safeCacheDir())
   ensureDirectoryExists(paths.rootDir)
   ensureDirectoryExists(paths.dataDir)
   ensureDirectoryExists(paths.cacheDir)
@@ -74,6 +70,34 @@ export function getRuntimeLibraryPaths(libraryRoot: string | null): LibraryPaths
 export type PickedComicsResult = {
   sources: string[]
   skippedCount: number
+}
+
+function sanitizePickedFilename(rawName: string): string {
+  const leaf = rawName.split(/[\\/]/).pop() ?? ""
+  return leaf.replace(/[\0-\x1f]/g, "").trim()
+}
+
+function materializeNamedImport(assetUri: string, displayName: string | undefined): string {
+  const fallback = stripFileScheme(assetUri)
+  const cleanName = displayName ? sanitizePickedFilename(displayName) : ""
+  if (!cleanName || !isSupportedComicFilename(cleanName)) {
+    return fallback
+  }
+  try {
+    const importsDir = new Directory(Paths.cache, "pelta-imports")
+    if (!importsDir.exists) {
+      importsDir.create({ intermediates: true, idempotent: true })
+    }
+    const dest = new File(importsDir, cleanName)
+    if (dest.exists) {
+      dest.delete()
+    }
+    const src = new File(assetUri)
+    src.move(dest)
+    return stripFileScheme(dest.uri)
+  } catch {
+    return fallback
+  }
 }
 
 export async function pickComicFiles(): Promise<PickedComicsResult | null> {
@@ -93,7 +117,7 @@ export async function pickComicFiles(): Promise<PickedComicsResult | null> {
       skippedCount += 1
       continue
     }
-    const localPath = stripFileScheme(asset.uri)
+    const localPath = materializeNamedImport(asset.uri, asset.name)
     if (localPath) {
       sources.push(localPath)
     } else {

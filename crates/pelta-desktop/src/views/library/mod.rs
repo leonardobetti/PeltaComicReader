@@ -91,13 +91,24 @@ pub(crate) enum LibraryDialog {
     ConfirmTrash(ConfirmTrashDialog),
 }
 
-/// State for the Rename Folder overlay.
+/// Whether a rename dialog targets a folder or a comic file.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum RenameTarget {
+    /// Folder directory.
+    Folder,
+    /// Comic archive or PDF file (extension preserved).
+    Comic,
+}
+
+/// State for the Rename Folder / Comic overlay.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct RenameFolderDialog {
-    /// Current relative path of the folder.
+    /// Current relative path of the folder or comic.
     pub(crate) rel_path: String,
-    /// Draft new folder name.
+    /// Draft new name (stem only for comics).
     pub(crate) new_name: String,
+    /// Whether this targets a folder or a comic.
+    pub(crate) target: RenameTarget,
 }
 
 /// State for the Move Comic overlay.
@@ -208,6 +219,19 @@ impl LibraryViewState {
         self.dialog = LibraryDialog::RenameFolder(RenameFolderDialog {
             rel_path,
             new_name: current_name,
+            target: RenameTarget::Folder,
+        });
+        self.input_target = InputTarget::RenameFolder;
+        self.open_card_menu = None;
+        self.open_folder_menu = None;
+    }
+
+    /// Open the Rename Comic dialog prefilled with `current_title`.
+    pub(crate) fn open_rename_comic(&mut self, rel_path: String, current_title: String) {
+        self.dialog = LibraryDialog::RenameFolder(RenameFolderDialog {
+            rel_path,
+            new_name: current_title,
+            target: RenameTarget::Comic,
         });
         self.input_target = InputTarget::RenameFolder;
         self.open_card_menu = None;
@@ -880,8 +904,10 @@ pub(super) fn card_overflow_menu(
     cx: &mut Context<'_, PeltaApp>,
 ) -> impl IntoElement {
     let move_rel = rel_path.clone();
+    let rename_rel = rel_path.clone();
     let trash_rel = rel_path;
     let move_title = title.clone();
+    let rename_title = title.clone();
     let trash_title = title;
     let actions = comic_read_actions(status);
     let mut menu = div()
@@ -939,6 +965,22 @@ pub(super) fn card_overflow_menu(
             cx.listener(move |this, _, window, cx| {
                 cx.stop_propagation();
                 this.open_move_dialog(comic_id, move_rel.clone(), move_title.clone(), window, cx);
+            }),
+        ))
+        .child(menu_row(
+            SharedString::from(format!("menu-rename-{comic_id}")),
+            IconName::Pencil,
+            t(lang, Key::LibraryRename),
+            palette.text,
+            palette,
+            cx.listener(move |this, _, window, cx| {
+                cx.stop_propagation();
+                this.open_rename_comic_dialog(
+                    rename_rel.clone(),
+                    rename_title.clone(),
+                    window,
+                    cx,
+                );
             }),
         ))
         .child(

@@ -162,6 +162,7 @@ pub(crate) fn render(
         .child(
             div()
                 .min_h(px(34.0))
+                .mb(px(8.0))
                 .px(px(8.0))
                 .flex()
                 .items_center()
@@ -169,13 +170,6 @@ pub(crate) fn render(
                 .font_weight(FontWeight::BOLD)
                 .text_color(rgb(palette.text))
                 .child(t(lang, Key::AppName)),
-        )
-        .child(
-            div()
-                .h(px(1.0))
-                .w_full()
-                .bg(rgb(palette.border_subtle))
-                .my(px(8.0)),
         )
         .child(
             nav_item(

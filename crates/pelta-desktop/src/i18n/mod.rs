@@ -218,18 +218,6 @@ pub(crate) enum Key {
     SettingsThemeLight,
     /// Dark theme.
     SettingsThemeDark,
-    /// Light palette presets label.
-    SettingsLightPalettes,
-    /// Dark palette presets label.
-    SettingsDarkPalettes,
-    /// Paper palette.
-    SettingsPalettePaper,
-    /// Warm palette.
-    SettingsPaletteWarm,
-    /// Night palette.
-    SettingsPaletteNight,
-    /// OLED palette.
-    SettingsPaletteOled,
     /// Accent color label.
     SettingsAccent,
     /// Updates section title.
@@ -270,7 +258,7 @@ pub(crate) enum Key {
     SettingsGroupResampling,
     /// Image settings: automatic corrections group heading.
     SettingsGroupCorrections,
-    /// Appearance settings: theme & palettes group heading.
+    /// Appearance settings: theme group heading.
     SettingsGroupTheme,
     /// Appearance settings: accent & density group heading.
     SettingsGroupInterface,
@@ -424,12 +412,6 @@ const ALL_KEYS: &[Key] = &[
     Key::SettingsThemeMode,
     Key::SettingsThemeLight,
     Key::SettingsThemeDark,
-    Key::SettingsLightPalettes,
-    Key::SettingsDarkPalettes,
-    Key::SettingsPalettePaper,
-    Key::SettingsPaletteWarm,
-    Key::SettingsPaletteNight,
-    Key::SettingsPaletteOled,
     Key::SettingsAccent,
     Key::SettingsUpdatesTitle,
     Key::SettingsUpdatesBody,
@@ -508,16 +490,16 @@ fn en(key: Key) -> &'static str {
         Key::OnboardingLanguageCaption => "Choose the interface language.",
         Key::SidebarLibrary => "Library",
         Key::SidebarFolders => "Folders",
-        Key::SidebarFoldersEmpty => "No subfolders yet...",
+        Key::SidebarFoldersEmpty => "No subfolders yet",
         Key::SidebarAddComic => "Add file",
         Key::SidebarSettings | Key::SettingsTitle => "Settings",
 
-        Key::LibraryPlaceholder => "Drop comics onto this window, or use Add Comics.",
+        Key::LibraryPlaceholder => "Drop comics onto this window, or use Add.",
         Key::LibrarySearchPlaceholder => "Search titles",
 
 
 
-        Key::LibraryAddComics => "Add Comics",
+        Key::LibraryAddComics => "Add",
         Key::LibraryNewFolder | Key::LibraryNewFolderTitle => "New Folder",
 
 
@@ -613,16 +595,10 @@ fn en(key: Key) -> &'static str {
         Key::SettingsAutoLevelsCaption => "Stretch page tones so ink and paper use the full range.",
         Key::SettingsAutoContrastCaption => "Boost local contrast on faint or uneven scans.",
         Key::SettingsAutoMatteCaption => "Fill leftover page borders with the detected paper color.",
-        Key::SettingsAppearanceBody => "Theme, palettes, accent color, and density.",
+        Key::SettingsAppearanceBody => "Theme and accent color.",
         Key::SettingsThemeMode => "Theme mode",
         Key::SettingsThemeLight => "Light",
         Key::SettingsThemeDark => "Dark",
-        Key::SettingsLightPalettes => "Light palettes",
-        Key::SettingsDarkPalettes => "Dark palettes",
-        Key::SettingsPalettePaper => "Paper",
-        Key::SettingsPaletteWarm => "Warm",
-        Key::SettingsPaletteNight => "Night",
-        Key::SettingsPaletteOled => "OLED",
         Key::SettingsAccent => "Accent color",
         Key::SettingsUpdatesTitle => "Updates & About",
         Key::SettingsUpdatesBody => {
@@ -645,8 +621,8 @@ fn en(key: Key) -> &'static str {
         Key::SettingsNoReleaseNotes => "No release notes were published.",
         Key::SettingsGroupResampling => "Resampling",
         Key::SettingsGroupCorrections => "Automatic Corrections",
-        Key::SettingsGroupTheme => "Theme & Palettes",
-        Key::SettingsGroupInterface => "Accent & Density",
+        Key::SettingsGroupTheme => "Theme",
+        Key::SettingsGroupInterface => "Colour",
         Key::SettingsGroupUpdates => "Software Updates",
         Key::SettingsGroupAbout => "About",
         Key::SettingsKeyboard => "Keyboard",
@@ -690,17 +666,17 @@ fn pt_br(key: Key) -> &'static str {
         Key::OnboardingLanguageCaption => "Escolha o idioma da interface.",
         Key::SidebarLibrary => "Biblioteca",
         Key::SidebarFolders => "Pastas",
-        Key::SidebarFoldersEmpty => "Nenhuma subpasta ainda...",
+        Key::SidebarFoldersEmpty => "Nenhuma subpasta ainda",
         Key::SidebarAddComic => "Adicionar arquivo",
         Key::SidebarSettings | Key::SettingsTitle => "Configurações",
 
-        Key::LibraryPlaceholder => "Solte quadrinhos nesta janela, ou use Adicionar quadrinhos.",
+        Key::LibraryPlaceholder => "Solte quadrinhos nesta janela, ou use Adicionar.",
         Key::LibrarySearchPlaceholder => "Buscar títulos",
 
 
 
 
-        Key::LibraryAddComics => "Adicionar quadrinhos",
+        Key::LibraryAddComics => "Adicionar",
         Key::LibraryNewFolder | Key::LibraryNewFolderTitle => "Nova pasta",
 
 
@@ -776,8 +752,8 @@ fn pt_br(key: Key) -> &'static str {
         Key::SettingsSinglePage => "Página única",
         Key::SettingsTwoPage => "Páginas duplas",
         Key::SettingsDirection => "Sentido da leitura",
-        Key::SettingsLtr => "Ocidental (esquerda para a direita)",
-        Key::SettingsRtl => "Mangá / Anime (direita para a esquerda)",
+        Key::SettingsLtr => "Ocidental (LTR)",
+        Key::SettingsRtl => "Mangá (RTL)",
         Key::SettingsFitMode => "Modo de ajuste",
         Key::SettingsImageTitle => "Processamento de imagem",
         Key::SettingsImageBody => "Reamostragem e correções automáticas da página.",
@@ -797,16 +773,10 @@ fn pt_br(key: Key) -> &'static str {
         Key::SettingsAutoLevelsCaption => "Estica os tons da página para usar toda a faixa.",
         Key::SettingsAutoContrastCaption => "Aumenta o contraste local em digitalizações fracas.",
         Key::SettingsAutoMatteCaption => "Preenche as bordas restantes com a cor do papel detectada.",
-        Key::SettingsAppearanceBody => "Tema, paletas, cor de destaque e densidade.",
+        Key::SettingsAppearanceBody => "Tema e cor de destaque.",
         Key::SettingsThemeMode => "Modo do tema",
         Key::SettingsThemeLight => "Claro",
         Key::SettingsThemeDark => "Escuro",
-        Key::SettingsLightPalettes => "Paletas claras",
-        Key::SettingsDarkPalettes => "Paletas escuras",
-        Key::SettingsPalettePaper => "Papel",
-        Key::SettingsPaletteWarm => "Quente",
-        Key::SettingsPaletteNight => "Noite",
-        Key::SettingsPaletteOled => "OLED",
         Key::SettingsAccent => "Cor de destaque",
         Key::SettingsUpdatesTitle => "Atualizações e sobre",
         Key::SettingsUpdatesBody => {
@@ -829,8 +799,8 @@ fn pt_br(key: Key) -> &'static str {
         Key::SettingsNoReleaseNotes => "Nenhuma nota de versão foi publicada.",
         Key::SettingsGroupResampling => "Reamostragem",
         Key::SettingsGroupCorrections => "Correções automáticas",
-        Key::SettingsGroupTheme => "Tema e paletas",
-        Key::SettingsGroupInterface => "Destaque e densidade",
+        Key::SettingsGroupTheme => "Tema",
+        Key::SettingsGroupInterface => "Cor",
         Key::SettingsGroupUpdates => "Atualizações",
         Key::SettingsGroupAbout => "Sobre",
         Key::SettingsKeyboard => "Teclado",
@@ -874,16 +844,16 @@ fn es(key: Key) -> &'static str {
         Key::OnboardingLanguageCaption => "Elige el idioma de la interfaz.",
         Key::SidebarLibrary => "Biblioteca",
         Key::SidebarFolders => "Carpetas",
-        Key::SidebarFoldersEmpty => "Sin subcarpetas aún...",
+        Key::SidebarFoldersEmpty => "Sin subcarpetas aún",
         Key::SidebarAddComic => "Añadir archivo",
         Key::SidebarSettings | Key::SettingsTitle => "Ajustes",
 
-        Key::LibraryPlaceholder => "Suelta cómics en esta ventana, o usa Añadir cómics.",
+        Key::LibraryPlaceholder => "Suelta cómics en esta ventana, o usa Añadir.",
         Key::LibrarySearchPlaceholder => "Buscar títulos",
 
 
 
-        Key::LibraryAddComics => "Añadir cómics",
+        Key::LibraryAddComics => "Añadir",
         Key::LibraryNewFolder | Key::LibraryNewFolderTitle => "Nueva carpeta",
 
 
@@ -959,8 +929,8 @@ fn es(key: Key) -> &'static str {
         Key::SettingsSinglePage => "Página única",
         Key::SettingsTwoPage => "Páginas dobles",
         Key::SettingsDirection => "Sentido de lectura",
-        Key::SettingsLtr => "Occidental (izquierda a derecha)",
-        Key::SettingsRtl => "Manga / Anime (derecha a izquierda)",
+        Key::SettingsLtr => "Occidental (LTR)",
+        Key::SettingsRtl => "Manga (RTL)",
         Key::SettingsFitMode => "Modo de ajuste",
         Key::SettingsImageTitle => "Procesamiento de imagen",
         Key::SettingsImageBody => "Remuestreo y correcciones automáticas de la página.",
@@ -980,16 +950,10 @@ fn es(key: Key) -> &'static str {
         Key::SettingsAutoLevelsCaption => "Estira los tonos de la página para usar todo el rango.",
         Key::SettingsAutoContrastCaption => "Aumenta el contraste local en escaneos tenues.",
         Key::SettingsAutoMatteCaption => "Rellena los bordes restantes con el color de papel detectado.",
-        Key::SettingsAppearanceBody => "Tema, paletas, color de acento y densidad.",
+        Key::SettingsAppearanceBody => "Tema y color de acento.",
         Key::SettingsThemeMode => "Modo del tema",
         Key::SettingsThemeLight => "Claro",
         Key::SettingsThemeDark => "Oscuro",
-        Key::SettingsLightPalettes => "Paletas claras",
-        Key::SettingsDarkPalettes => "Paletas oscuras",
-        Key::SettingsPalettePaper => "Papel",
-        Key::SettingsPaletteWarm => "Cálido",
-        Key::SettingsPaletteNight => "Noche",
-        Key::SettingsPaletteOled => "OLED",
         Key::SettingsAccent => "Color de acento",
         Key::SettingsUpdatesTitle => "Actualizaciones y acerca de",
         Key::SettingsUpdatesBody => {
@@ -1012,8 +976,8 @@ fn es(key: Key) -> &'static str {
         Key::SettingsNoReleaseNotes => "No se publicaron notas de la versión.",
         Key::SettingsGroupResampling => "Remuestreo",
         Key::SettingsGroupCorrections => "Correcciones automáticas",
-        Key::SettingsGroupTheme => "Tema y paletas",
-        Key::SettingsGroupInterface => "Acento y densidad",
+        Key::SettingsGroupTheme => "Tema",
+        Key::SettingsGroupInterface => "Color",
         Key::SettingsGroupUpdates => "Actualizaciones",
         Key::SettingsGroupAbout => "Acerca de",
         Key::SettingsKeyboard => "Teclado",
@@ -1053,7 +1017,7 @@ mod tests {
                 );
             }
         }
-        assert_eq!(ALL_KEYS.len(), 152);
+        assert_eq!(ALL_KEYS.len(), 146);
         // Verify new Sprint 3 keys are explicitly translated per locale.
         for key in [Key::LibraryMarkRead, Key::LibraryMarkUnread] {
             let en_val = t(Language::En, key);

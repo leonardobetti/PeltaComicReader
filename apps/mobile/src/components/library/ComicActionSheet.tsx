@@ -15,7 +15,6 @@ import {
   ActivityIndicator,
   KeyboardAvoidingView,
   Modal,
-  Platform,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -167,9 +166,11 @@ export function ComicActionSheet({
     )
   }, [busy, finishClose, reducedMotion, sheetHeight, translateY])
 
+  const isTopDialog = mode === "rename"
+
   const pan = usePanGesture({
     activeOffsetY: [-10, 10],
-    enabled: !busy,
+    enabled: !busy && !isTopDialog,
     onActivate: () => {
       cancelAnimation(translateY)
       dragContext.set(translateY.get())
@@ -333,8 +334,6 @@ export function ComicActionSheet({
     }
   }
 
-  const isTopDialog = mode === "rename"
-
   return (
     <Modal
       visible={Boolean(renderedComic)}
@@ -344,19 +343,24 @@ export function ComicActionSheet({
       onRequestClose={animateDismiss}
     >
       <GestureHandlerRootView style={styles.modalRoot}>
-        <KeyboardAvoidingView
-          behavior={Platform.OS === "ios" ? "padding" : "height"}
-          style={[styles.modalRoot, isTopDialog && styles.topDialogContainer]}
-        >
-          <Animated.View style={[styles.backdrop, backdropAnimatedStyle]}>
-            <Pressable
-              style={StyleSheet.absoluteFill}
-              onPress={animateDismiss}
-              accessibilityRole="button"
-              accessibilityLabel={t(language, "libraryCancel")}
-            />
-          </Animated.View>
+        <Animated.View style={[styles.backdrop, backdropAnimatedStyle]}>
+          <Pressable
+            style={StyleSheet.absoluteFill}
+            onPress={animateDismiss}
+            accessibilityRole="button"
+            accessibilityLabel={t(language, "libraryCancel")}
+          />
+        </Animated.View>
 
+        <KeyboardAvoidingView
+          behavior="padding"
+          enabled={!isTopDialog}
+          pointerEvents="box-none"
+          style={[
+            styles.contentContainer,
+            isTopDialog ? styles.topDialogContainer : styles.bottomSheetContainer,
+          ]}
+        >
           <GestureDetector gesture={pan}>
             <Animated.View
               onLayout={(event) => {
@@ -768,6 +772,11 @@ export function ComicActionSheet({
 const styles = StyleSheet.create({
   modalRoot: {
     flex: 1,
+  },
+  contentContainer: {
+    flex: 1,
+  },
+  bottomSheetContainer: {
     justifyContent: "flex-end",
   },
   topDialogContainer: {

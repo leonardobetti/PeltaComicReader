@@ -6,7 +6,7 @@ import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context"
 
 import { peltaBridge } from "@/bridge"
 import { LanguageDropdown } from "@/components/LanguageDropdown"
-import { getRuntimeLibraryPaths } from "@/components/library/storage"
+import { getDefaultLibraryRoot, getRuntimeLibraryPaths } from "@/components/library/storage"
 import { t } from "@/i18n"
 import { usePrefs } from "@/prefs"
 import { useTheme } from "@/theme"
@@ -17,16 +17,12 @@ import {
   ACCENT_OPTIONS,
   ACCENT_SWATCH,
   APP_NAME,
-  DARK_PRESET_OPTIONS,
-  DARK_PRESET_SWATCH,
   formatAppVersion,
   formatLibraryFolder,
   formatScanSummary,
   GITHUB_REPO_URL,
   LAYOUT_OPTIONS,
   LICENSE_NAME,
-  LIGHT_PRESET_OPTIONS,
-  LIGHT_PRESET_SWATCH,
   READING_DIRECTION_OPTIONS,
   READING_MODE_OPTIONS,
   THEME_MODE_OPTIONS,
@@ -49,8 +45,9 @@ export function SettingsScreen() {
   const [scanStatus, setScanStatus] = useState<string | null>(null)
 
   const versionLabel = formatAppVersion(Constants.expoConfig?.version)
-  const folderLabel = formatLibraryFolder(prefs.libraryRoot, translate("settingsNoLibrary"))
-  const canRescan = Boolean(prefs.libraryRoot) && !scanning
+  const effectiveLibraryRoot = prefs.libraryRoot ?? getDefaultLibraryRoot()
+  const folderLabel = formatLibraryFolder(effectiveLibraryRoot, translate("settingsNoLibrary"))
+  const canRescan = !scanning
 
   const scanCaption = useMemo(() => {
     if (scanning) {
@@ -63,21 +60,17 @@ export function SettingsScreen() {
   }, [scanStatus, scanning, translate])
 
   const rescanLibrary = useCallback(async () => {
-    if (!prefs.libraryRoot) {
-      setScanStatus(translate("settingsNoLibrary"))
-      return
-    }
     setScanning(true)
     setScanStatus(null)
     try {
-      const result = await peltaBridge.scanLibrary(getRuntimeLibraryPaths(prefs.libraryRoot))
+      const result = await peltaBridge.scanLibrary(getRuntimeLibraryPaths(effectiveLibraryRoot))
       setScanStatus(formatScanSummary(result.comics.length, translate("libraryItems")))
     } catch (error) {
       setScanStatus(error instanceof Error ? error.message : translate("settingsNoLibrary"))
     } finally {
       setScanning(false)
     }
-  }, [prefs.libraryRoot, translate])
+  }, [effectiveLibraryRoot, translate])
 
   const runOnboardingAgain = useCallback(async () => {
     await setPrefs({ onboardingCompleted: false })
@@ -259,30 +252,6 @@ export function SettingsScreen() {
               labelFor={(option) => translate(option.labelKey)}
               onChange={(themeMode) => {
                 void setPrefs({ themeMode })
-              }}
-            />
-          </FieldBlock>
-          <FieldBlock label={translate("settingsLightPalettes")} palette={palette}>
-            <SwatchGroup
-              options={LIGHT_PRESET_OPTIONS}
-              value={prefs.lightPreset}
-              swatchFor={(value) => LIGHT_PRESET_SWATCH[value]}
-              palette={palette}
-              labelFor={(option) => translate(option.labelKey)}
-              onChange={(lightPreset) => {
-                void setPrefs({ lightPreset })
-              }}
-            />
-          </FieldBlock>
-          <FieldBlock label={translate("settingsDarkPalettes")} palette={palette}>
-            <SwatchGroup
-              options={DARK_PRESET_OPTIONS}
-              value={prefs.darkPreset}
-              swatchFor={(value) => DARK_PRESET_SWATCH[value]}
-              palette={palette}
-              labelFor={(option) => translate(option.labelKey)}
-              onChange={(darkPreset) => {
-                void setPrefs({ darkPreset })
               }}
             />
           </FieldBlock>

@@ -22,13 +22,13 @@ use crate::i18n::{t, Key};
 use crate::nav::{sidebar_visible, AppRoute, CliArgs, ComicSource, SettingsSection};
 use crate::prefs::{
     default_library_suggestion, DesktopPrefs, Keybindings, Language, LibraryLayout, NamedAccent,
-    PalettePreset, SavedWindowBounds, ShortcutAction, ThemeMode,
+    SavedWindowBounds, ShortcutAction, ThemeMode,
 };
 use crate::theme::{palette_for, ThemePalette};
 use crate::updates::{self, UpdateStatus};
 use crate::views::library::{
     collect_sidebar_folders, disk_child_folders, merge_folder_nodes, move_folder_choices,
-    supported_comic_paths, InputTarget, LibraryDialog, LibraryViewState,
+    supported_comic_paths, InputTarget, LibraryDialog, LibraryViewState, RenameTarget,
 };
 use crate::views::reader::{self, HudVisibility, LoadStatus, ReaderSession};
 use crate::views::{library, onboarding, settings, sidebar};
@@ -799,6 +799,22 @@ impl PeltaApp {
         cx.notify();
     }
 
+    /// Open the Rename Comic dialog for `rel_path`.
+    pub(crate) fn open_rename_comic_dialog(
+        &mut self,
+        rel_path: String,
+        current_title: String,
+        window: &mut Window,
+        cx: &mut Context<'_, Self>,
+    ) {
+        self.library_view.open_rename_comic(rel_path, current_title);
+        self.ensure_focus_handles(cx);
+        if let Some(handle) = &self.dialog_focus {
+            window.focus(handle, cx);
+        }
+        cx.notify();
+    }
+
     /// Focus the Move dialog custom-folder field.
     pub(crate) fn focus_move_input(&mut self, window: &mut Window, cx: &mut Context<'_, Self>) {
         self.library_view.input_target = InputTarget::MoveFolder;
@@ -1048,7 +1064,7 @@ impl PeltaApp {
         .detach();
     }
 
-    /// Rename the folder named in the Rename Folder dialog.
+    /// Rename the folder or comic named in the Rename dialog safely via `pelta-core`.
     pub(crate) fn confirm_rename_folder(&mut self, cx: &mut Context<'_, Self>) {
         let LibraryDialog::RenameFolder(dialog) = self.library_view.dialog.clone() else {
             return;
@@ -1066,38 +1082,44 @@ impl PeltaApp {
             return;
         };
         let old_rel = dialog.rel_path;
-        let new_rel = match old_rel.rsplit_once('/') {
-            Some((parent, _)) => format!("{parent}/{new_name}"),
-            None => new_name,
-        };
+        let target = dialog.target;
         self.library_view.cancel_dialog();
-        if new_rel == old_rel {
-            cx.notify();
-            return;
-        }
-        let root = library.config().root_dir.clone();
-        let old_abs = root.join(&old_rel);
-        let new_abs = root.join(&new_rel);
         cx.spawn(async move |this, cx| {
+            let old_rel_bg = old_rel.clone();
+            let new_name_bg = new_name.clone();
             let result = cx
-                .background_spawn(async move { fs::rename(&old_abs, &new_abs) })
+                .background_spawn(async move {
+                    match target {
+                        RenameTarget::Folder => library.rename_folder(&old_rel_bg, &new_name_bg),
+                        RenameTarget::Comic => library.rename_comic(&old_rel_bg, &new_name_bg),
+                    }
+                })
                 .await;
             this.update(cx, |app, cx| match result {
-                Ok(()) => {
-                    if app.library_view.folder_rel_path == old_rel {
-                        app.library_view.folder_rel_path.clone_from(&new_rel);
-                        app.route = AppRoute::Library {
-                            folder: Some(new_rel),
+                Ok(_) => {
+                    if target == RenameTarget::Folder {
+                        let new_rel = match old_rel.rsplit_once('/') {
+                            Some((parent, _)) => format!("{parent}/{new_name}"),
+                            None => new_name,
                         };
-                    } else if let Some(rest) =
-                        app.library_view.folder_rel_path.strip_prefix(&format!("{old_rel}/"))
-                    {
-                        let updated = format!("{new_rel}/{rest}");
-                        app.library_view.folder_rel_path.clone_from(&updated);
-                        app.route = AppRoute::Library {
-                            folder: Some(updated),
-                        };
+                        if app.library_view.folder_rel_path == old_rel {
+                            app.library_view.folder_rel_path.clone_from(&new_rel);
+                            app.route = AppRoute::Library {
+                                folder: Some(new_rel),
+                            };
+                        } else if let Some(rest) = app
+                            .library_view
+                            .folder_rel_path
+                            .strip_prefix(&format!("{old_rel}/"))
+                        {
+                            let updated = format!("{new_rel}/{rest}");
+                            app.library_view.folder_rel_path.clone_from(&updated);
+                            app.route = AppRoute::Library {
+                                folder: Some(updated),
+                            };
+                        }
                     }
+                    app.reload_listing();
                     app.start_library_refresh(cx);
                 }
                 Err(err) => {
@@ -2002,20 +2024,6 @@ impl PeltaApp {
         cx.notify();
     }
 
-    /// Switch the light palette preset and persist desktop prefs.
-    pub(crate) fn set_light_preset(&mut self, preset: PalettePreset, cx: &mut Context<'_, Self>) {
-        self.prefs.light_preset = preset;
-        self.persist_prefs();
-        cx.notify();
-    }
-
-    /// Switch the dark palette preset and persist desktop prefs.
-    pub(crate) fn set_dark_preset(&mut self, preset: PalettePreset, cx: &mut Context<'_, Self>) {
-        self.prefs.dark_preset = preset;
-        self.persist_prefs();
-        cx.notify();
-    }
-
     /// Switch the named accent swatch and persist desktop prefs.
     pub(crate) fn set_named_accent(&mut self, accent: NamedAccent, cx: &mut Context<'_, Self>) {
         self.prefs.accent = crate::prefs::AccentColor::Named(accent);
@@ -2517,8 +2525,6 @@ mod tests {
 
         let prefs = crate::prefs::DesktopPrefs {
             theme_mode: crate::prefs::ThemeMode::Dark,
-            light_preset: crate::prefs::PalettePreset::Warm,
-            dark_preset: crate::prefs::PalettePreset::Oled,
             accent: crate::prefs::AccentColor::Named(crate::prefs::NamedAccent::Emerald),
             density: crate::prefs::Density::Comfortable,
             library_layout: crate::prefs::LibraryLayout::List,

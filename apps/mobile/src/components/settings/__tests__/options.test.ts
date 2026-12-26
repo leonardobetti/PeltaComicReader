@@ -8,8 +8,6 @@ import {
   ACCENT_SWATCH,
   APP_NAME,
   APP_VERSION,
-  DARK_PRESET_OPTIONS,
-  DARK_PRESET_SWATCH,
   formatAppVersion,
   formatLibraryFolder,
   formatScanSummary,
@@ -17,8 +15,6 @@ import {
   LANGUAGE_OPTIONS,
   LAYOUT_OPTIONS,
   LICENSE_NAME,
-  LIGHT_PRESET_OPTIONS,
-  LIGHT_PRESET_SWATCH,
   libraryPathsFromUris,
   nativePathFromUri,
   optionLabel,
@@ -49,8 +45,6 @@ describe("settings option catalogs", () => {
       "nothing",
     ])
     expect(THEME_MODE_OPTIONS.map((option) => option.value)).toEqual(["light", "dark"])
-    expect(LIGHT_PRESET_OPTIONS.map((option) => option.value)).toEqual(["paper", "warm"])
-    expect(DARK_PRESET_OPTIONS.map((option) => option.value)).toEqual(["night", "oled"])
     expect(ACCENT_OPTIONS.map((option) => option.value)).toEqual([
       "cobalt",
       "coral",
@@ -134,11 +128,7 @@ describe("settings formatting helpers", () => {
     expect(formatScanSummary(Number.NaN, "elementos")).toBe("0 elementos")
   })
 
-  test("palette and accent swatches stay aligned with theme tokens", () => {
-    expect(LIGHT_PRESET_SWATCH.paper).toBe("#f6f5f2")
-    expect(LIGHT_PRESET_SWATCH.warm).toBe("#f6efe4")
-    expect(DARK_PRESET_SWATCH.night).toBe("#12141a")
-    expect(DARK_PRESET_SWATCH.oled).toBe("#050507")
+  test("accent swatches stay aligned with theme tokens", () => {
     expect(ACCENT_SWATCH.cobalt).toBe("#1d4ed8")
     expect(ACCENT_SWATCH.coral).toBe("#e11d48")
     expect(ACCENT_SWATCH.emerald).toBe("#047c5a")

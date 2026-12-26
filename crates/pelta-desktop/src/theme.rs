@@ -2,7 +2,7 @@
 
 use gpui::WindowAppearance;
 
-use crate::prefs::{DesktopPrefs, PalettePreset, ThemeMode};
+use crate::prefs::{DesktopPrefs, ThemeMode};
 
 /// Resolved colours for one frame of UI.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -69,9 +69,9 @@ pub(crate) fn is_dark(prefs: &DesktopPrefs, appearance: WindowAppearance) -> boo
 /// Light or dark surfaces after resolving [`ThemeMode`].
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Appearance {
-    /// Paper / Warm surfaces.
+    /// Light Paper surfaces.
     Light,
-    /// Night / OLED surfaces.
+    /// Dark OLED surfaces.
     Dark,
 }
 
@@ -82,11 +82,7 @@ pub(crate) fn palette_for(prefs: &DesktopPrefs, appearance: WindowAppearance) ->
     } else {
         Appearance::Light
     };
-    let preset = match resolved {
-        Appearance::Dark => prefs.dark_preset,
-        Appearance::Light => prefs.light_preset,
-    };
-    let mut palette = base_palette(preset, resolved);
+    let mut palette = base_palette(resolved);
     let accent = prefs.accent.rgb();
     palette.accent = accent;
     palette.progress_fill = accent;
@@ -117,53 +113,10 @@ fn mix(from: u32, to: u32, amount: f32) -> u32 {
     (channel(16) << 16) | (channel(8) << 8) | channel(0)
 }
 
-fn base_palette(preset: PalettePreset, appearance: Appearance) -> ThemePalette {
-    match (preset, appearance) {
-        (PalettePreset::Warm, Appearance::Light) => ThemePalette {
-            bg: 0x00f6_efe4,
-            surface: 0x00ff_faf3,
-            surface_elevated: 0x00ff_ffff,
-            surface_hover: 0x00f3_e6d4,
-            sidebar_bg: 0x00ef_e4d4,
-            sidebar_active: 0x00e6_dac8,
-            segment_track: 0x00e6_dccb,
-            border: 0x00dd_d0be,
-            border_subtle: 0x00eb_e0d0,
-            toggle_off_track: 0x00d8_cbb8,
-            text: 0x001c_1610,
-            text_muted: 0x005c_5348,
-            accent: 0x001d_4ed8,
-            accent_hover: 0x001e_40af,
-            accent_fg: 0x00ff_ffff,
-            accent_text: 0x001d_4ed8,
-            danger: 0x00b4_2318,
-            progress_track: 0x00e6_d9c8,
-            progress_fill: 0x001d_4ed8,
-        },
-        (PalettePreset::Night | PalettePreset::Paper | PalettePreset::Warm, Appearance::Dark) => {
-            ThemePalette {
-                bg: 0x0012_141a,
-                surface: 0x001a_1d26,
-                surface_elevated: 0x0022_2630,
-                surface_hover: 0x0024_2834,
-                sidebar_bg: 0x000e_1016,
-                sidebar_active: 0x0022_2630,
-                segment_track: 0x000f_1117,
-                border: 0x002c_3140,
-                border_subtle: 0x0023_2734,
-                toggle_off_track: 0x0035_3b4d,
-                text: 0x00f3_f4f6,
-                text_muted: 0x00a8_b0bd,
-                accent: 0x001d_4ed8,
-                accent_hover: 0x0025_63eb,
-                accent_fg: 0x00ff_ffff,
-                accent_text: 0x0060_a5fa,
-                danger: 0x00f9_7070,
-                progress_track: 0x0028_2d3a,
-                progress_fill: 0x001d_4ed8,
-            }
-        }
-        (PalettePreset::Oled, Appearance::Dark) => ThemePalette {
+fn base_palette(appearance: Appearance) -> ThemePalette {
+    match appearance {
+        // Dark OLED surface.
+        Appearance::Dark => ThemePalette {
             bg: 0x0005_0507,
             surface: 0x000c_0c0c,
             surface_elevated: 0x0016_1616,
@@ -184,8 +137,8 @@ fn base_palette(preset: PalettePreset, appearance: Appearance) -> ThemePalette {
             progress_track: 0x0020_2020,
             progress_fill: 0x001d_4ed8,
         },
-        // Paper, and any light fallback: crisp high-craft default.
-        _ => ThemePalette {
+        // Light Paper: crisp high-craft default.
+        Appearance::Light => ThemePalette {
             bg: 0x00f6_f5f2,
             surface: 0x00fb_faf8,
             surface_elevated: 0x00ff_ffff,
@@ -278,36 +231,25 @@ mod tests {
     }
 
     #[test]
-    fn dark_night_meets_contrast() {
+    fn dark_oled_meets_contrast_and_differentiates_surfaces() {
         let prefs = DesktopPrefs {
             theme_mode: ThemeMode::Dark,
-            ..DesktopPrefs::default()
-        };
-        let palette = palette_for(&prefs, WindowAppearance::Dark);
-        assert!(contrast_ratio(palette.text, palette.bg) >= 4.5);
-        assert!(contrast_ratio(palette.text_muted, palette.bg) >= 4.5);
-        assert!(
-            contrast_ratio(palette.accent_text, palette.surface) >= 4.5,
-            "accent text on night surface"
-        );
-        assert!(
-            contrast_ratio(palette.accent_text, palette.bg) >= 4.5,
-            "accent text on night bg"
-        );
-    }
-
-    #[test]
-    fn oled_surfaces_are_differentiated() {
-        let prefs = DesktopPrefs {
-            theme_mode: ThemeMode::Dark,
-            dark_preset: PalettePreset::Oled,
             ..DesktopPrefs::default()
         };
         let palette = palette_for(&prefs, WindowAppearance::Dark);
         assert_eq!(palette.bg, 0x0005_0507);
         assert_eq!(palette.sidebar_bg, 0x000a_0b0f);
         assert_ne!(palette.bg, palette.sidebar_bg);
-        assert!(contrast_ratio(palette.accent_text, palette.surface) >= 4.5);
+        assert!(contrast_ratio(palette.text, palette.bg) >= 4.5);
+        assert!(contrast_ratio(palette.text_muted, palette.bg) >= 4.5);
+        assert!(
+            contrast_ratio(palette.accent_text, palette.surface) >= 4.5,
+            "accent text on oled surface"
+        );
+        assert!(
+            contrast_ratio(palette.accent_text, palette.bg) >= 4.5,
+            "accent text on oled bg"
+        );
     }
 
     #[test]

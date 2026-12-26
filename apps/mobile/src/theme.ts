@@ -7,7 +7,7 @@ import {
 } from "react"
 import { useColorScheme } from "react-native"
 
-import type { AccentName, DarkPreset, LightPreset, MobilePrefs, ThemeMode } from "./prefs"
+import type { AccentName, MobilePrefs, ThemeMode } from "./prefs"
 import { usePrefs } from "./prefs"
 
 export type ThemePalette = {
@@ -118,38 +118,6 @@ function paperPalette(): BasePalette {
   }
 }
 
-function warmPalette(): BasePalette {
-  return {
-    bg: hex(0xf6efe4),
-    surface: hex(0xfffaf3),
-    surfaceElevated: hex(0xffffff),
-    surfaceHover: hex(0xf3e6d4),
-    sidebarBg: hex(0xefe4d4),
-    border: hex(0xddd0be),
-    text: hex(0x1c1610),
-    textMuted: hex(0x5c5348),
-    accent: 0x1d4ed8,
-    danger: hex(0xb42318),
-    progressTrack: hex(0xe6d9c8),
-  }
-}
-
-function nightPalette(): BasePalette {
-  return {
-    bg: hex(0x12141a),
-    surface: hex(0x1a1d26),
-    surfaceElevated: hex(0x222630),
-    surfaceHover: hex(0x242834),
-    sidebarBg: hex(0x0e1016),
-    border: hex(0x2c3140),
-    text: hex(0xf3f4f6),
-    textMuted: hex(0xa8b0bd),
-    accent: 0x1d4ed8,
-    danger: hex(0xf97070),
-    progressTrack: hex(0x282d3a),
-  }
-}
-
 function oledPalette(): BasePalette {
   return {
     bg: hex(0x050507),
@@ -177,17 +145,11 @@ export function isDarkTheme(themeMode: ThemeMode, systemDark: boolean): boolean 
 }
 
 export function paletteFor(
-  prefs: Pick<MobilePrefs, "themeMode" | "lightPreset" | "darkPreset" | "accent">,
+  prefs: Pick<MobilePrefs, "themeMode" | "accent">,
   systemDark = false,
 ): ThemePalette {
   const dark = isDarkTheme(prefs.themeMode, systemDark)
-  const base = dark
-    ? prefs.darkPreset === "oled"
-      ? oledPalette()
-      : nightPalette()
-    : prefs.lightPreset === "warm"
-      ? warmPalette()
-      : paperPalette()
+  const base = dark ? oledPalette() : paperPalette()
   const accent = ACCENT_RGB[prefs.accent]
   const surface = parseHex(base.surface)
   const bg = parseHex(base.bg)
@@ -204,8 +166,6 @@ export function paletteFor(
 
 export const PAPER_PALETTE = paletteFor({
   themeMode: "light",
-  lightPreset: "paper",
-  darkPreset: "night",
   accent: "cobalt",
 })
 
@@ -236,4 +196,4 @@ export function useTheme(): ThemeContextValue {
   return value
 }
 
-export type { AccentName, DarkPreset, LightPreset }
+export type { AccentName }

@@ -10,8 +10,6 @@ import {
 } from "react"
 
 export type ThemeMode = "light" | "dark" | "system"
-export type LightPreset = "paper" | "warm"
-export type DarkPreset = "night" | "oled"
 export type AccentName = "cobalt" | "coral" | "emerald" | "amber" | "violet"
 export type LibraryLayout = "grid" | "list"
 export type Language = "en" | "pt-BR" | "es" | "fr" | "it" | "ru" | "zh" | "ja"
@@ -21,8 +19,6 @@ export type ScalingMode = "lanczos3" | "mitchell" | "nothing"
 
 export type MobilePrefs = {
   themeMode: ThemeMode
-  lightPreset: LightPreset
-  darkPreset: DarkPreset
   accent: AccentName
   libraryLayout: LibraryLayout
   language: Language
@@ -40,8 +36,6 @@ export const PREFS_STORAGE_KEY = "pelta.mobile.prefs"
 
 export const DEFAULT_MOBILE_PREFS: MobilePrefs = {
   themeMode: "light",
-  lightPreset: "paper",
-  darkPreset: "night",
   accent: "cobalt",
   libraryLayout: "grid",
   language: "en",
@@ -98,14 +92,6 @@ function isThemeMode(value: unknown): value is ThemeMode {
   return value === "light" || value === "dark" || value === "system"
 }
 
-function isLightPreset(value: unknown): value is LightPreset {
-  return value === "paper" || value === "warm"
-}
-
-function isDarkPreset(value: unknown): value is DarkPreset {
-  return value === "night" || value === "oled"
-}
-
 function isAccent(value: unknown): value is AccentName {
   return (
     value === "cobalt" ||
@@ -149,10 +135,6 @@ export function parseMobilePrefs(raw: unknown): MobilePrefs {
   const source = typeof raw === "object" && raw !== null ? (raw as Record<string, unknown>) : {}
   return {
     themeMode: isThemeMode(source.themeMode) ? source.themeMode : DEFAULT_MOBILE_PREFS.themeMode,
-    lightPreset: isLightPreset(source.lightPreset)
-      ? source.lightPreset
-      : DEFAULT_MOBILE_PREFS.lightPreset,
-    darkPreset: isDarkPreset(source.darkPreset) ? source.darkPreset : DEFAULT_MOBILE_PREFS.darkPreset,
     accent: isAccent(source.accent) ? source.accent : DEFAULT_MOBILE_PREFS.accent,
     libraryLayout: isLibraryLayout(source.libraryLayout)
       ? source.libraryLayout
@@ -179,7 +161,9 @@ export function parseMobilePrefs(raw: unknown): MobilePrefs {
         ? source.onboardingCompleted
         : DEFAULT_MOBILE_PREFS.onboardingCompleted,
     libraryRoot:
-      typeof source.libraryRoot === "string" || source.libraryRoot === null
+      typeof source.libraryRoot === "string" &&
+      !source.libraryRoot.startsWith("/storage/") &&
+      !source.libraryRoot.startsWith("/sdcard/")
         ? source.libraryRoot
         : DEFAULT_MOBILE_PREFS.libraryRoot,
   }

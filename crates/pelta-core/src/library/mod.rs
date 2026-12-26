@@ -20,7 +20,7 @@ pub use scanner::{compute_fingerprint, is_supported_comic};
 pub use thumbs::{thumb_cache_key, ThumbnailCache, THUMB_MAX_WIDTH};
 
 use db::LibraryDb;
-use ops::{move_path, rename_comic_file, resolve_under_root};
+use ops::{move_path, rename_comic_file, rename_folder_dir, resolve_under_root};
 use scanner::scan_root;
 
 /// Failure while opening the library, scanning, or changing files.
@@ -448,6 +448,25 @@ impl Library {
         new_title: &str,
     ) -> Result<PathBuf, LibraryError> {
         let (new_rel, dest) = rename_comic_file(&self.config.root_dir, src_rel_path, new_title)?;
+        let src = ops::normalize_rel_path(src_rel_path)?;
+        if new_rel != src {
+            self.lock_db()?.rewrite_rel_paths(&src, &new_rel)?;
+        }
+        Ok(dest)
+    }
+
+    /// Rename a folder without overwriting existing files/folders and update stored DB paths.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`LibraryError`] if `new_name` is invalid, the folder is missing,
+    /// the destination already exists, or the rename/database update fails.
+    pub fn rename_folder(
+        &self,
+        src_rel_path: &str,
+        new_name: &str,
+    ) -> Result<PathBuf, LibraryError> {
+        let (new_rel, dest) = rename_folder_dir(&self.config.root_dir, src_rel_path, new_name)?;
         let src = ops::normalize_rel_path(src_rel_path)?;
         if new_rel != src {
             self.lock_db()?.rewrite_rel_paths(&src, &new_rel)?;

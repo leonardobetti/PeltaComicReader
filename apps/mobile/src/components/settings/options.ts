@@ -1,10 +1,8 @@
 import type { I18nKey } from "@/i18n"
 import type {
   AccentName,
-  DarkPreset,
   Language,
   LibraryLayout,
-  LightPreset,
   ReadingDirection,
   ReadingMode,
   ScalingMode,
@@ -58,16 +56,6 @@ export const THEME_MODE_OPTIONS: SettingsOption<ThemeMode>[] = [
   { value: "dark", labelKey: "settingsThemeDark" },
 ]
 
-export const LIGHT_PRESET_OPTIONS: SettingsOption<LightPreset>[] = [
-  { value: "paper", labelKey: "settingsPalettePaper" },
-  { value: "warm", labelKey: "settingsPaletteWarm" },
-]
-
-export const DARK_PRESET_OPTIONS: SettingsOption<DarkPreset>[] = [
-  { value: "night", labelKey: "settingsPaletteNight" },
-  { value: "oled", labelKey: "settingsPaletteOled" },
-]
-
 export const ACCENT_OPTIONS: SettingsOption<AccentName>[] = [
   { value: "cobalt", labelKey: "settingsAccentCobalt" },
   { value: "coral", labelKey: "settingsAccentCoral" },
@@ -75,16 +63,6 @@ export const ACCENT_OPTIONS: SettingsOption<AccentName>[] = [
   { value: "amber", labelKey: "settingsAccentAmber" },
   { value: "violet", labelKey: "settingsAccentViolet" },
 ]
-
-export const LIGHT_PRESET_SWATCH: Record<LightPreset, string> = {
-  paper: "#f6f5f2",
-  warm: "#f6efe4",
-}
-
-export const DARK_PRESET_SWATCH: Record<DarkPreset, string> = {
-  night: "#12141a",
-  oled: "#050507",
-}
 
 export const ACCENT_SWATCH: Record<AccentName, string> = {
   cobalt: "#1d4ed8",
