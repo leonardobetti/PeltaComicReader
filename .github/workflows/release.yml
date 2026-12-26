@@ -1,9 +1,5 @@
 name: Release
 
-# v0.2 packaging is not wired yet. The previous Tauri release job targeted
-# apps/tauri, which this branch retires. Tag pushes run this placeholder so
-# they do not fail on the missing desktop tree. AppImage packaging lands in PR-8.
-
 on:
   push:
     tags:
@@ -11,14 +7,273 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
-  placeholder:
+  linux-x86_64:
     runs-on: ubuntu-22.04
     steps:
-      - name: v0.2 release packaging not ready
+      - name: Checkout
+        uses: actions/checkout@v5
+
+      - name: Install Rust
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Install Linux build dependencies
         run: |
-          echo "Pelta Comic Reader v0.2 release packaging is not wired yet."
-          echo "This placeholder keeps tag pushes from failing after apps/tauri was retired."
-          echo "Linux x86_64 AppImage packaging is planned for PR-8."
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            build-essential \
+            g++ \
+            pkg-config \
+            file \
+            curl \
+            desktop-file-utils \
+            libwayland-dev \
+            libxkbcommon-dev \
+            libfontconfig1-dev \
+            libvulkan-dev \
+            libfreetype6-dev
+
+      - name: Build AppImage
+        run: |
+          bash scripts/build-appimage.sh
+          cp dist/PeltaComicReader-*-x86_64.AppImage dist/PeltaComicReader-linux-x86_64.AppImage
+
+      - name: Upload Linux AppImage
+        uses: actions/upload-artifact@v4
+        with:
+          name: PeltaComicReader-linux-x86_64
+          path: dist/PeltaComicReader-linux-x86_64.AppImage
+          if-no-files-found: error
+
+  macos:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: arm64
+            runner: macos-14
+            target: aarch64-apple-darwin
+          - arch: x86_64
+            runner: macos-15-intel
+            target: x86_64-apple-darwin
+    runs-on: ${{ matrix.runner }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v5
+
+      - name: Install Rust
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.target }}
+
+      - name: Build pelta-desktop
+        run: cargo build --release -p pelta-desktop --target ${{ matrix.target }}
+
+      - name: Package .app and .dmg
+        env:
+          ARCH: ${{ matrix.arch }}
+          TARGET: ${{ matrix.target }}
+        run: |
+          set -euo pipefail
+          VERSION="${GITHUB_REF_NAME#v}"
+          if [[ -z "$VERSION" || "$GITHUB_REF_TYPE" != "tag" ]]; then
+            VERSION="0.2.0"
+          fi
+          STAGE="$(mktemp -d)"
+          APP="$STAGE/Pelta CBR.app"
+          mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
+          cp "target/$TARGET/release/pelta-desktop" "$APP/Contents/MacOS/pelta-desktop"
+          chmod +x "$APP/Contents/MacOS/pelta-desktop"
+
+          # Generate .icns from the official Pelta CBR icon
+          ICONSET="$STAGE/Pelta.iconset"
+          mkdir -p "$ICONSET"
+          SRC_ICON="apps/site/public/apple-icon.png"
+          for sz in 16 32 128 256 512; do
+            sips -z "$sz" "$sz" "$SRC_ICON" --out "$ICONSET/icon_${sz}x${sz}.png" >/dev/null
+            sz2=$((sz * 2))
+            sips -z "$sz2" "$sz2" "$SRC_ICON" --out "$ICONSET/icon_${sz}x${sz}@2x.png" >/dev/null
+          done
+          iconutil -c icns "$ICONSET" -o "$APP/Contents/Resources/icon.icns"
+
+          cat > "$APP/Contents/Info.plist" <<EOF
+          <?xml version="1.0" encoding="UTF-8"?>
+          <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+          <plist version="1.0">
+          <dict>
+            <key>CFBundleName</key><string>Pelta CBR</string>
+            <key>CFBundleDisplayName</key><string>Pelta CBR</string>
+            <key>CFBundleIdentifier</key><string>com.peltacbr.desktop</string>
+            <key>CFBundleVersion</key><string>${VERSION}</string>
+            <key>CFBundleShortVersionString</key><string>${VERSION}</string>
+            <key>CFBundleExecutable</key><string>pelta-desktop</string>
+            <key>CFBundleIconFile</key><string>icon</string>
+            <key>CFBundlePackageType</key><string>APPL</string>
+            <key>NSHighResolutionCapable</key><true/>
+          </dict>
+          </plist>
+          EOF
+
+          codesign --force --deep --sign - "$APP"
+          ln -s /Applications "$STAGE/Applications"
+          mkdir -p dist
+          hdiutil create \
+            -volname "Pelta CBR" \
+            -srcfolder "$STAGE" \
+            -ov -format UDZO \
+            "dist/PeltaComicReader-macos-${ARCH}.dmg"
+
+      - name: Upload macOS DMG
+        uses: actions/upload-artifact@v4
+        with:
+          name: PeltaComicReader-macos-${{ matrix.arch }}
+          path: dist/PeltaComicReader-macos-${{ matrix.arch }}.dmg
+          if-no-files-found: error
+
+  windows-x86_64:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v5
+
+      - name: Install Rust
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Build pelta-desktop
+        run: cargo build --release -p pelta-desktop
+
+      - name: Install WiX v4
+        shell: pwsh
+        run: dotnet tool install --global wix --version 4.0.5
+
+      - name: Package MSI installer
+        shell: pwsh
+        run: |
+          $raw = if ($env:GITHUB_REF_TYPE -eq "tag") { $env:GITHUB_REF_NAME.TrimStart("v") } else { "0.2.0" }
+          $msiVersion = ($raw -split "-")[0]
+          New-Item -ItemType Directory -Force -Path dist | Out-Null
+          wix build packaging/windows/pelta.wxs `
+            -d Version=$msiVersion `
+            -d ExePath=target/release/pelta-desktop.exe `
+            -o dist/PeltaComicReader-windows-x86_64.msi
+
+      - name: Upload Windows MSI
+        uses: actions/upload-artifact@v4
+        with:
+          name: PeltaComicReader-windows-x86_64
+          path: dist/PeltaComicReader-windows-x86_64.msi
+          if-no-files-found: error
+
+  android-arm64:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v5
+
+      - name: Setup Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Setup Bun
+        uses: oven-sh/setup-bun@v2
+
+      - name: Setup Android SDK & NDK
+        uses: android-actions/setup-android@v3
+
+      - name: Install Android NDK 27.3.13750724
+        run: sdkmanager "ndk;27.3.13750724"
+
+      - name: Install Rust & cargo-ndk
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-linux-android
+
+      - name: Install cargo-ndk
+        run: cargo install cargo-ndk --locked
+
+      - name: Build Android JNI library (arm64-v8a)
+        env:
+          ANDROID_NDK_HOME: ${{ env.ANDROID_HOME }}/ndk/27.3.13750724
+        run: |
+          set -euo pipefail
+          INCLUDE="-include ${PWD}/scripts/android-unrar-compat.h"
+          STUB_DIR="${PWD}/.cache/android-ndk-stubs"
+          mkdir -p "$STUB_DIR"
+          printf '!<arch>\n' >"$STUB_DIR/libpthread.a"
+          OUT="${PWD}/apps/mobile/modules/pelta-core-native/android/src/main/jniLibs"
+          mkdir -p "$OUT"
+          RUSTFLAGS="-L ${STUB_DIR}" \
+          CXXFLAGS_aarch64_linux_android="${INCLUDE}" \
+          CXXFLAGS_aarch64-linux-android="${INCLUDE}" \
+          cargo ndk -t arm64-v8a -o "$OUT" build --release -p pelta-mobile-ffi
+
+      - name: Install mobile dependencies & prebuild Android
+        working-directory: apps/mobile
+        run: |
+          bun install --frozen-lockfile
+          CI=1 npx expo prebuild --platform android --non-interactive
+
+      - name: Assemble release APK (arm64-v8a)
+        working-directory: apps/mobile/android
+        run: ./gradlew assembleRelease -PreactNativeArchitectures=arm64-v8a --no-daemon
+
+      - name: Sign & stage APK
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          mkdir -p dist
+          RAW_APK="apps/mobile/android/app/build/outputs/apk/release/app-release.apk"
+          if [[ ! -f "$RAW_APK" ]]; then
+            RAW_APK="apps/mobile/android/app/build/outputs/apk/release/app-release-unsigned.apk"
+          fi
+          APKSIGNER="$(find "$ANDROID_HOME/build-tools" -maxdepth 2 -name apksigner | sort -V | tail -n 1)"
+          ZIPALIGN="$(find "$ANDROID_HOME/build-tools" -maxdepth 2 -name zipalign | sort -V | tail -n 1)"
+          if [[ -n "${ANDROID_KEYSTORE_BASE64:-}" ]]; then
+            echo "$ANDROID_KEYSTORE_BASE64" | base64 --decode > /tmp/pelta-release.keystore
+            "$ZIPALIGN" -f -p 4 "$RAW_APK" /tmp/aligned.apk
+            "$APKSIGNER" sign \
+              --ks /tmp/pelta-release.keystore \
+              --ks-pass "pass:${ANDROID_KEYSTORE_PASSWORD}" \
+              --key-pass "pass:${ANDROID_KEY_PASSWORD}" \
+              --ks-key-alias "${ANDROID_KEY_ALIAS}" \
+              --out dist/PeltaComicReader-android-arm64.apk \
+              /tmp/aligned.apk
+          else
+            cp "$RAW_APK" dist/PeltaComicReader-android-arm64.apk
+          fi
+
+      - name: Upload Android APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: PeltaComicReader-android-arm64
+          path: dist/PeltaComicReader-android-arm64.apk
+          if-no-files-found: error
+
+  publish-release:
+    needs: [linux-x86_64, macos, windows-x86_64, android-arm64]
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download all artifacts
+        uses: actions/download-artifact@v4
+        with:
+          path: release-assets
+          merge-multiple: true
+
+      - name: Generate SHA256SUMS.txt
+        working-directory: release-assets
+        run: sha256sum * > SHA256SUMS.txt
+
+      - name: Publish GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          generate_release_notes: true
+          files: release-assets/*

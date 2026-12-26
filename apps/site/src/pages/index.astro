@@ -1,0 +1,254 @@
+---
+import DownloadSection from "../components/DownloadSection.astro";
+import IpadReaderHero from "../components/IpadReaderHero.astro";
+import Navbar from "../components/Navbar.astro";
+import { DOWNLOADS, KOFI_URL, LANGUAGES, REPO_URL } from "../data/site";
+import BaseLayout from "../layouts/BaseLayout.astro";
+
+const base = import.meta.env.BASE_URL.replace(/\/$/, "");
+---
+
+<BaseLayout>
+  <Navbar />
+
+  <main id="top">
+    <!-- Hero: iPad + Google Pixel on left, bold Overused Grotesk headline + CTAs on right -->
+    <section class="border-b border-hairline-subtle bg-bg-subtle pt-10 pb-16 sm:pt-16 sm:pb-24">
+      <div class="mx-auto grid max-w-6xl items-center gap-10 px-5 sm:px-8 lg:grid-cols-12 lg:gap-10">
+        <div class="order-2 lg:order-1 lg:col-span-6">
+          <IpadReaderHero />
+        </div>
+
+        <div class="order-1 max-w-lg text-left lg:order-2 lg:col-span-6">
+          <h1 class="fluid-hero">
+            The new home for your comics
+          </h1>
+
+          <p class="fluid-lead mt-5 text-body">
+            Instant startup, smooth scrolling, and an interface that stays out of your way.
+            Drag a .cbr, .cbz, or .pdf into the window and read with Lanczos3 upscaling and zero telemetry.
+          </p>
+
+          <div class="mt-8 flex flex-wrap items-center gap-3">
+            <a
+              id="hero-primary-cta"
+              href="#download"
+              data-linux={DOWNLOADS.linux}
+              data-mac={DOWNLOADS.macArm}
+              data-windows={DOWNLOADS.windows}
+              data-android={DOWNLOADS.android}
+              class="btn-primary inline-flex h-11 items-center rounded-[5px] px-5 text-sm font-medium"
+            >
+              <span id="hero-cta-label">Download Pelta CBR</span>
+            </a>
+
+            <a
+              href={REPO_URL}
+              target="_blank"
+              rel="noopener noreferrer"
+              class="inline-flex h-11 items-center rounded-[5px] border border-hairline bg-surface-elevated px-5 text-sm font-medium text-title transition-opacity hover:opacity-80"
+            >
+              View on GitHub
+            </a>
+          </div>
+
+          <p class="mt-5 text-xs text-muted">
+            Free and open source under MIT. Available for
+            <a href="#download" class="font-medium text-accent-text underline decoration-current/35 underline-offset-2 hover:opacity-80">
+              Linux, macOS, Windows, and Android
+            </a>.
+          </p>
+        </div>
+      </div>
+    </section>
+
+    <!-- Architecture & Shared Core (clean borderless editorial columns, no SaaS card clutter) -->
+    <section id="features" class="py-20 sm:py-28">
+      <div class="mx-auto max-w-6xl px-5 sm:px-8">
+        <div class="max-w-2xl">
+          <h2 class="fluid-h2">Built in Rust and GPUI. One shared core.</h2>
+          <p class="mt-4 text-body">
+            Desktop renders directly on the GPU through GPUI without an embedded browser. Android shares the exact same
+            Rust core (<code>pelta-core</code>) for archive decoding, PDF rendering, image scaling, and SQLite progress storage.
+          </p>
+        </div>
+
+        <div class="mt-14 grid gap-10 border-t border-hairline-subtle pt-10 md:grid-cols-3">
+          <div>
+            <h3 class="fluid-h3">Instant startup</h3>
+            <p class="mt-2.5 text-sm text-body">
+              Pages decode and prefetch off the UI thread so turning pages stays smooth on high-refresh displays.
+            </p>
+          </div>
+
+          <div>
+            <h3 class="fluid-h3">Behaves like a file opener</h3>
+            <p class="mt-2.5 text-sm text-body">
+              Drag a .cbr, .cbz, or .pdf into the window and it opens. Pelta does not scrape metadata or reorganize your folders on disk.
+            </p>
+          </div>
+
+          <div>
+            <h3 class="fluid-h3">Eight built-in languages</h3>
+            <p class="mt-2.5 text-sm text-body">
+              {LANGUAGES.join(", ")}. Bundled directly in the app with no network requests.
+            </p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Image Processing with live Auto-Matte toggle -->
+    <section id="image-engine" class="border-t border-hairline-subtle py-20 sm:py-28">
+      <div class="mx-auto grid max-w-6xl items-center gap-12 px-5 sm:px-8 lg:grid-cols-12">
+        <div class="lg:col-span-6">
+          <h2 class="fluid-h2">Lanczos3 upscaling and auto-matte borders.</h2>
+          <p class="mt-4 text-body">
+            Pelta scales every page to your screen's physical pixel density using Lanczos3 resampling by default,
+            preserving ink lines and lettering on HiDPI displays. You can switch to Mitchell-Netravali or raw pixel scaling in Settings.
+          </p>
+          <p class="mt-4 text-body">
+            Auto-matte samples the edge of each page and fills the surrounding canvas to match, removing harsh black bars around light paper.
+          </p>
+
+          <div class="mt-7 flex items-center gap-2">
+            <button
+              id="matte-btn-on"
+              type="button"
+              class="btn-primary cursor-pointer rounded-[5px] px-3.5 py-2 text-xs font-medium"
+            >
+              Auto-matte on
+            </button>
+            <button
+              id="matte-btn-off"
+              type="button"
+              class="cursor-pointer rounded-[5px] border border-hairline bg-surface px-3.5 py-2 text-xs font-medium text-title transition-opacity hover:opacity-80"
+            >
+              Standard black bars
+            </button>
+          </div>
+        </div>
+
+        <div class="lg:col-span-6">
+          <div
+            id="matte-preview-canvas"
+            class="flex aspect-[16/10] w-full items-center justify-center overflow-hidden rounded-xl border border-hairline p-4 transition-colors duration-300"
+            style="background-color: #e9e6df;"
+          >
+            <img
+              src={`${base}/demo/page-298.webp`}
+              alt="Comic page preview showing Pelta CBR auto-matte border matching"
+              class="h-full w-auto max-w-full object-contain"
+              loading="lazy"
+            />
+          </div>
+          <p id="matte-caption" class="mt-2.5 text-xs text-muted">
+            Canvas sampled from page border (#e9e6df) so the page blends into the window.
+          </p>
+        </div>
+      </div>
+    </section>
+
+    <!-- Offline First & Open Source (merged cleanly, zero repetition) -->
+    <section id="offline" class="border-t border-hairline-subtle py-20 sm:py-28">
+      <div class="mx-auto grid max-w-6xl gap-12 px-5 sm:px-8 md:grid-cols-2">
+        <div>
+          <h2 class="fluid-h2">Zombie-apocalypse proof.</h2>
+          <p class="mt-4 text-body">
+            No cloud server, no account to maintain, and no sync queue. Your graphic novels stay on your own disk,
+            and reading progress lives in a local SQLite database. Pelta sends zero telemetry.
+          </p>
+        </div>
+
+        <div>
+          <h2 class="fluid-h2">Free and open source, forever.</h2>
+          <p class="mt-4 text-body">
+            Released under the MIT license and built in the open. Read the source, report issues, contribute translations,
+            or support ongoing development on Ko-fi.
+          </p>
+          <div class="mt-6 flex flex-wrap gap-3">
+            <a
+              href={REPO_URL}
+              target="_blank"
+              rel="noopener noreferrer"
+              class="inline-flex h-10 items-center rounded-[5px] border border-hairline bg-surface px-4 text-sm font-medium text-title transition-opacity hover:opacity-80"
+            >
+              Source on GitHub
+            </a>
+            <a
+              href={KOFI_URL}
+              target="_blank"
+              rel="noopener noreferrer"
+              class="inline-flex h-10 items-center rounded-[5px] border border-hairline px-4 text-sm font-medium text-body transition-opacity hover:opacity-80"
+            >
+              Support on Ko-fi
+            </a>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Download -->
+    <DownloadSection />
+  </main>
+
+  <footer class="border-t border-hairline-subtle py-10">
+    <div class="mx-auto flex max-w-6xl flex-col items-center justify-between gap-4 px-5 text-xs text-muted sm:flex-row sm:px-8">
+      <p>Pelta CBR. Free and open source under the MIT License.</p>
+      <div class="flex items-center gap-5">
+        <a href={REPO_URL} target="_blank" rel="noopener noreferrer" class="text-title hover:opacity-80">
+          GitHub
+        </a>
+        <a href={`${REPO_URL}/releases`} target="_blank" rel="noopener noreferrer" class="text-title hover:opacity-80">
+          Releases
+        </a>
+        <a href={KOFI_URL} target="_blank" rel="noopener noreferrer" class="text-title hover:opacity-80">
+          Ko-fi
+        </a>
+      </div>
+    </div>
+  </footer>
+</BaseLayout>
+
+<script>
+  const cta = document.getElementById("hero-primary-cta") as HTMLAnchorElement | null;
+  const label = document.getElementById("hero-cta-label");
+  if (cta && label) {
+    const ua = navigator.userAgent.toLowerCase();
+    if (ua.includes("android") && cta.dataset.android) {
+      label.textContent = "Download for Android (.apk)";
+      cta.href = cta.dataset.android;
+    } else if (ua.includes("mac") && cta.dataset.mac) {
+      label.textContent = "Download for macOS (.dmg)";
+      cta.href = cta.dataset.mac;
+    } else if (ua.includes("win") && cta.dataset.windows) {
+      label.textContent = "Download for Windows (.msi)";
+      cta.href = cta.dataset.windows;
+    } else if (ua.includes("linux") && cta.dataset.linux) {
+      label.textContent = "Download for Linux (.AppImage)";
+      cta.href = cta.dataset.linux;
+    }
+  }
+
+  const matteCanvas = document.getElementById("matte-preview-canvas");
+  const matteCaption = document.getElementById("matte-caption");
+  const btnOn = document.getElementById("matte-btn-on");
+  const btnOff = document.getElementById("matte-btn-off");
+
+  function setMatte(enabled: boolean) {
+    if (!matteCanvas || !matteCaption || !btnOn || !btnOff) return;
+    matteCanvas.style.backgroundColor = enabled ? "#e9e6df" : "#0a0a0a";
+    matteCaption.textContent = enabled
+      ? "Canvas sampled from page border (#e9e6df) so the page blends into the window."
+      : "Standard black bars (#0a0a0a) create high-contrast edges around light paper.";
+    btnOn.className = enabled
+      ? "btn-primary cursor-pointer rounded-[5px] px-3.5 py-2 text-xs font-medium"
+      : "cursor-pointer rounded-[5px] border border-hairline bg-surface px-3.5 py-2 text-xs font-medium text-title transition-opacity hover:opacity-80";
+    btnOff.className = !enabled
+      ? "btn-primary cursor-pointer rounded-[5px] px-3.5 py-2 text-xs font-medium"
+      : "cursor-pointer rounded-[5px] border border-hairline bg-surface px-3.5 py-2 text-xs font-medium text-title transition-opacity hover:opacity-80";
+  }
+
+  btnOn?.addEventListener("click", () => setMatte(true));
+  btnOff?.addEventListener("click", () => setMatte(false));
+</script>

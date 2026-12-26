@@ -19,10 +19,8 @@ pelta-core = { path = "../pelta-core" }
 gpui-kit = "1.1.0"
 gpui = { version = "=0.3.0", default-features = false, features = [
     "font-kit",
-    "wayland",
 ] }
 gpui_platform = { version = "=0.3.0", default-features = false, features = [
-    "wayland",
     "font-kit",
 ] }
 serde.workspace = true
@@ -31,6 +29,22 @@ directories.workspace = true
 image.workspace = true
 # Blocking HTTPS with rustls so AppImage builds stay free of host OpenSSL.
 ureq = { version = "3", default-features = false, features = ["rustls"] }
+
+[target.'cfg(target_os = "linux")'.dependencies]
+gpui = { version = "=0.3.0", default-features = false, features = [
+    "font-kit",
+    "wayland",
+] }
+gpui_platform = { version = "=0.3.0", default-features = false, features = [
+    "wayland",
+    "font-kit",
+] }
+
+[target.'cfg(target_os = "windows")'.dependencies]
+gpui = { version = "=0.3.0", default-features = false, features = [
+    "font-kit",
+    "windows-manifest",
+] }
 
 [lints]
 workspace = true

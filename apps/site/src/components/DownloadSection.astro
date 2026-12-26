@@ -1,0 +1,150 @@
+---
+import { DOWNLOADS, RELEASES_PAGE } from "../data/site";
+---
+
+<section id="download" class="border-t border-hairline-subtle py-20 sm:py-28">
+  <div class="mx-auto max-w-6xl px-5 sm:px-8">
+    <div class="flex flex-col justify-between gap-6 md:flex-row md:items-end">
+      <div class="max-w-xl">
+        <h2 class="fluid-h2">Download Pelta CBR</h2>
+        <p class="mt-3 text-body">
+          Native builds published directly on GitHub Releases for Linux, macOS, Windows, and Android.
+        </p>
+      </div>
+      <a
+        href={RELEASES_PAGE}
+        target="_blank"
+        rel="noopener noreferrer"
+        class="text-sm font-medium text-accent-text underline decoration-current/35 underline-offset-4 transition-opacity hover:opacity-75"
+      >
+        All releases and SHA-256 checksums
+      </a>
+    </div>
+
+    <div class="mt-10 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+      <div class="flex flex-col justify-between rounded-xl border border-hairline bg-surface p-6">
+        <div>
+          <div class="flex items-center justify-between">
+            <h3 class="fluid-h3">Linux</h3>
+            <span class="rounded bg-pill px-2 py-0.5 text-[11px] font-medium text-muted">x86_64</span>
+          </div>
+          <p class="mt-2 text-sm text-muted">
+            Portable AppImage for Wayland and X11. Mark executable and run.
+          </p>
+        </div>
+        <div class="mt-6">
+          <a
+            href={DOWNLOADS.linux}
+            class="btn-primary inline-flex h-10 w-full items-center justify-center rounded-[5px] text-sm font-medium"
+          >
+            Download .AppImage
+          </a>
+        </div>
+      </div>
+
+      <div class="flex flex-col justify-between rounded-xl border border-hairline bg-surface p-6">
+        <div>
+          <div class="flex items-center justify-between">
+            <h3 class="fluid-h3">macOS</h3>
+            <span class="rounded bg-pill px-2 py-0.5 text-[11px] font-medium text-muted">DMG</span>
+          </div>
+          <p class="mt-2 text-sm text-muted">
+            Native disk image for Apple Silicon and Intel Macs.
+          </p>
+        </div>
+        <div class="mt-6 flex flex-col gap-2">
+          <a
+            href={DOWNLOADS.macArm}
+            class="btn-primary inline-flex h-10 w-full items-center justify-center rounded-[5px] text-sm font-medium"
+          >
+            Apple Silicon (.dmg)
+          </a>
+          <a
+            href={DOWNLOADS.macIntel}
+            class="inline-flex h-9 w-full items-center justify-center rounded-[5px] border border-hairline text-xs font-medium text-title transition-opacity hover:opacity-80"
+          >
+            Intel x86_64 (.dmg)
+          </a>
+        </div>
+      </div>
+
+      <div class="flex flex-col justify-between rounded-xl border border-hairline bg-surface p-6">
+        <div>
+          <div class="flex items-center justify-between">
+            <h3 class="fluid-h3">Windows</h3>
+            <span class="rounded bg-pill px-2 py-0.5 text-[11px] font-medium text-muted">x86_64</span>
+          </div>
+          <p class="mt-2 text-sm text-muted">
+            Standard MSI installer for Windows 10 and Windows 11.
+          </p>
+        </div>
+        <div class="mt-6">
+          <a
+            href={DOWNLOADS.windows}
+            class="btn-primary inline-flex h-10 w-full items-center justify-center rounded-[5px] text-sm font-medium"
+          >
+            Download .msi
+          </a>
+        </div>
+      </div>
+
+      <div class="flex flex-col justify-between rounded-xl border border-hairline bg-surface p-6">
+        <div>
+          <div class="flex items-center justify-between">
+            <h3 class="fluid-h3">Android</h3>
+            <span class="rounded bg-pill px-2 py-0.5 text-[11px] font-medium text-muted">arm64-v8a</span>
+          </div>
+          <p class="mt-2 text-sm text-muted">
+            Signed APK for Android phones and tablets. Google Play release planned.
+          </p>
+        </div>
+        <div class="mt-6 flex flex-col gap-2">
+          <a
+            href={DOWNLOADS.android}
+            class="btn-primary inline-flex h-10 w-full items-center justify-center rounded-[5px] text-sm font-medium"
+          >
+            Download .apk
+          </a>
+          <span class="inline-flex h-9 w-full items-center justify-center rounded-[5px] border border-hairline-subtle text-xs font-medium text-muted">
+            Google Play coming soon
+          </span>
+        </div>
+      </div>
+    </div>
+
+    <details class="group mt-6 rounded-xl border border-hairline bg-surface px-6 py-4">
+      <summary class="flex cursor-pointer list-none items-center justify-between text-sm font-medium text-title">
+        <span>First-time install on macOS and Windows</span>
+        <svg
+          class="h-4 w-4 transition-transform duration-200 group-open:rotate-180"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="2"
+        >
+          <path d="M6 9l6 6 6-6" />
+        </svg>
+      </summary>
+      <div class="mt-4 grid gap-6 border-t border-hairline-subtle pt-4 text-sm text-body md:grid-cols-2">
+        <div>
+          <p class="font-semibold text-title">macOS Gatekeeper</p>
+          <p class="mt-1.5">
+            Pelta CBR does not use a paid Apple Developer certificate yet. After dragging Pelta CBR.app into
+            Applications, right-click the app and select Open, or remove the quarantine flag in Terminal:
+          </p>
+          <pre class="mt-2.5 overflow-x-auto rounded-lg border border-hairline bg-bg-subtle px-3 py-2 font-mono text-xs text-title"><code>xattr -cr "/Applications/Pelta CBR.app"</code></pre>
+        </div>
+        <div>
+          <p class="font-semibold text-title">Windows SmartScreen</p>
+          <p class="mt-1.5">
+            Because the MSI installer is not signed with a commercial Authenticode certificate yet, Windows SmartScreen
+            may warn before installing. Select More info and then Run anyway to continue.
+          </p>
+          <p class="mt-2.5 text-xs text-muted">
+            Every GitHub Release includes a SHA256SUMS.txt file generated directly by GitHub Actions so you can verify the binary.
+          </p>
+        </div>
+      </div>
+    </details>
+  </div>
+</section>
