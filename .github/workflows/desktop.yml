@@ -1,0 +1,120 @@
+name: Desktop
+
+on:
+  pull_request:
+    paths:
+      - apps/tauri/**
+      - scripts/verify-macos-dmg.sh
+      - .github/workflows/desktop.yml
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  macos:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - target: aarch64-apple-darwin
+            arch: arm64
+            asset: pelta-macos-arm64.dmg
+          - target: x86_64-apple-darwin
+            arch: x86_64
+            asset: pelta-macos-x64.dmg
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: latest
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.target }}
+
+      - uses: swatinem/rust-cache@v2
+        with:
+          workspaces: "./apps/tauri/src-tauri -> target"
+
+      - run: bun install --frozen-lockfile
+
+      - name: Build
+        working-directory: apps/tauri
+        run: bun run tauri build --target ${{ matrix.target }} --bundles app,dmg
+
+      - name: Collect DMG
+        run: cp apps/tauri/src-tauri/target/${{ matrix.target }}/release/bundle/dmg/*.dmg "$RUNNER_TEMP/${{ matrix.asset }}"
+
+      - name: Verify
+        run: scripts/verify-macos-dmg.sh "$RUNNER_TEMP/${{ matrix.asset }}" ${{ matrix.arch }} adhoc
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.asset }}
+          path: ${{ runner.temp }}/${{ matrix.asset }}
+          if-no-files-found: error
+
+  windows:
+    if: github.event_name != 'pull_request'
+    runs-on: windows-latest
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: latest
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - uses: swatinem/rust-cache@v2
+        with:
+          workspaces: "./apps/tauri/src-tauri -> target"
+
+      - run: bun install --frozen-lockfile
+
+      - name: Build
+        working-directory: apps/tauri
+        run: bun run tauri build --bundles msi
+
+      - name: Collect MSI
+        run: cp apps/tauri/src-tauri/target/release/bundle/msi/*.msi "$RUNNER_TEMP/pelta-windows-x64.msi"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: pelta-windows-x64.msi
+          path: ${{ runner.temp }}/pelta-windows-x64.msi
+          if-no-files-found: error
+
+  release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: [macos, windows]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
+
+      - name: Checksums
+        working-directory: dist
+        run: sha256sum -- * | tee SHA256SUMS.txt
+
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: >
+          gh release create "$GITHUB_REF_NAME" dist/*
+          --repo "$GITHUB_REPOSITORY"
+          --prerelease
+          --title "Pelta Comic Reader $GITHUB_REF_NAME"
+          --notes "macOS builds are ad-hoc signed, not notarized. Verify downloads against SHA256SUMS.txt."

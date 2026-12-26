@@ -53,7 +53,7 @@ Web-based reader. Drag and drop a comic to read in the browser with no installat
 **apps/site (landing page)**  
 Marketing site built with Next.js, React, Tailwind CSS and Tabler icons, deployed on Vercel at [peltacbr.vercel.app](https://peltacbr.vercel.app). It also serves the one-line installer (`public/install.sh`) and the download links:
 
-- macOS and Windows installers are hosted by the site under `public/download/<version>/`. To ship a new version, add the files there and bump `DESKTOP_VERSION` in `apps/site/lib/downloads.ts`.
+- macOS and Windows installers are hosted by the site under `public/download/<version>/`. To ship a new version, push a `v*` tag: `.github/workflows/desktop.yml` builds, verifies the macOS DMGs with `scripts/verify-macos-dmg.sh`, and publishes a GitHub release with `SHA256SUMS.txt`. Copy its three installers into `public/download/<version>/` and bump `DESKTOP_VERSION` in `apps/site/lib/downloads.ts`.
 - Linux Flatpak bundles come from the latest [pelta-cbr-linux release](https://github.com/leonardobetti/pelta-cbr-linux/releases); the site picks up new releases within an hour.
 - Stable links such as `/download/pelta-macos-arm64.dmg` or `/download/pelta-linux-x86_64.flatpak` always point at the current build.
 
