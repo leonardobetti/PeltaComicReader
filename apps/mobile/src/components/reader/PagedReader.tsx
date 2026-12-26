@@ -11,6 +11,7 @@ import {
 import { Gesture, GestureDetector } from "react-native-gesture-handler"
 import Animated, {
   cancelAnimation,
+  type SharedValue,
   useAnimatedStyle,
   useReducedMotion,
   useSharedValue,
@@ -52,40 +53,118 @@ export type PagedReaderProps = {
   onCurrentMatteChange?: (bgColor: string) => void
 }
 
-type PageSlotProps = {
+type PageSheetProps = {
+  pageIndex: number
   page: RenderedPage | null
   width: number
   height: number
   backgroundColor: string
   indicatorColor: string
   isCurrent: boolean
+  pagePosSV: SharedValue<number>
+  widthSV: SharedValue<number>
+  directionSV: SharedValue<ReadingDirection>
+  zoomScale: SharedValue<number>
+  panX: SharedValue<number>
+  panY: SharedValue<number>
 }
 
-function PageSlot({
+/**
+ * Keyed by `pageIndex` so the underlying native ExpoImageView never swaps its `source.uri`
+ * when a neighbor page becomes the active page — eliminating the Android Glide/ImageView
+ * 1–3 frame white flash on page turns.
+ */
+function PageSheet({
+  pageIndex,
   page,
   width,
   height,
   backgroundColor,
   indicatorColor,
   isCurrent,
-}: PageSlotProps) {
+  pagePosSV,
+  widthSV,
+  directionSV,
+  zoomScale,
+  panX,
+  panY,
+}: PageSheetProps) {
+  const animatedStyle = useAnimatedStyle(() => {
+    const rel = pageIndex - pagePosSV.get()
+    const w = Math.max(widthSV.get(), 1)
+    const slideSign = directionSV.get() === "rtl" ? -1 : 1
+
+    if (rel <= -1) {
+      return {
+        opacity: 0,
+        zIndex: 0,
+        elevation: 0,
+        transform: [{ translateX: -slideSign * w }, { translateY: 0 }, { scale: 1 }],
+      }
+    }
+    if (rel >= 1) {
+      return {
+        opacity: 0,
+        zIndex: 0,
+        elevation: 0,
+        transform: [{ translateX: 0 }, { translateY: 0 }, { scale: 0.96 }],
+      }
+    }
+    if (Math.abs(rel) < 0.0005) {
+      return {
+        opacity: 1,
+        zIndex: 2,
+        elevation: 4,
+        transform: [
+          { translateX: panX.get() },
+          { translateY: panY.get() },
+          { scale: zoomScale.get() },
+        ],
+      }
+    }
+    if (rel < 0) {
+      return {
+        opacity: 1,
+        zIndex: 3,
+        elevation: 10,
+        transform: [{ translateX: slideSign * rel * w }, { translateY: 0 }, { scale: 1 }],
+      }
+    }
+    const reveal = 1 - rel
+    return {
+      opacity: 0.72 + 0.28 * reveal,
+      zIndex: 1,
+      elevation: 0,
+      transform: [{ translateX: 0 }, { translateY: 0 }, { scale: 0.96 + 0.04 * reveal }],
+    }
+  }, [pageIndex])
+
   return (
-    <View style={[styles.slot, { width, height, backgroundColor }]}>
-      {page ? (
-        <Image
-          source={{ uri: page.uri }}
-          style={{ width, height }}
-          contentFit="contain"
-          transition={0}
-          cachePolicy="memory-disk"
-          priority={isCurrent ? "high" : "normal"}
-        />
-      ) : (
-        <View style={styles.placeholder}>
-          <ActivityIndicator size="small" color={indicatorColor} />
-        </View>
-      )}
-    </View>
+    <Animated.View
+      style={[
+        styles.slotFrame,
+        styles.sheetShadow,
+        { width, height, backgroundColor },
+        animatedStyle,
+      ]}
+    >
+      <View style={[styles.slot, { width, height, backgroundColor }]}>
+        {page ? (
+          <Image
+            source={{ uri: page.uri }}
+            style={{ width, height }}
+            contentFit="contain"
+            transition={0}
+            cachePolicy="memory-disk"
+            priority={isCurrent ? "high" : "normal"}
+          />
+        ) : (
+          <View style={styles.placeholder}>
+            <ActivityIndicator size="small" color={indicatorColor} />
+          </View>
+        )}
+      </View>
+    </Animated.View>
   )
 }
 
@@ -136,17 +215,22 @@ export function PagedReader({
     settings: imageSettings,
   })
 
-  // Pre-render the 3-page sliding window (prev, current, next) off-thread via PeltaBridge.
+  // Pre-render current + sliding lookahead (-1, +1, +2, +3) off-thread via PeltaBridge.
   useEffect(() => {
     if (pageCount <= 0 || viewport.width <= 0 || viewport.height <= 0) {
       return
     }
-    void requestPage(currentPage, baseTarget.targetW, baseTarget.targetH)
-    if (currentPage + 1 < pageCount) {
-      void requestPage(currentPage + 1, baseTarget.targetW, baseTarget.targetH)
-    }
-    if (currentPage - 1 >= 0) {
-      void requestPage(currentPage - 1, baseTarget.targetW, baseTarget.targetH)
+    const candidates = [
+      currentPage,
+      currentPage + 1,
+      currentPage - 1,
+      currentPage + 2,
+      currentPage + 3,
+    ]
+    for (const idx of candidates) {
+      if (idx >= 0 && idx < pageCount) {
+        void requestPage(idx, baseTarget.targetW, baseTarget.targetH)
+      }
     }
   }, [
     baseTarget.targetH,
@@ -166,12 +250,10 @@ export function PagedReader({
     void requestPage(currentPage, zoomedTarget.targetW, zoomedTarget.targetH)
   }, [currentPage, pageCount, requestPage, zoomTier, zoomedTarget.targetH, zoomedTarget.targetW])
 
-  // Determine visual left/center/right slots respecting LTR vs RTL.
-  const leftPageIndex = direction === "rtl" ? currentPage + 1 : currentPage - 1
-  const rightPageIndex = direction === "rtl" ? currentPage - 1 : currentPage + 1
-
-  const hasLeftSlot = leftPageIndex >= 0 && leftPageIndex < pageCount
-  const hasRightSlot = rightPageIndex >= 0 && rightPageIndex < pageCount
+  const prevPageIndex = currentPage - 1
+  const nextPageIndex = currentPage + 1
+  const hasPrevPage = prevPageIndex >= 0
+  const hasNextPage = nextPageIndex < pageCount
 
   // Read cached renders (`version` dependency ensures re-evaluation when a background render completes).
   const currentRendered = useMemo(() => {
@@ -194,19 +276,19 @@ export function PagedReader({
     zoomedTarget.targetW,
   ])
 
-  const leftRendered = useMemo(() => {
+  const prevRendered = useMemo(() => {
     void version
-    return hasLeftSlot ? getPage(leftPageIndex, baseTarget.targetW, baseTarget.targetH) : null
-  }, [baseTarget.targetH, baseTarget.targetW, getPage, hasLeftSlot, leftPageIndex, version])
+    return hasPrevPage ? getPage(prevPageIndex, baseTarget.targetW, baseTarget.targetH) : null
+  }, [baseTarget.targetH, baseTarget.targetW, getPage, hasPrevPage, prevPageIndex, version])
 
-  const rightRendered = useMemo(() => {
+  const nextRendered = useMemo(() => {
     void version
-    return hasRightSlot ? getPage(rightPageIndex, baseTarget.targetW, baseTarget.targetH) : null
-  }, [baseTarget.targetH, baseTarget.targetW, getPage, hasRightSlot, rightPageIndex, version])
+    return hasNextPage ? getPage(nextPageIndex, baseTarget.targetW, baseTarget.targetH) : null
+  }, [baseTarget.targetH, baseTarget.targetW, getPage, hasNextPage, nextPageIndex, version])
 
   const currentBg = autoMatte ? matteRgbToCss(currentRendered?.matteRgb, palette.bg) : palette.bg
-  const leftBg = autoMatte ? matteRgbToCss(leftRendered?.matteRgb, palette.bg) : palette.bg
-  const rightBg = autoMatte ? matteRgbToCss(rightRendered?.matteRgb, palette.bg) : palette.bg
+  const prevBg = autoMatte ? matteRgbToCss(prevRendered?.matteRgb, palette.bg) : palette.bg
+  const nextBg = autoMatte ? matteRgbToCss(nextRendered?.matteRgb, palette.bg) : palette.bg
 
   useEffect(() => {
     onCurrentMatteChange?.(currentBg)
@@ -228,13 +310,14 @@ export function PagedReader({
     ],
   )
 
-  // UI-thread shared values (accessed exclusively via .get() / .set() inside worklets and effects).
-  const stripTranslateX = useSharedValue(0)
+  // Continuous page position in page units (e.g. 5.0 -> 6.0). Never resets on page commit,
+  // so the keyed PageSheet that just slid into place stays untouched at rel === 0.
+  const pagePosSV = useSharedValue(currentPage)
   const zoomScale = useSharedValue(1)
   const panX = useSharedValue(0)
   const panY = useSharedValue(0)
 
-  const stripStartX = useSharedValue(0)
+  const panStartPos = useSharedValue(currentPage)
   const panStartX = useSharedValue(0)
   const panStartY = useSharedValue(0)
   const panMode = useSharedValue(0)
@@ -252,8 +335,6 @@ export function PagedReader({
   const contentHSV = useSharedValue(fittedContent.height)
   const currentPageSV = useSharedValue(currentPage)
   const pageCountSV = useSharedValue(pageCount)
-  const hasLeftSlotSV = useSharedValue(hasLeftSlot)
-  const hasRightSlotSV = useSharedValue(hasRightSlot)
   const directionSV = useSharedValue<ReadingDirection>(direction)
   const reducedMotionSV = useSharedValue(Boolean(reducedMotion))
 
@@ -270,8 +351,6 @@ export function PagedReader({
   useEffect(() => {
     currentPageSV.set(currentPage)
     pageCountSV.set(pageCount)
-    hasLeftSlotSV.set(hasLeftSlot)
-    hasRightSlotSV.set(hasRightSlot)
     directionSV.set(direction)
     reducedMotionSV.set(Boolean(reducedMotion))
   }, [
@@ -279,30 +358,27 @@ export function PagedReader({
     currentPageSV,
     direction,
     directionSV,
-    hasLeftSlot,
-    hasLeftSlotSV,
-    hasRightSlot,
-    hasRightSlotSV,
     pageCount,
     pageCountSV,
     reducedMotion,
     reducedMotionSV,
   ])
 
-  // Synchronously reset strip offset & zoom before paint whenever currentPage commits,
-  // avoiding any 1-frame flash between the sliding strip and the swapped page slots.
+  // Sync pagePosSV only on external jumps (e.g. HUD scrubber); normal tap/drag commits
+  // already arrive with pagePosSV === currentPage.
   useLayoutEffect(() => {
-    void currentPage
-    cancelAnimation(stripTranslateX)
+    if (Math.abs(pagePosSV.get() - currentPage) > 0.01) {
+      cancelAnimation(pagePosSV)
+      pagePosSV.set(currentPage)
+    }
     cancelAnimation(zoomScale)
     cancelAnimation(panX)
     cancelAnimation(panY)
-    stripTranslateX.set(0)
     zoomScale.set(1)
     panX.set(0)
     panY.set(0)
     setZoomTier(1)
-  }, [currentPage, panX, panY, stripTranslateX, zoomScale])
+  }, [currentPage, pagePosSV, panX, panY, zoomScale])
 
   const commitPageChange = useCallback(
     (nextPage: number) => {
@@ -324,81 +400,86 @@ export function PagedReader({
       .minDistance(6)
       .onBegin(() => {
         "worklet"
-        cancelAnimation(stripTranslateX)
+        cancelAnimation(pagePosSV)
         cancelAnimation(panX)
         cancelAnimation(panY)
       })
       .onStart(() => {
         "worklet"
-        stripStartX.set(stripTranslateX.get())
+        panStartPos.set(pagePosSV.get())
         panStartX.set(panX.get())
         panStartY.set(panY.get())
         panMode.set(zoomScale.get() > 1.01 ? 2 : 1)
       })
       .onUpdate((e) => {
         "worklet"
-        const w = widthSV.get()
+        const w = Math.max(widthSV.get(), 1)
         const h = heightSV.get()
         const scale = zoomScale.get()
+        const dirSign = directionSV.get() === "rtl" ? 1 : -1
+        const cur = currentPageSV.get()
+        const maxPage = Math.max(0, pageCountSV.get() - 1)
 
         if (panMode.get() === 1 || scale <= 1.01) {
-          const nextStrip = stripStartX.get() + e.translationX
-          if (nextStrip > 0 && !hasLeftSlotSV.get()) {
-            stripTranslateX.set(rubberBand(nextStrip, w))
-          } else if (nextStrip < 0 && !hasRightSlotSV.get()) {
-            stripTranslateX.set(rubberBand(nextStrip, w))
+          const rawPos = panStartPos.get() + (dirSign * e.translationX) / w
+          const clampedWindow = Math.max(cur - 1, Math.min(cur + 1, rawPos))
+          if (clampedWindow < 0) {
+            pagePosSV.set(-rubberBand(-clampedWindow * w, w) / w)
+          } else if (clampedWindow > maxPage) {
+            pagePosSV.set(maxPage + rubberBand((clampedWindow - maxPage) * w, w) / w)
           } else {
-            stripTranslateX.set(nextStrip)
+            pagePosSV.set(clampedWindow)
           }
           return
         }
 
-        // Zoomed pan with smooth edge handoff back to page strip drag.
+        // Zoomed pan with smooth edge handoff back to page drag.
         const rawTx = panStartX.get() + e.translationX
         const rawTy = panStartY.get() + e.translationY
         const clamped = clampPan(rawTx, rawTy, scale, w, h, contentWSV.get(), contentHSV.get())
         panX.set(clamped.tx)
         panY.set(clamped.ty)
 
-        if (clamped.overflowX > 0) {
-          stripTranslateX.set(
-            hasLeftSlotSV.get() ? clamped.overflowX : rubberBand(clamped.overflowX, w),
-          )
-        } else if (clamped.overflowX < 0) {
-          stripTranslateX.set(
-            hasRightSlotSV.get() ? clamped.overflowX : rubberBand(clamped.overflowX, w),
-          )
+        if (clamped.overflowX !== 0) {
+          const rawPos = cur + (dirSign * clamped.overflowX) / w
+          if (rawPos < 0) {
+            pagePosSV.set(-rubberBand(-rawPos * w, w) / w)
+          } else if (rawPos > maxPage) {
+            pagePosSV.set(maxPage + rubberBand((rawPos - maxPage) * w, w) / w)
+          } else {
+            pagePosSV.set(rawPos)
+          }
         } else {
-          stripTranslateX.set(0)
+          pagePosSV.set(cur)
         }
       })
       .onEnd((e) => {
         "worklet"
-        const w = widthSV.get()
-        const currentStrip = stripTranslateX.get()
+        const w = Math.max(widthSV.get(), 1)
+        const dirSign = directionSV.get() === "rtl" ? 1 : -1
+        const cur = currentPageSV.get()
+        const currentStripPx = dirSign * (pagePosSV.get() - cur) * w
         const wasZoomPan = panMode.get() === 2
 
-        if (!wasZoomPan || Math.abs(currentStrip) > 0) {
-          // When handing off from zoomed pan, only allow a velocity flick if aligned with edge overflow.
+        if (!wasZoomPan || Math.abs(currentStripPx) > 0.5) {
           const effectiveVelocity =
-            wasZoomPan && Math.sign(e.velocityX) !== Math.sign(currentStrip) ? 0 : e.velocityX
-          const delta = shouldCommitPageTurn(currentStrip, effectiveVelocity, w, directionSV.get())
-          const nextPage = currentPageSV.get() + delta
+            wasZoomPan && Math.sign(e.velocityX) !== Math.sign(currentStripPx) ? 0 : e.velocityX
+          const delta = shouldCommitPageTurn(currentStripPx, effectiveVelocity, w, directionSV.get())
+          const nextPage = cur + delta
           const validTarget = delta !== 0 && nextPage >= 0 && nextPage < pageCountSV.get()
 
           if (validTarget) {
-            const targetX = directionSV.get() === "rtl" ? (delta > 0 ? w : -w) : delta > 0 ? -w : w
-
             if (reducedMotionSV.get()) {
+              pagePosSV.set(nextPage)
               scheduleOnRN(commitPageChange, nextPage)
             } else {
-              stripTranslateX.set(
+              pagePosSV.set(
                 withSpring(
-                  targetX,
+                  nextPage,
                   {
-                    duration: 350,
-                    dampingRatio: 0.85,
-                    velocity: e.velocityX,
+                    duration: 300,
+                    dampingRatio: 0.9,
+                    velocity: (dirSign * e.velocityX) / w,
                     overshootClamping: true,
                   },
                   (finished) => {
@@ -414,13 +495,13 @@ export function PagedReader({
           }
 
           if (reducedMotionSV.get()) {
-            stripTranslateX.set(0)
+            pagePosSV.set(cur)
           } else {
-            stripTranslateX.set(
-              withSpring(0, {
-                duration: 350,
-                dampingRatio: 0.85,
-                velocity: e.velocityX,
+            pagePosSV.set(
+              withSpring(cur, {
+                duration: 280,
+                dampingRatio: 0.9,
+                velocity: (dirSign * e.velocityX) / w,
                 overshootClamping: true,
               }),
             )
@@ -594,17 +675,17 @@ export function PagedReader({
         }
 
         if (reducedMotionSV.get()) {
+          pagePosSV.set(nextPage)
           scheduleOnRN(commitPageChange, nextPage)
           return
         }
 
-        const targetX = directionSV.get() === "rtl" ? (delta > 0 ? w : -w) : delta > 0 ? -w : w
-        stripTranslateX.set(
+        pagePosSV.set(
           withSpring(
-            targetX,
+            nextPage,
             {
-              duration: 350,
-              dampingRatio: 0.85,
+              duration: 280,
+              dampingRatio: 0.92,
               overshootClamping: true,
             },
             (finished) => {
@@ -627,12 +708,12 @@ export function PagedReader({
     currentPageSV,
     directionSV,
     handleZoomSettle,
-    hasLeftSlotSV,
-    hasRightSlotSV,
     heightSV,
     onToggleHud,
     pageCountSV,
+    pagePosSV,
     panMode,
+    panStartPos,
     panStartX,
     panStartY,
     panX,
@@ -643,120 +724,77 @@ export function PagedReader({
     pinchStartPanY,
     pinchStartScale,
     reducedMotionSV,
-    stripStartX,
-    stripTranslateX,
     widthSV,
     zoomScale,
   ])
 
-  // Physical book stack animations on the UI thread:
-  // - Dragging left (tx < 0) slides the current sheet away on top, uncovering the right page underneath.
-  // - Dragging right (tx > 0) slides the left sheet back over the current page from the left edge.
-  const rightUnderStyle = useAnimatedStyle(() => {
-    const tx = stripTranslateX.get()
-    if (tx >= 0) {
-      return { opacity: 0, transform: [{ scale: 0.96 }] }
+  const sheets = useMemo(() => {
+    const items: Array<{
+      pageIndex: number
+      page: RenderedPage | null
+      backgroundColor: string
+      isCurrent: boolean
+    }> = []
+    if (hasNextPage) {
+      items.push({
+        pageIndex: nextPageIndex,
+        page: nextRendered,
+        backgroundColor: nextBg,
+        isCurrent: false,
+      })
     }
-    const w = Math.max(widthSV.get(), 1)
-    const progress = Math.min(1, -tx / w)
-    return {
-      opacity: 0.72 + 0.28 * progress,
-      transform: [{ scale: 0.96 + 0.04 * progress }],
+    items.push({
+      pageIndex: currentPage,
+      page: currentRendered,
+      backgroundColor: currentBg,
+      isCurrent: true,
+    })
+    if (hasPrevPage) {
+      items.push({
+        pageIndex: prevPageIndex,
+        page: prevRendered,
+        backgroundColor: prevBg,
+        isCurrent: false,
+      })
     }
-  })
-
-  // Translate first, scale second (per emil-animate-expo rule 4).
-  const currentSheetStyle = useAnimatedStyle(() => {
-    const tx = stripTranslateX.get()
-    const w = Math.max(widthSV.get(), 1)
-    const slideX = tx < 0 ? tx : 0
-    const underProgress = tx > 0 ? Math.min(1, tx / w) : 0
-    return {
-      opacity: 1 - 0.28 * underProgress,
-      transform: [
-        { translateX: slideX + panX.get() },
-        { translateY: panY.get() },
-        { scale: zoomScale.get() * (1 - 0.04 * underProgress) },
-      ],
-    }
-  })
-
-  const leftOverlayStyle = useAnimatedStyle(() => {
-    const tx = stripTranslateX.get()
-    const w = Math.max(widthSV.get(), 1)
-    if (tx <= 0) {
-      return { opacity: 0, transform: [{ translateX: -w }] }
-    }
-    return {
-      opacity: 1,
-      transform: [{ translateX: -w + tx }],
-    }
-  })
+    return items
+  }, [
+    currentBg,
+    currentPage,
+    currentRendered,
+    hasNextPage,
+    hasPrevPage,
+    nextBg,
+    nextPageIndex,
+    nextRendered,
+    prevBg,
+    prevPageIndex,
+    prevRendered,
+  ])
 
   return (
     <View style={[styles.root, { backgroundColor: currentBg }]} onLayout={handleLayout}>
       <GestureDetector gesture={composedGesture}>
         <Animated.View style={styles.gestureStage}>
           <View style={styles.strip}>
-            {hasRightSlot ? (
-              <Animated.View
-                style={[
-                  styles.slotFrame,
-                  styles.underSlot,
-                  { width: viewport.width, height: viewport.height },
-                  rightUnderStyle,
-                ]}
-              >
-                <PageSlot
-                  page={rightRendered}
-                  width={viewport.width}
-                  height={viewport.height}
-                  backgroundColor={rightBg}
-                  indicatorColor={palette.textMuted}
-                  isCurrent={false}
-                />
-              </Animated.View>
-            ) : null}
-
-            <Animated.View
-              style={[
-                styles.slotFrame,
-                styles.currentSlot,
-                styles.sheetShadow,
-                { width: viewport.width, height: viewport.height },
-                currentSheetStyle,
-              ]}
-            >
-              <PageSlot
-                page={currentRendered}
+            {sheets.map((sheet) => (
+              <PageSheet
+                key={sheet.pageIndex}
+                pageIndex={sheet.pageIndex}
+                page={sheet.page}
                 width={viewport.width}
                 height={viewport.height}
-                backgroundColor={currentBg}
+                backgroundColor={sheet.backgroundColor}
                 indicatorColor={palette.textMuted}
-                isCurrent
+                isCurrent={sheet.isCurrent}
+                pagePosSV={pagePosSV}
+                widthSV={widthSV}
+                directionSV={directionSV}
+                zoomScale={zoomScale}
+                panX={panX}
+                panY={panY}
               />
-            </Animated.View>
-
-            {hasLeftSlot ? (
-              <Animated.View
-                style={[
-                  styles.slotFrame,
-                  styles.overlaySlot,
-                  styles.sheetShadow,
-                  { width: viewport.width, height: viewport.height },
-                  leftOverlayStyle,
-                ]}
-              >
-                <PageSlot
-                  page={leftRendered}
-                  width={viewport.width}
-                  height={viewport.height}
-                  backgroundColor={leftBg}
-                  indicatorColor={palette.textMuted}
-                  isCurrent={false}
-                />
-              </Animated.View>
-            ) : null}
+            ))}
           </View>
         </Animated.View>
       </GestureDetector>
@@ -780,17 +818,7 @@ const styles = StyleSheet.create({
     top: 0,
     left: 0,
   },
-  underSlot: {
-    zIndex: 1,
-  },
-  currentSlot: {
-    zIndex: 2,
-  },
-  overlaySlot: {
-    zIndex: 3,
-  },
   sheetShadow: {
-    elevation: 10,
     shadowColor: "#000000",
     shadowOpacity: 0.28,
     shadowRadius: 14,

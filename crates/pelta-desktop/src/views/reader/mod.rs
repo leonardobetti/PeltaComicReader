@@ -48,7 +48,11 @@ pub(crate) const ZOOM_DEFAULT: f32 = 1.0;
 /// Keyboard zoom step.
 pub(crate) const ZOOM_STEP: f32 = 0.1;
 /// Idle delay before the HUD hides itself.
-const HUD_HIDE_AFTER: Duration = Duration::from_millis(2500);
+const HUD_HIDE_AFTER: Duration = Duration::from_millis(500);
+/// Top edge hot-zone height in logical pixels that reveals the reader HUD on hover.
+pub(crate) const HUD_TOP_HOT_ZONE_PX: f32 = 72.0;
+/// Bottom edge hot-zone height in logical pixels that reveals the reader HUD on hover.
+pub(crate) const HUD_BOTTOM_HOT_ZONE_PX: f32 = 96.0;
 /// Maximum pre-converted BGRA `RenderImage` entries kept per session.
 const RENDER_CACHE_CAP: usize = 8;
 /// Maximum raw encoded page payloads retained around the current anchor.
@@ -118,7 +122,7 @@ impl ReaderState {
             anchor_page: clamp_anchor(anchor, page_count),
             zoom: ZOOM_DEFAULT,
             pan_offset: (0.0, 0.0),
-            hud: HudVisibility::Visible,
+            hud: HudVisibility::Hidden,
         }
     }
 
@@ -1529,6 +1533,7 @@ pub(crate) fn schedule_hud_hide(app: &mut PeltaApp, cx: &mut Context<'_, PeltaAp
             if app.hud_hide_generation != generation {
                 return;
             }
+            app.hud_interaction = crate::app::HudInteraction::Idle;
             if let Some(session) = app.reader.as_mut() {
                 session.state.hud = HudVisibility::Hidden;
                 cx.notify();

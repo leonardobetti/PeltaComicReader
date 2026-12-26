@@ -358,8 +358,6 @@ pub(crate) struct DesktopPrefs {
     pub(crate) library_root: Option<PathBuf>,
     /// True after the first-run onboarding flow finishes.
     pub(crate) onboarding_completed: bool,
-    /// Check GitHub Releases on startup (PR-7).
-    pub(crate) check_updates_on_startup: bool,
     /// True while the sidebar Folders section is expanded.
     pub(crate) folders_expanded: bool,
     /// Last saved window position and size.
@@ -378,7 +376,6 @@ impl Default for DesktopPrefs {
             language: Language::En,
             library_root: None,
             onboarding_completed: false,
-            check_updates_on_startup: false,
             folders_expanded: true,
             window_bounds: None,
             keybindings: Keybindings::default(),
@@ -485,7 +482,6 @@ mod tests {
         assert_eq!(prefs.library_layout, LibraryLayout::Grid);
         assert_eq!(prefs.language, Language::En);
         assert!(!prefs.onboarding_completed);
-        assert!(!prefs.check_updates_on_startup);
         assert_eq!(
             pelta_core::AppSettings::default().reading.direction,
             pelta_core::ReadingDirection::LeftToRight

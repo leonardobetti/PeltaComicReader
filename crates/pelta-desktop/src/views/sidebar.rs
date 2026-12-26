@@ -49,7 +49,7 @@ pub(crate) fn render(
         folders = folders.child(
             div()
                 .px(px(8.0))
-                .text_sm()
+                .text_size(px(9.0))
                 .text_color(rgb(palette.text_muted))
                 .child(t(lang, Key::SidebarFoldersEmpty)),
         );

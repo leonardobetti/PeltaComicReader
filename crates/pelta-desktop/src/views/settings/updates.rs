@@ -1,10 +1,13 @@
 //! Updates and About Settings section.
 
-use gpui::{div, px, rgb, AnyElement, Context, FontWeight, IntoElement, ParentElement, Styled};
+use gpui::{
+    div, px, rgb, AnyElement, Context, FontWeight, InteractiveElement, IntoElement, ParentElement,
+    StatefulInteractiveElement, Styled,
+};
 
 use super::{
     action_button, field_label, grouped_card, horizontal_row, row_divider, section_group,
-    section_intro, toggle_row, ActionKind, ToggleState,
+    section_intro, ActionKind,
 };
 use crate::app::PeltaApp;
 use crate::i18n::{t, Key};
@@ -14,6 +17,10 @@ use crate::updates::UpdateStatus;
 
 /// GitHub repository URL opened from About.
 const REPO_URL: &str = "https://github.com/leonardobetti/PeltaComicReader";
+/// Semantic Versioning specification URL.
+const SEMVER_URL: &str = "https://semver.org/";
+/// Author Ko-fi support URL.
+const KOFI_URL: &str = "https://ko-fi.com/leonardobetti";
 
 /// Render Updates & About.
 pub(super) fn render(
@@ -34,6 +41,31 @@ pub(super) fn render(
         ))
         .child(section_group(
             t(lang, Key::SettingsGroupUpdates),
+            grouped_card(palette).child(
+                horizontal_row()
+                    .child(
+                        div()
+                            .flex_1()
+                            .min_w_0()
+                            .flex()
+                            .flex_col()
+                            .gap(px(8.0))
+                            .child(status_block(app, palette, lang, cx)),
+                    )
+                    .child(
+                        div().flex_shrink_0().child(action_button(
+                            "settings-check-updates",
+                            t(lang, Key::SettingsCheckNow),
+                            ActionKind::Primary,
+                            palette,
+                            cx.listener(|this, _, _, cx| this.check_for_updates(cx)),
+                        )),
+                    ),
+            ),
+            palette,
+        ))
+        .child(section_group(
+            t(lang, Key::SettingsGroupAbout),
             grouped_card(palette)
                 .child(
                     horizontal_row()
@@ -43,42 +75,33 @@ pub(super) fn render(
                                 .min_w_0()
                                 .flex()
                                 .flex_col()
-                                .gap(px(8.0))
-                                .child(status_block(app, palette, lang, cx)),
+                                .gap(px(2.0))
+                                .child(field_label(t(lang, Key::SettingsVersion), palette))
+                                .child(
+                                    div()
+                                        .flex()
+                                        .flex_wrap()
+                                        .items_center()
+                                        .gap(px(4.0))
+                                        .text_xs()
+                                        .text_color(rgb(palette.text_muted))
+                                        .child(t(lang, Key::SettingsVersionSemverBody))
+                                        .child(
+                                            div()
+                                                .id("settings-open-semver")
+                                                .text_color(rgb(palette.accent_text))
+                                                .cursor_pointer()
+                                                .hover(gpui::Styled::underline)
+                                                .on_click(cx.listener(|_, _, _, cx| {
+                                                    cx.open_url(SEMVER_URL);
+                                                }))
+                                                .child("Semantic Versioning"),
+                                        ),
+                                ),
                         )
                         .child(
-                            div().flex_shrink_0().child(action_button(
-                                "settings-check-updates",
-                                t(lang, Key::SettingsCheckNow),
-                                ActionKind::Primary,
-                                palette,
-                                cx.listener(|this, _, _, cx| this.check_for_updates(cx)),
-                            )),
-                        ),
-                )
-                .child(row_divider(palette))
-                .child(toggle_row(
-                    "settings-check-startup",
-                    t(lang, Key::SettingsCheckOnStartup),
-                    t(lang, Key::SettingsCheckOnStartupCaption),
-                    if app.prefs.check_updates_on_startup {
-                        ToggleState::On
-                    } else {
-                        ToggleState::Off
-                    },
-                    palette,
-                    cx.listener(|this, _, _, cx| this.toggle_check_updates_on_startup(cx)),
-                )),
-            palette,
-        ))
-        .child(section_group(
-            t(lang, Key::SettingsGroupAbout),
-            grouped_card(palette)
-                .child(
-                    horizontal_row()
-                        .child(field_label(t(lang, Key::SettingsVersion), palette))
-                        .child(
                             div()
+                                .flex_shrink_0()
                                 .px(px(8.0))
                                 .py(px(3.0))
                                 .rounded(px(6.0))
@@ -120,6 +143,30 @@ pub(super) fn render(
                             )),
                         ),
                 ),
+            palette,
+        ))
+        .child(section_group(
+            t(lang, Key::SettingsGroupWhoami),
+            grouped_card(palette).child(
+                horizontal_row()
+                    .child(
+                        div()
+                            .flex_1()
+                            .min_w_0()
+                            .text_xs()
+                            .text_color(rgb(palette.text_muted))
+                            .child(t(lang, Key::SettingsWhoamiBody)),
+                    )
+                    .child(
+                        div().flex_shrink_0().child(action_button(
+                            "settings-open-kofi",
+                            "Ko-fi",
+                            ActionKind::Secondary,
+                            palette,
+                            cx.listener(|_, _, _, cx| cx.open_url(KOFI_URL)),
+                        )),
+                    ),
+            ),
             palette,
         ))
 }

@@ -111,13 +111,15 @@ pub(crate) enum CacheClearPrompt {
     Confirming,
 }
 
-/// Whether a startup update check has already been launched.
+/// How the reader HUD is currently being held open.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-enum StartupUpdateCheck {
-    /// Not started yet.
-    Pending,
-    /// Already launched or skipped.
-    Done,
+pub(crate) enum HudInteraction {
+    /// Not pinned; auto-hide timer is not armed.
+    Idle,
+    /// Shown via edge hover and now waiting for auto-hide after leaving the edge.
+    HoverHideArmed,
+    /// Explicitly toggled open via center click or keyboard shortcut.
+    Pinned,
 }
 
 /// Root application state owned by the GPUI window.
@@ -163,14 +165,12 @@ pub(crate) struct PeltaApp {
     settings_path: Option<PathBuf>,
     /// Token used to cancel stale HUD hide timers.
     pub(crate) hud_hide_generation: u64,
-    /// Last pointer activity that rescheduled the HUD hide timer.
-    last_hud_activity: Option<Instant>,
+    /// Current reader HUD interaction mode.
+    pub(crate) hud_interaction: HudInteraction,
     /// Latest GitHub Releases check result.
     pub(crate) update_status: UpdateStatus,
     /// Generation token for in-flight update checks.
     update_generation: u64,
-    /// Startup update check latch.
-    startup_update_check: StartupUpdateCheck,
     /// Cover-cache clear confirmation.
     pub(crate) cache_clear_prompt: CacheClearPrompt,
     /// Short Settings status toast.
@@ -212,10 +212,9 @@ impl PeltaApp {
             reader_raster_generation: 0,
             settings_path,
             hud_hide_generation: 0,
-            last_hud_activity: None,
+            hud_interaction: HudInteraction::Idle,
             update_status: UpdateStatus::Idle,
             update_generation: 0,
-            startup_update_check: StartupUpdateCheck::Pending,
             cache_clear_prompt: CacheClearPrompt::Idle,
             settings_toast: None,
             settings_toast_generation: 0,
@@ -1456,7 +1455,6 @@ impl PeltaApp {
                 }
                 session.pages = display;
                 session.status = LoadStatus::Ready;
-                session.state.show_hud();
             }
             Err(err) => {
                 session.status = LoadStatus::Failed(err);
@@ -1469,7 +1467,6 @@ impl PeltaApp {
             .is_some_and(|session| session.status == LoadStatus::Ready)
         {
             self.persist_reader_progress(cx);
-            reader::schedule_hud_hide(self, cx);
             self.spawn_reader_prefetch(cx);
         }
     }
@@ -1710,32 +1707,48 @@ impl PeltaApp {
         viewport: (f32, f32),
         cx: &mut Context<'_, Self>,
     ) {
-        let mut was_hidden = false;
+        let x = f32::from(event.position.x);
+        let y = f32::from(event.position.y);
+        let mut hud_changed = false;
         let mut dragging = false;
+        let mut arm_hide = false;
+
         if let Some(session) = self.reader.as_mut() {
-            was_hidden = session.state.hud == HudVisibility::Hidden;
-            session.state.show_hud();
             if let Some(drag) = session.drag {
                 dragging = true;
-                let x = f32::from(event.position.x);
-                let y = f32::from(event.position.y);
                 let dx = x - drag.last.0;
                 let dy = y - drag.last.1;
                 session.drag = Some(reader::PanDrag { last: (x, y) });
                 let content =
                     session.content_size(self.settings.reading.fit, self.settings.reading.mode);
                 session.state.pan_by(dx, dy, viewport, content);
+            } else {
+                let in_top = y <= reader::HUD_TOP_HOT_ZONE_PX;
+                let in_bottom = viewport.1 > 0.0
+                    && y >= (viewport.1 - reader::HUD_BOTTOM_HOT_ZONE_PX)
+                        .max(reader::HUD_TOP_HOT_ZONE_PX);
+                if in_top || in_bottom {
+                    self.hud_hide_generation = self.hud_hide_generation.saturating_add(1);
+                    if self.hud_interaction == HudInteraction::HoverHideArmed {
+                        self.hud_interaction = HudInteraction::Idle;
+                    }
+                    if session.state.hud == HudVisibility::Hidden {
+                        session.state.show_hud();
+                        hud_changed = true;
+                    }
+                } else if self.hud_interaction == HudInteraction::Idle
+                    && session.state.hud == HudVisibility::Visible
+                {
+                    self.hud_interaction = HudInteraction::HoverHideArmed;
+                    arm_hide = true;
+                }
             }
         }
-        let now = Instant::now();
-        let should_reschedule = self
-            .last_hud_activity
-            .is_none_or(|previous| now.duration_since(previous) > Duration::from_millis(250));
-        if should_reschedule {
-            self.last_hud_activity = Some(now);
+
+        if arm_hide {
             reader::schedule_hud_hide(self, cx);
         }
-        if was_hidden || dragging {
+        if hud_changed || dragging {
             cx.notify();
         }
     }
@@ -1748,8 +1761,14 @@ impl PeltaApp {
     }
 
     pub(crate) fn toggle_reader_hud(&mut self, cx: &mut Context<'_, Self>) {
+        self.hud_hide_generation = self.hud_hide_generation.saturating_add(1);
         if let Some(session) = self.reader.as_mut() {
             session.state.toggle_hud();
+            self.hud_interaction = if session.state.hud == HudVisibility::Visible {
+                HudInteraction::Pinned
+            } else {
+                HudInteraction::Idle
+            };
         }
         cx.notify();
     }
@@ -1823,12 +1842,10 @@ impl PeltaApp {
                 return;
             }
             session.state.go_to(page);
-            session.state.show_hud();
         }
         self.persist_reader_progress(cx);
         self.reader_raster_generation = self.reader_raster_generation.saturating_add(1);
         self.reload_reader_view(cx);
-        reader::schedule_hud_hide(self, cx);
     }
 
     pub(crate) fn reader_zoom_by(&mut self, delta: f32, cx: &mut Context<'_, Self>) {
@@ -2031,13 +2048,6 @@ impl PeltaApp {
         cx.notify();
     }
 
-    /// Flip the startup update-check preference.
-    pub(crate) fn toggle_check_updates_on_startup(&mut self, cx: &mut Context<'_, Self>) {
-        self.prefs.check_updates_on_startup = !self.prefs.check_updates_on_startup;
-        self.persist_prefs();
-        cx.notify();
-    }
-
     /// Return to first-run onboarding.
     pub(crate) fn rerun_onboarding(&mut self, cx: &mut Context<'_, Self>) {
         self.prefs.onboarding_completed = false;
@@ -2134,16 +2144,6 @@ impl PeltaApp {
     /// Run a manual GitHub Releases check on the background executor.
     pub(crate) fn check_for_updates(&mut self, cx: &mut Context<'_, Self>) {
         self.start_update_check(cx);
-    }
-
-    fn maybe_start_startup_update_check(&mut self, cx: &mut Context<'_, Self>) {
-        if self.startup_update_check == StartupUpdateCheck::Done {
-            return;
-        }
-        self.startup_update_check = StartupUpdateCheck::Done;
-        if self.prefs.check_updates_on_startup {
-            self.start_update_check(cx);
-        }
     }
 
     fn start_update_check(&mut self, cx: &mut Context<'_, Self>) {
@@ -2317,7 +2317,6 @@ fn byte_to_utf16(text: &str, byte_idx: usize) -> usize {
 impl Render for PeltaApp {
     fn render(&mut self, window: &mut Window, cx: &mut Context<'_, Self>) -> impl IntoElement {
         self.ensure_focus_handles(cx);
-        self.maybe_start_startup_update_check(cx);
         if self.library.is_some() && !self.library_view.listed && !self.library_view.is_scanning {
             self.start_library_refresh(cx);
         }
@@ -2529,7 +2528,6 @@ mod tests {
             density: crate::prefs::Density::Comfortable,
             library_layout: crate::prefs::LibraryLayout::List,
             language: crate::prefs::Language::Es,
-            check_updates_on_startup: true,
             onboarding_completed: true,
             ..crate::prefs::DesktopPrefs::default()
         };

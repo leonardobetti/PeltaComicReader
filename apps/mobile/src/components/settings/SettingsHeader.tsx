@@ -14,11 +14,11 @@ export function SettingsHeader({ title, backLabel, palette, onBack }: SettingsHe
   return (
     <View
       style={{
+        position: "relative",
         minHeight: 52,
         paddingHorizontal: 8,
         flexDirection: "row",
         alignItems: "center",
-        gap: 6,
       }}
     >
       <Pressable
@@ -35,6 +35,7 @@ export function SettingsHeader({ title, backLabel, palette, onBack }: SettingsHe
           justifyContent: "center",
           gap: 5,
           borderRadius: 6,
+          zIndex: 1,
           backgroundColor: pressed ? palette.surfaceHover : "transparent",
           transform: [{ scale: pressed ? 0.97 : 1 }],
         })}
@@ -53,21 +54,34 @@ export function SettingsHeader({ title, backLabel, palette, onBack }: SettingsHe
           {backLabel}
         </Text>
       </Pressable>
-      <Text
-        accessibilityRole="header"
-        numberOfLines={1}
+      <View
+        pointerEvents="none"
         style={{
-          flex: 1,
-          color: palette.text,
-          fontSize: 19,
-          lineHeight: 24,
-          fontWeight: "600",
-          letterSpacing: -0.3,
-          includeFontPadding: false,
+          position: "absolute",
+          left: 88,
+          right: 88,
+          top: 0,
+          bottom: 0,
+          alignItems: "center",
+          justifyContent: "center",
         }}
       >
-        {title}
-      </Text>
+        <Text
+          accessibilityRole="header"
+          numberOfLines={1}
+          style={{
+            color: palette.text,
+            fontSize: 19,
+            lineHeight: 24,
+            fontWeight: "600",
+            letterSpacing: -0.3,
+            textAlign: "center",
+            includeFontPadding: false,
+          }}
+        >
+          {title}
+        </Text>
+      </View>
     </View>
   )
 }

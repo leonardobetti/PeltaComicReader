@@ -226,6 +226,8 @@ pub(crate) enum Key {
     SettingsUpdatesBody,
     /// Current version label.
     SettingsVersion,
+    /// Semantic Versioning explanation prefix.
+    SettingsVersionSemverBody,
     /// License label.
     SettingsLicense,
     /// MIT license summary.
@@ -234,10 +236,10 @@ pub(crate) enum Key {
     SettingsGithubRepo,
     /// Manual update check button.
     SettingsCheckNow,
-    /// Check on startup toggle.
-    SettingsCheckOnStartup,
-    /// Check on startup caption.
-    SettingsCheckOnStartupCaption,
+    /// Whoami section heading.
+    SettingsGroupWhoami,
+    /// Whoami hobby project and Ko-fi body.
+    SettingsWhoamiBody,
     /// Idle update status.
     SettingsStatusIdle,
     /// Checking update status.
@@ -416,12 +418,13 @@ const ALL_KEYS: &[Key] = &[
     Key::SettingsUpdatesTitle,
     Key::SettingsUpdatesBody,
     Key::SettingsVersion,
+    Key::SettingsVersionSemverBody,
     Key::SettingsLicense,
     Key::SettingsLicenseBody,
     Key::SettingsGithubRepo,
     Key::SettingsCheckNow,
-    Key::SettingsCheckOnStartup,
-    Key::SettingsCheckOnStartupCaption,
+    Key::SettingsGroupWhoami,
+    Key::SettingsWhoamiBody,
     Key::SettingsStatusIdle,
     Key::SettingsStatusChecking,
     Key::SettingsStatusUpToDate,
@@ -602,15 +605,18 @@ fn en(key: Key) -> &'static str {
         Key::SettingsAccent => "Accent color",
         Key::SettingsUpdatesTitle => "Updates & About",
         Key::SettingsUpdatesBody => {
-            "Check GitHub Releases for a newer Linux AppImage. Pelta never replaces its own binary."
+            "Pelta CBR is an open-source graphic novel reader built for desktop, tablet, and mobile. Fast and focused, built with Rust and GPUI, with sharp image upscaling, drag-and-drop .cbr and .cbz support, fast to open, effortless to read, and private by default."
         }
         Key::SettingsVersion => "Current version",
+        Key::SettingsVersionSemverBody => "Releases and new versions follow",
         Key::SettingsLicense => "License",
         Key::SettingsLicenseBody => "Pelta Comic Reader is released under the MIT License.",
         Key::SettingsGithubRepo => "Open GitHub repository",
         Key::SettingsCheckNow => "Check for Updates",
-        Key::SettingsCheckOnStartup => "Check for updates on startup",
-        Key::SettingsCheckOnStartupCaption => "Look for a newer AppImage when Pelta launches.",
+        Key::SettingsGroupWhoami => "Whoami",
+        Key::SettingsWhoamiBody => {
+            "Pelta CBR is a hobby project I build in my spare time. If it is useful, you are welcome to support it on Ko-fi."
+        }
         Key::SettingsStatusIdle => "No update check has run yet.",
         Key::SettingsStatusChecking => "Checking GitHub Releases…",
         Key::SettingsStatusUpToDate => "You are up to date",
@@ -780,15 +786,18 @@ fn pt_br(key: Key) -> &'static str {
         Key::SettingsAccent => "Cor de destaque",
         Key::SettingsUpdatesTitle => "Atualizações e sobre",
         Key::SettingsUpdatesBody => {
-            "Consulte o GitHub Releases por um AppImage Linux mais novo. O Pelta nunca substitui o próprio binário."
+            "O Pelta CBR é um leitor open source de graphic novels pensado para computador, tablet e celular. Rápido e direto, feito com Rust e GPUI, com upscaling nítido de imagem, suporte drag-and-drop a .cbr e .cbz, rápido para abrir, confortável para ler e privado por padrão."
         }
         Key::SettingsVersion => "Versão atual",
+        Key::SettingsVersionSemverBody => "Lançamentos e novas versões seguem",
         Key::SettingsLicense => "Licença",
         Key::SettingsLicenseBody => "O Pelta Comic Reader é publicado sob a licença MIT.",
         Key::SettingsGithubRepo => "Abrir repositório no GitHub",
         Key::SettingsCheckNow => "Verificar atualizações",
-        Key::SettingsCheckOnStartup => "Verificar atualizações ao iniciar",
-        Key::SettingsCheckOnStartupCaption => "Procura um AppImage mais novo ao abrir o Pelta.",
+        Key::SettingsGroupWhoami => "Whoami",
+        Key::SettingsWhoamiBody => {
+            "O Pelta CBR é um projeto pessoal que construo no meu tempo livre. Se ele for útil, você pode apoiá-lo no Ko-fi."
+        }
         Key::SettingsStatusIdle => "Nenhuma verificação foi feita ainda.",
         Key::SettingsStatusChecking => "Consultando o GitHub Releases…",
         Key::SettingsStatusUpToDate => "Você está em dia",
@@ -957,15 +966,18 @@ fn es(key: Key) -> &'static str {
         Key::SettingsAccent => "Color de acento",
         Key::SettingsUpdatesTitle => "Actualizaciones y acerca de",
         Key::SettingsUpdatesBody => {
-            "Consulta GitHub Releases por un AppImage de Linux más nuevo. Pelta nunca reemplaza su propio binario."
+            "Pelta CBR es un lector de novelas gráficas de código abierto diseñado para ordenador, tablet y móvil. Rápido y directo, creado con Rust y GPUI, con escalado nítido de imágenes, soporte drag-and-drop para .cbr y .cbz, rápido al abrir, cómodo de leer y privado por defecto."
         }
         Key::SettingsVersion => "Versión actual",
+        Key::SettingsVersionSemverBody => "Las versiones y lanzamientos siguen",
         Key::SettingsLicense => "Licencia",
         Key::SettingsLicenseBody => "Pelta Comic Reader se publica bajo la licencia MIT.",
         Key::SettingsGithubRepo => "Abrir repositorio en GitHub",
         Key::SettingsCheckNow => "Buscar actualizaciones",
-        Key::SettingsCheckOnStartup => "Buscar actualizaciones al iniciar",
-        Key::SettingsCheckOnStartupCaption => "Busca un AppImage más nuevo al abrir Pelta.",
+        Key::SettingsGroupWhoami => "Whoami",
+        Key::SettingsWhoamiBody => {
+            "Pelta CBR es un proyecto personal que desarrollo en mi tiempo libre. Si te resulta útil, puedes apoyarlo en Ko-fi."
+        }
         Key::SettingsStatusIdle => "Aún no se ha buscado una actualización.",
         Key::SettingsStatusChecking => "Consultando GitHub Releases…",
         Key::SettingsStatusUpToDate => "Estás al día",
@@ -1017,7 +1029,7 @@ mod tests {
                 );
             }
         }
-        assert_eq!(ALL_KEYS.len(), 146);
+        assert_eq!(ALL_KEYS.len(), 147);
         // Verify new Sprint 3 keys are explicitly translated per locale.
         for key in [Key::LibraryMarkRead, Key::LibraryMarkUnread] {
             let en_val = t(Language::En, key);

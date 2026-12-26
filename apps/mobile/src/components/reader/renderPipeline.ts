@@ -1,3 +1,4 @@
+import { Image } from "expo-image"
 import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 
 import { type ImageProcessingSettings, peltaBridge } from "@/bridge"
@@ -105,6 +106,8 @@ export function usePageRenderer({ handleId, pageCount, cacheDir, settings }: Use
           }
           cacheRef.current.set(key, rendered)
           latestByPageRef.current.set(pageIndex, rendered)
+          // Pre-warm expo-image's native memory cache so page turns never stall on decode.
+          void Image.prefetch(rendered.uri, "memory-disk").catch(() => {})
           if (mountedRef.current) {
             setVersion((v) => v + 1)
           }
