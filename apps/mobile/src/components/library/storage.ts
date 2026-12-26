@@ -88,13 +88,14 @@ function materializeNamedImport(assetUri: string, displayName: string | undefine
     if (!importsDir.exists) {
       importsDir.create({ intermediates: true, idempotent: true })
     }
-    const dest = new File(importsDir, cleanName)
+    const destPath = joinPosixPath(stripFileScheme(importsDir.uri), cleanName)
+    const dest = new File(toFileUri(destPath))
     if (dest.exists) {
       dest.delete()
     }
     const src = new File(assetUri)
     src.move(dest)
-    return stripFileScheme(dest.uri)
+    return destPath
   } catch {
     return fallback
   }

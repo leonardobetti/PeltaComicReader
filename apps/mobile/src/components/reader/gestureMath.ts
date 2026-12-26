@@ -290,5 +290,9 @@ export function toImageUri(path: string): string {
   ) {
     return path
   }
-  return `file://${path}`
+  const encoded = path
+    .split("/")
+    .map((segment) => encodeURIComponent(segment))
+    .join("/")
+  return `file://${encoded}`
 }

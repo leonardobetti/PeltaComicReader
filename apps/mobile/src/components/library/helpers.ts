@@ -53,7 +53,11 @@ export function toFileUri(path: string): string {
   if (/^[a-z][a-z0-9+.-]*:\/\//i.test(trimmed)) {
     return trimmed
   }
-  return `file://${trimmed}`
+  const encoded = trimmed
+    .split("/")
+    .map((segment) => encodeURIComponent(segment))
+    .join("/")
+  return `file://${encoded}`
 }
 
 export function joinPosixPath(base: string, ...parts: string[]): string {

@@ -24,7 +24,6 @@ import {
   filterLibraryNodes,
   isComicIntentUrl,
   parentFolderPath,
-  resolveComicAbsolutePath,
   sortLibraryNodes,
 } from "@/components/library/helpers"
 import { LibraryEmptyState } from "@/components/library/LibraryEmptyState"
@@ -234,12 +233,10 @@ export default function LibraryScreen() {
         pathname: "/reader/[id]",
         params: {
           id: String(comic.id),
-          path: resolveComicAbsolutePath(paths.rootDir, comic.relPath),
-          title: comic.title,
         },
       })
     },
-    [paths.rootDir, router],
+    [router],
   )
 
   const handleOpenFolder = useCallback((folder: FolderSummary) => {

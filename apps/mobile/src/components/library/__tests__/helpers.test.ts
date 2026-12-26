@@ -261,6 +261,9 @@ describe("cover metrics, badges, paths, and intent detection", () => {
     expect(stripFileScheme("file:///storage/My%20Comics/")).toBe("/storage/My Comics")
     expect(toFileUri("/cache/thumbs/1.jpg")).toBe("file:///cache/thumbs/1.jpg")
     expect(toFileUri("file:///cache/thumbs/1.jpg")).toBe("file:///cache/thumbs/1.jpg")
+    const specialUri = toFileUri("/library/Bone #001 (Bone001) 100%?.cbz")
+    expect(specialUri).toBe("file:///library/Bone%20%23001%20(Bone001)%20100%25%3F.cbz")
+    expect(stripFileScheme(specialUri)).toBe("/library/Bone #001 (Bone001) 100%?.cbz")
     expect(resolveComicAbsolutePath("/data/library/", "Saga/Issue 1.cbz")).toBe(
       "/data/library/Saga/Issue 1.cbz",
     )

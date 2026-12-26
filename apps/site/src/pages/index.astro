@@ -24,9 +24,9 @@ const base = import.meta.env.BASE_URL.replace(/\/$/, "");
             The new home for your comics
           </h1>
 
-          <p class="fluid-lead mt-5 text-body">
-            Instant startup, smooth scrolling, and an interface that stays out of your way.
-            Drag a .cbr, .cbz, or .pdf into the window and read with Lanczos3 upscaling and zero telemetry.
+          <p class="mt-4 text-body">
+            Pelta CBR is the ultimate DRM-free comic reader for Android, Linux, Windows, and macOS.
+            Enjoy a blazing-fast organized library and a seamless, immersive reading experience.
           </p>
 
           <div class="mt-8 flex flex-wrap items-center gap-3">
@@ -52,8 +52,10 @@ const base = import.meta.env.BASE_URL.replace(/\/$/, "");
             </a>
           </div>
 
-          <p class="mt-5 text-xs text-muted">
-            Free and open source under MIT. Available for
+          <p class="mt-5 text-xs leading-relaxed text-muted">
+            Free and open source under MIT.
+            <br />
+            Available for
             <a href="#download" class="font-medium text-accent-text underline decoration-current/35 underline-offset-2 hover:opacity-80">
               Linux, macOS, Windows, and Android
             </a>.
@@ -76,21 +78,21 @@ const base = import.meta.env.BASE_URL.replace(/\/$/, "");
         <div class="mt-14 grid gap-10 border-t border-hairline-subtle pt-10 md:grid-cols-3">
           <div>
             <h3 class="fluid-h3">Instant startup</h3>
-            <p class="mt-2.5 text-sm text-body">
+            <p class="mt-2.5 text-body">
               Pages decode and prefetch off the UI thread so turning pages stays smooth on high-refresh displays.
             </p>
           </div>
 
           <div>
             <h3 class="fluid-h3">Behaves like a file opener</h3>
-            <p class="mt-2.5 text-sm text-body">
+            <p class="mt-2.5 text-body">
               Drag a .cbr, .cbz, or .pdf into the window and it opens. Pelta does not scrape metadata or reorganize your folders on disk.
             </p>
           </div>
 
           <div>
             <h3 class="fluid-h3">Eight built-in languages</h3>
-            <p class="mt-2.5 text-sm text-body">
+            <p class="mt-2.5 text-body">
               {LANGUAGES.join(", ")}. Bundled directly in the app with no network requests.
             </p>
           </div>
@@ -149,19 +151,44 @@ const base = import.meta.env.BASE_URL.replace(/\/$/, "");
       </div>
     </section>
 
-    <!-- Offline First & Open Source (merged cleanly, zero repetition) -->
+    <!-- Zombie-apocalypse proof (image + floating badge left, text block right) -->
     <section id="offline" class="border-t border-hairline-subtle py-20 sm:py-28">
-      <div class="mx-auto grid max-w-6xl gap-12 px-5 sm:px-8 md:grid-cols-2">
-        <div>
-          <h2 class="fluid-h2">Zombie-apocalypse proof.</h2>
+      <div class="mx-auto grid max-w-6xl items-center gap-12 px-5 sm:px-8 lg:grid-cols-12">
+        <div class="order-2 lg:order-1 lg:col-span-7">
+          <div class="relative mx-auto w-full max-w-[640px] pt-10 pl-6 sm:pt-12 sm:pl-10">
+            <img
+              src={`${base}/offline-badge.webp`}
+              alt=""
+              aria-hidden="true"
+              class="pointer-events-none absolute top-0 -left-3 z-10 w-[204px] -rotate-6 sm:-top-2 sm:-left-6 sm:w-[268px]"
+              loading="lazy"
+              draggable="false"
+            />
+            <img
+              src={`${base}/zombie-ipad.webp`}
+              alt="Tablet displaying a graphic novel offline during a zombie apocalypse"
+              class="w-full"
+              loading="lazy"
+              draggable="false"
+            />
+          </div>
+        </div>
+
+        <div class="order-1 lg:order-2 lg:col-span-5">
+          <h2 class="fluid-h2">Zombie-apocalypse proof</h2>
           <p class="mt-4 text-body">
             No cloud server, no account to maintain, and no sync queue. Your graphic novels stay on your own disk,
             and reading progress lives in a local SQLite database. Pelta sends zero telemetry.
           </p>
         </div>
+      </div>
+    </section>
 
-        <div>
-          <h2 class="fluid-h2">Free and open source, forever.</h2>
+    <!-- Free and open source, forever (Nuvio-style: copy left, framed visual right) -->
+    <section class="border-t border-hairline-subtle py-20 sm:py-28">
+      <div class="mx-auto grid max-w-6xl items-center gap-12 px-5 sm:px-8 lg:grid-cols-12">
+        <div class="lg:col-span-5">
+          <h2 class="fluid-h2">Free and open source, forever</h2>
           <p class="mt-4 text-body">
             Released under the MIT license and built in the open. Read the source, report issues, contribute translations,
             or support ongoing development on Ko-fi.
@@ -171,7 +198,7 @@ const base = import.meta.env.BASE_URL.replace(/\/$/, "");
               href={REPO_URL}
               target="_blank"
               rel="noopener noreferrer"
-              class="inline-flex h-10 items-center rounded-[5px] border border-hairline bg-surface px-4 text-sm font-medium text-title transition-opacity hover:opacity-80"
+              class="btn-primary inline-flex h-10 items-center rounded-[5px] px-4 text-sm font-medium"
             >
               Source on GitHub
             </a>
@@ -179,11 +206,21 @@ const base = import.meta.env.BASE_URL.replace(/\/$/, "");
               href={KOFI_URL}
               target="_blank"
               rel="noopener noreferrer"
-              class="inline-flex h-10 items-center rounded-[5px] border border-hairline px-4 text-sm font-medium text-body transition-opacity hover:opacity-80"
+              class="inline-flex h-10 items-center rounded-[5px] border border-hairline bg-surface px-4 text-sm font-medium text-title transition-opacity hover:opacity-80"
             >
               Support on Ko-fi
             </a>
           </div>
+        </div>
+
+        <div class="lg:col-span-7">
+          <img
+            src={`${base}/open-source.webp`}
+            alt="Pelta CBR open-source architecture diagram showing crates/pelta-core connected to crates/pelta-desktop, crates/pelta-mobile-ffi, and apps/mobile"
+            class="mx-auto w-full max-w-[660px]"
+            loading="lazy"
+            draggable="false"
+          />
         </div>
       </div>
     </section>
@@ -216,16 +253,16 @@ const base = import.meta.env.BASE_URL.replace(/\/$/, "");
   if (cta && label) {
     const ua = navigator.userAgent.toLowerCase();
     if (ua.includes("android") && cta.dataset.android) {
-      label.textContent = "Download for Android (.apk)";
+      label.textContent = "Download for Android";
       cta.href = cta.dataset.android;
     } else if (ua.includes("mac") && cta.dataset.mac) {
-      label.textContent = "Download for macOS (.dmg)";
+      label.textContent = "Download for macOS";
       cta.href = cta.dataset.mac;
     } else if (ua.includes("win") && cta.dataset.windows) {
-      label.textContent = "Download for Windows (.msi)";
+      label.textContent = "Download for Windows";
       cta.href = cta.dataset.windows;
     } else if (ua.includes("linux") && cta.dataset.linux) {
-      label.textContent = "Download for Linux (.AppImage)";
+      label.textContent = "Download for Linux";
       cta.href = cta.dataset.linux;
     }
   }

@@ -257,6 +257,9 @@ describe("supporting layout & interaction helpers", () => {
     expect(matteRgbToCss(null, "#12141a")).toBe("#12141a")
     expect(toImageUri("/cache/pages/1_0.jpg")).toBe("file:///cache/pages/1_0.jpg")
     expect(toImageUri("file:///cache/pages/1_0.jpg")).toBe("file:///cache/pages/1_0.jpg")
+    expect(toImageUri("/cache/pages/Bone #001 (Bone001).jpg")).toBe(
+      "file:///cache/pages/Bone%20%23001%20(Bone001).jpg",
+    )
     expect(toImageUri("content://media/123")).toBe("content://media/123")
   })
 })
