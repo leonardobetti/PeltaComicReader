@@ -2,8 +2,8 @@
 import "../styles/global.css";
 
 interface Props {
-  title?: string;
   description?: string;
+  title?: string;
 }
 
 const {
@@ -11,34 +11,34 @@ const {
   description = "Open-source graphic novel reader for desktop, tablet, and mobile. Built in Rust and GPUI with Lanczos3 upscaling, drag-and-drop .cbr, .cbz, and .pdf support, and zero telemetry.",
 } = Astro.props;
 
-const base = import.meta.env.BASE_URL.replace(/\/$/, "");
+const base = import.meta.env.BASE_URL.replace(/\/$/u, "");
 const canonicalUrl = new URL(Astro.url.pathname, Astro.site).toString();
 ---
 
 <!doctype html>
 <html lang="en">
   <head>
-    <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta charset="utf-8">
+    <meta content="width=device-width, initial-scale=1" name="viewport">
     <title>{title}</title>
-    <meta name="description" content={description} />
-    <link rel="canonical" href={canonicalUrl} />
-    <link rel="icon" type="image/svg+xml" href={`${base}/icon.svg`} />
-    <link rel="apple-touch-icon" href={`${base}/apple-icon.png`} />
+    <meta content={description} name="description">
+    <link href={canonicalUrl} rel="canonical">
+    <link href={`${base}/icon.svg`} rel="icon" type="image/svg+xml">
+    <link href={`${base}/apple-icon.png`} rel="apple-touch-icon">
     <link
-      rel="preload"
-      href={`${base}/fonts/OverusedGrotesk-VF.woff2`}
       as="font"
-      type="font/woff2"
       crossorigin
-    />
-    <meta property="og:type" content="website" />
-    <meta property="og:title" content={title} />
-    <meta property="og:description" content={description} />
-    <meta property="og:url" content={canonicalUrl} />
-    <meta name="twitter:card" content="summary_large_image" />
-    <meta name="twitter:title" content={title} />
-    <meta name="twitter:description" content={description} />
+      href={`${base}/fonts/OverusedGrotesk-VF.woff2`}
+      rel="preload"
+      type="font/woff2"
+    >
+    <meta content="website" property="og:type">
+    <meta content={title} property="og:title">
+    <meta content={description} property="og:description">
+    <meta content={canonicalUrl} property="og:url">
+    <meta content="summary_large_image" name="twitter:card">
+    <meta content={title} name="twitter:title">
+    <meta content={description} name="twitter:description">
     <script is:inline>
       (() => {
         try {
@@ -54,7 +54,9 @@ const canonicalUrl = new URL(Astro.url.pathname, Astro.site).toString();
       })();
     </script>
   </head>
-  <body class="min-h-screen antialiased selection:bg-blue-600/15 selection:text-blue-700">
+  <body
+    class="min-h-screen antialiased selection:bg-blue-600/15 selection:text-blue-700"
+  >
     <slot />
   </body>
 </html>

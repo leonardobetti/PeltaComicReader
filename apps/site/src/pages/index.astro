@@ -1,11 +1,11 @@
 ---
-import DownloadSection from "../components/DownloadSection.astro";
-import IpadReaderHero from "../components/IpadReaderHero.astro";
-import Navbar from "../components/Navbar.astro";
+import DownloadSection from "../components/download-section.astro";
+import IpadReaderHero from "../components/ipad-reader-hero.astro";
+import Navbar from "../components/navbar.astro";
 import { DOWNLOADS, KOFI_URL, LANGUAGES, REPO_URL } from "../data/site";
-import BaseLayout from "../layouts/BaseLayout.astro";
+import BaseLayout from "../layouts/base-layout.astro";
 
-const base = import.meta.env.BASE_URL.replace(/\/$/, "");
+const base = import.meta.env.BASE_URL.replace(/\/$/u, "");
 ---
 
 <BaseLayout>
@@ -13,87 +13,104 @@ const base = import.meta.env.BASE_URL.replace(/\/$/, "");
 
   <main id="top">
     <!-- Hero: iPad + Google Pixel on left, bold Overused Grotesk headline + CTAs on right -->
-    <section class="border-b border-hairline-subtle bg-bg-subtle pt-10 pb-16 sm:pt-16 sm:pb-24">
-      <div class="mx-auto grid max-w-6xl items-center gap-10 px-5 sm:px-8 lg:grid-cols-12 lg:gap-10">
+    <section
+      class="border-hairline-subtle bg-bg-subtle border-b pt-10 pb-16 sm:pt-16 sm:pb-24"
+    >
+      <div
+        class="mx-auto grid max-w-6xl items-center gap-10 px-5 sm:px-8 lg:grid-cols-12 lg:gap-10"
+      >
         <div class="order-2 lg:order-1 lg:col-span-6">
           <IpadReaderHero />
         </div>
 
         <div class="order-1 max-w-lg text-left lg:order-2 lg:col-span-6">
           <h1 class="fluid-hero">
-            The new home for your comics
+            An open-source comic reader built for speed
           </h1>
 
-          <p class="mt-4 text-body">
-            Pelta CBR is the ultimate DRM-free comic reader for Android, Linux, Windows, and macOS.
-            Enjoy a blazing-fast organized library and a seamless, immersive reading experience.
+          <p class="text-body mt-4">
+            Pelta CBR is an open-source comic reader made with Rust, with image
+            processing built in. Drag a CBR, CBZ or PDF into the window and it
+            opens. Lettering stays sharp and pages are scaled to your screen.
           </p>
 
           <div class="mt-8 flex flex-wrap items-center gap-3">
             <a
-              id="hero-primary-cta"
-              href="#download"
+              class="btn-primary inline-flex h-11 items-center rounded-[5px] px-5 text-sm font-medium"
+              data-android={DOWNLOADS.android}
               data-linux={DOWNLOADS.linux}
               data-mac={DOWNLOADS.macArm}
               data-windows={DOWNLOADS.windows}
-              data-android={DOWNLOADS.android}
-              class="btn-primary inline-flex h-11 items-center rounded-[5px] px-5 text-sm font-medium"
+              href="#download"
+              id="hero-primary-cta"
             >
               <span id="hero-cta-label">Download Pelta CBR</span>
             </a>
 
             <a
+              class="border-hairline bg-surface-elevated text-title inline-flex h-11 items-center rounded-[5px] border px-5 text-sm font-medium transition-opacity hover:opacity-80"
               href={REPO_URL}
-              target="_blank"
               rel="noopener noreferrer"
-              class="inline-flex h-11 items-center rounded-[5px] border border-hairline bg-surface-elevated px-5 text-sm font-medium text-title transition-opacity hover:opacity-80"
+              target="_blank"
             >
               View on GitHub
             </a>
           </div>
 
-          <p class="mt-5 text-xs leading-relaxed text-muted">
-            Free and open source under MIT.
-            <br />
-            Available for
-            <a href="#download" class="font-medium text-accent-text underline decoration-current/35 underline-offset-2 hover:opacity-80">
-              Linux, macOS, Windows, and Android
-            </a>.
+          <p class="text-muted mt-5 text-xs leading-relaxed">
+            Free under the
+            <a
+              class="text-accent-text font-medium underline decoration-current/35 underline-offset-2 hover:opacity-80"
+              href="https://opensource.org/license/mit"
+              rel="noopener noreferrer"
+              target="_blank"
+            >
+              MIT licence
+            </a
+            >.
           </p>
         </div>
       </div>
     </section>
 
     <!-- Architecture & Shared Core (clean borderless editorial columns, no SaaS card clutter) -->
-    <section id="features" class="py-20 sm:py-28">
+    <section class="py-20 sm:py-28" id="features">
       <div class="mx-auto max-w-6xl px-5 sm:px-8">
         <div class="max-w-2xl">
-          <h2 class="fluid-h2">Built in Rust and GPUI. One shared core.</h2>
-          <p class="mt-4 text-body">
-            Desktop renders directly on the GPU through GPUI without an embedded browser. Android shares the exact same
-            Rust core (<code>pelta-core</code>) for archive decoding, PDF rendering, image scaling, and SQLite progress storage.
+          <h2 class="fluid-h2">Built in Rust and GPUI</h2>
+          <p class="text-body mt-4">
+            Desktop renders directly on the GPU through GPUI without an embedded
+            browser. Android shares the exact same Rust core (<code
+              >pelta-core</code
+            >) for archive decoding, PDF rendering, image scaling, and SQLite
+            progress storage.
           </p>
         </div>
 
-        <div class="mt-14 grid gap-10 border-t border-hairline-subtle pt-10 md:grid-cols-3">
+        <div
+          class="border-hairline-subtle mt-14 grid gap-10 border-t pt-10 md:grid-cols-3"
+        >
           <div>
             <h3 class="fluid-h3">Instant startup</h3>
-            <p class="mt-2.5 text-body">
-              Pages decode and prefetch off the UI thread so turning pages stays smooth on high-refresh displays.
+            <p class="text-body mt-2.5">
+              Pages decode and prefetch off the UI thread so turning pages stays
+              smooth on high-refresh displays.
             </p>
           </div>
 
           <div>
             <h3 class="fluid-h3">Behaves like a file opener</h3>
-            <p class="mt-2.5 text-body">
-              Drag a .cbr, .cbz, or .pdf into the window and it opens. Pelta does not scrape metadata or reorganize your folders on disk.
+            <p class="text-body mt-2.5">
+              Drag a .cbr, .cbz, or .pdf into the window and it opens. Pelta
+              does not scrape metadata or reorganize your folders on disk.
             </p>
           </div>
 
           <div>
             <h3 class="fluid-h3">Eight built-in languages</h3>
-            <p class="mt-2.5 text-body">
-              {LANGUAGES.join(", ")}. Bundled directly in the app with no network requests.
+            <p class="text-body mt-2.5">
+              {LANGUAGES.join(", ")}. Bundled directly in the app with no
+              network requests.
             </p>
           </div>
         </div>
@@ -101,112 +118,176 @@ const base = import.meta.env.BASE_URL.replace(/\/$/, "");
     </section>
 
     <!-- Image Processing with live Auto-Matte toggle -->
-    <section id="image-engine" class="border-t border-hairline-subtle py-20 sm:py-28">
-      <div class="mx-auto grid max-w-6xl items-center gap-12 px-5 sm:px-8 lg:grid-cols-12">
+    <section
+      class="border-hairline-subtle border-t py-20 sm:py-28"
+      id="image-engine"
+    >
+      <div
+        class="mx-auto grid max-w-6xl items-center gap-12 px-5 sm:px-8 lg:grid-cols-12"
+      >
         <div class="lg:col-span-6">
-          <h2 class="fluid-h2">Lanczos3 upscaling and auto-matte borders.</h2>
-          <p class="mt-4 text-body">
-            Pelta scales every page to your screen's physical pixel density using Lanczos3 resampling by default,
-            preserving ink lines and lettering on HiDPI displays. You can switch to Mitchell-Netravali or raw pixel scaling in Settings.
+          <h2 class="fluid-h2">Image upscaling</h2>
+          <p class="text-body mt-4">
+            Pelta scales every page to your screen's physical pixel density
+            using Lanczos3 resampling by default, keeping ink lines and
+            lettering sharp on HiDPI displays. You can switch to
+            Mitchell-Netravali or raw pixel scaling anytime.
           </p>
-          <p class="mt-4 text-body">
-            Auto-matte samples the edge of each page and fills the surrounding canvas to match, removing harsh black bars around light paper.
+          <p class="text-body mt-4">
+            Modern image processing is built into the pipeline, with optional
+            auto-levels and CLAHE local contrast for older or faded scans.
           </p>
-
-          <div class="mt-7 flex items-center gap-2">
-            <button
-              id="matte-btn-on"
-              type="button"
-              class="btn-primary cursor-pointer rounded-[5px] px-3.5 py-2 text-xs font-medium"
-            >
-              Auto-matte on
-            </button>
-            <button
-              id="matte-btn-off"
-              type="button"
-              class="cursor-pointer rounded-[5px] border border-hairline bg-surface px-3.5 py-2 text-xs font-medium text-title transition-opacity hover:opacity-80"
-            >
-              Standard black bars
-            </button>
-          </div>
         </div>
 
         <div class="lg:col-span-6">
           <div
-            id="matte-preview-canvas"
-            class="flex aspect-[16/10] w-full items-center justify-center overflow-hidden rounded-xl border border-hairline p-4 transition-colors duration-300"
-            style="background-color: #e9e6df;"
+            class="border-hairline relative aspect-[16/10] w-full overflow-hidden rounded-xl border bg-[#0a0a0a] select-none"
           >
+            <!-- Right / After: Lanczos3 upscaled -->
             <img
-              src={`${base}/demo/page-298.webp`}
-              alt="Comic page preview showing Pelta CBR auto-matte border matching"
-              class="h-full w-auto max-w-full object-contain"
+              alt="Zoomed comic panel upscaled with Lanczos3 resampling"
+              class="pointer-events-none block h-full w-full object-cover"
+              draggable="false"
+              height="700"
               loading="lazy"
-            />
+              src={`${base}/compare-lanczos.webp`}
+              width="1120"
+            >
+
+            <!-- Left / Before: Raw pixel scaling clipped to slider position -->
+            <img
+              alt="Zoomed comic panel with raw nearest-neighbor scaling"
+              class="pointer-events-none absolute inset-0 block h-full w-full object-cover"
+              draggable="false"
+              height="700"
+              id="compare-before-img"
+              loading="lazy"
+              src={`${base}/compare-raw.webp`}
+              style="clip-path: inset(0 50% 0 0);"
+              width="1120"
+            >
+
+            <!-- Labels -->
+            <span
+              class="pointer-events-none absolute top-3 left-3 rounded bg-black/70 px-2.5 py-1 text-[11px] font-medium text-zinc-200 backdrop-blur-sm"
+            >
+              Raw
+            </span>
+            <span
+              class="pointer-events-none absolute top-3 right-3 rounded bg-[#1d4ed8]/90 px-2.5 py-1 text-[11px] font-medium text-white backdrop-blur-sm"
+            >
+              Lanczos3
+            </span>
+
+            <!-- Divider line + circular handle -->
+            <div
+              aria-hidden="true"
+              class="pointer-events-none absolute inset-y-0 w-[2px] -translate-x-1/2 bg-white shadow-[0_0_12px_rgba(0,0,0,0.65)]"
+              id="compare-divider"
+              style="left: 50%;"
+            >
+              <div
+                class="absolute top-1/2 left-1/2 flex h-9 w-9 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full border border-white/80 bg-black/75 text-white shadow-lg backdrop-blur-md"
+              >
+                <svg
+                  aria-hidden="true"
+                  class="h-4 w-4"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="2.2"
+                  viewBox="0 0 24 24"
+                >
+                  <path d="M8 7l-5 5 5 5M16 7l5 5-5 5" />
+                </svg>
+              </div>
+            </div>
+
+            <!-- Accessible native range overlay for smooth mouse, touch, and keyboard drag -->
+            <input
+              aria-label="Compare Raw scaling on the left with Lanczos3 resampling on the right"
+              class="absolute inset-0 h-full w-full cursor-ew-resize opacity-0"
+              id="compare-range"
+              max="95"
+              min="5"
+              type="range"
+              value="50"
+            >
           </div>
-          <p id="matte-caption" class="mt-2.5 text-xs text-muted">
-            Canvas sampled from page border (#e9e6df) so the page blends into the window.
+          <p class="text-muted mt-2.5 text-xs">
+            Drag the slider to compare raw pixel scaling against Lanczos3
+            resampling.
           </p>
         </div>
       </div>
     </section>
 
     <!-- Zombie-apocalypse proof (image + floating badge left, text block right) -->
-    <section id="offline" class="border-t border-hairline-subtle py-20 sm:py-28">
-      <div class="mx-auto grid max-w-6xl items-center gap-12 px-5 sm:px-8 lg:grid-cols-12">
+    <section
+      class="border-hairline-subtle border-t py-20 sm:py-28"
+      id="offline"
+    >
+      <div
+        class="mx-auto grid max-w-6xl items-center gap-12 px-5 sm:px-8 lg:grid-cols-12"
+      >
         <div class="order-2 lg:order-1 lg:col-span-7">
-          <div class="relative mx-auto w-full max-w-[640px] pt-10 pl-6 sm:pt-12 sm:pl-10">
+          <div
+            class="relative mx-auto w-full max-w-[640px] pt-10 pl-6 sm:pt-12 sm:pl-10"
+          >
             <img
-              src={`${base}/offline-badge.webp`}
               alt=""
               aria-hidden="true"
               class="pointer-events-none absolute top-0 -left-3 z-10 w-[204px] -rotate-6 sm:-top-2 sm:-left-6 sm:w-[268px]"
-              loading="lazy"
               draggable="false"
-            />
+              loading="lazy"
+              src={`${base}/offline-badge.webp`}
+            >
             <img
-              src={`${base}/zombie-ipad.webp`}
               alt="Tablet displaying a graphic novel offline during a zombie apocalypse"
               class="w-full"
-              loading="lazy"
               draggable="false"
-            />
+              loading="lazy"
+              src={`${base}/zombie-ipad.webp`}
+            >
           </div>
         </div>
 
         <div class="order-1 lg:order-2 lg:col-span-5">
           <h2 class="fluid-h2">Zombie-apocalypse proof</h2>
-          <p class="mt-4 text-body">
-            No cloud server, no account to maintain, and no sync queue. Your graphic novels stay on your own disk,
-            and reading progress lives in a local SQLite database. Pelta sends zero telemetry.
+          <p class="text-body mt-4">
+            No cloud server, no account to maintain, and no sync queue. Your
+            graphic novels stay on your own disk, and reading progress lives in
+            a local SQLite database. Pelta sends zero telemetry.
           </p>
         </div>
       </div>
     </section>
 
     <!-- Free and open source, forever (Nuvio-style: copy left, framed visual right) -->
-    <section class="border-t border-hairline-subtle py-20 sm:py-28">
-      <div class="mx-auto grid max-w-6xl items-center gap-12 px-5 sm:px-8 lg:grid-cols-12">
+    <section class="border-hairline-subtle border-t py-20 sm:py-28">
+      <div
+        class="mx-auto grid max-w-6xl items-center gap-12 px-5 sm:px-8 lg:grid-cols-12"
+      >
         <div class="lg:col-span-5">
           <h2 class="fluid-h2">Free and open source, forever</h2>
-          <p class="mt-4 text-body">
-            Released under the MIT license and built in the open. Read the source, report issues, contribute translations,
-            or support ongoing development on Ko-fi.
+          <p class="text-body mt-4">
+            Released under the MIT license and built in the open. Read the
+            source, report issues, contribute translations, or support ongoing
+            development on Ko-fi.
           </p>
           <div class="mt-6 flex flex-wrap gap-3">
             <a
-              href={REPO_URL}
-              target="_blank"
-              rel="noopener noreferrer"
               class="btn-primary inline-flex h-10 items-center rounded-[5px] px-4 text-sm font-medium"
+              href={REPO_URL}
+              rel="noopener noreferrer"
+              target="_blank"
             >
               Source on GitHub
             </a>
             <a
+              class="border-hairline bg-surface text-title inline-flex h-10 items-center rounded-[5px] border px-4 text-sm font-medium transition-opacity hover:opacity-80"
               href={KOFI_URL}
-              target="_blank"
               rel="noopener noreferrer"
-              class="inline-flex h-10 items-center rounded-[5px] border border-hairline bg-surface px-4 text-sm font-medium text-title transition-opacity hover:opacity-80"
+              target="_blank"
             >
               Support on Ko-fi
             </a>
@@ -215,12 +296,19 @@ const base = import.meta.env.BASE_URL.replace(/\/$/, "");
 
         <div class="lg:col-span-7">
           <img
-            src={`${base}/open-source.webp`}
             alt="Pelta CBR open-source architecture diagram showing crates/pelta-core connected to crates/pelta-desktop, crates/pelta-mobile-ffi, and apps/mobile"
-            class="mx-auto w-full max-w-[660px]"
-            loading="lazy"
+            class="theme-light-only mx-auto w-full max-w-[660px]"
             draggable="false"
-          />
+            loading="lazy"
+            src={`${base}/open-source-light.webp`}
+          >
+          <img
+            alt="Pelta CBR open-source architecture diagram showing crates/pelta-core connected to crates/pelta-desktop, crates/pelta-mobile-ffi, and apps/mobile"
+            class="theme-dark-only mx-auto w-full max-w-[660px]"
+            draggable="false"
+            loading="lazy"
+            src={`${base}/open-source-dark.webp`}
+          >
         </div>
       </div>
     </section>
@@ -229,17 +317,34 @@ const base = import.meta.env.BASE_URL.replace(/\/$/, "");
     <DownloadSection />
   </main>
 
-  <footer class="border-t border-hairline-subtle py-10">
-    <div class="mx-auto flex max-w-6xl flex-col items-center justify-between gap-4 px-5 text-xs text-muted sm:flex-row sm:px-8">
+  <footer class="border-hairline-subtle border-t py-10">
+    <div
+      class="text-muted mx-auto flex max-w-6xl flex-col items-center justify-between gap-4 px-5 text-xs sm:flex-row sm:px-8"
+    >
       <p>Pelta CBR. Free and open source under the MIT License.</p>
       <div class="flex items-center gap-5">
-        <a href={REPO_URL} target="_blank" rel="noopener noreferrer" class="text-title hover:opacity-80">
+        <a
+          class="text-title hover:opacity-80"
+          href={REPO_URL}
+          rel="noopener noreferrer"
+          target="_blank"
+        >
           GitHub
         </a>
-        <a href={`${REPO_URL}/releases`} target="_blank" rel="noopener noreferrer" class="text-title hover:opacity-80">
+        <a
+          class="text-title hover:opacity-80"
+          href={`${REPO_URL}/releases`}
+          rel="noopener noreferrer"
+          target="_blank"
+        >
           Releases
         </a>
-        <a href={KOFI_URL} target="_blank" rel="noopener noreferrer" class="text-title hover:opacity-80">
+        <a
+          class="text-title hover:opacity-80"
+          href={KOFI_URL}
+          rel="noopener noreferrer"
+          target="_blank"
+        >
           Ko-fi
         </a>
       </div>
@@ -248,8 +353,10 @@ const base = import.meta.env.BASE_URL.replace(/\/$/, "");
 </BaseLayout>
 
 <script>
-  const cta = document.getElementById("hero-primary-cta") as HTMLAnchorElement | null;
-  const label = document.getElementById("hero-cta-label");
+  const cta = document.querySelector(
+    "#hero-primary-cta"
+  ) as HTMLAnchorElement | null;
+  const label = document.querySelector("#hero-cta-label");
   if (cta && label) {
     const ua = navigator.userAgent.toLowerCase();
     if (ua.includes("android") && cta.dataset.android) {
@@ -267,25 +374,23 @@ const base = import.meta.env.BASE_URL.replace(/\/$/, "");
     }
   }
 
-  const matteCanvas = document.getElementById("matte-preview-canvas");
-  const matteCaption = document.getElementById("matte-caption");
-  const btnOn = document.getElementById("matte-btn-on");
-  const btnOff = document.getElementById("matte-btn-off");
+  const compareRange =
+    document.querySelector<HTMLInputElement>("#compare-range");
+  const compareBefore = document.querySelector<HTMLElement>(
+    "#compare-before-img"
+  );
+  const compareDivider =
+    document.querySelector<HTMLElement>("#compare-divider");
 
-  function setMatte(enabled: boolean) {
-    if (!matteCanvas || !matteCaption || !btnOn || !btnOff) return;
-    matteCanvas.style.backgroundColor = enabled ? "#e9e6df" : "#0a0a0a";
-    matteCaption.textContent = enabled
-      ? "Canvas sampled from page border (#e9e6df) so the page blends into the window."
-      : "Standard black bars (#0a0a0a) create high-contrast edges around light paper.";
-    btnOn.className = enabled
-      ? "btn-primary cursor-pointer rounded-[5px] px-3.5 py-2 text-xs font-medium"
-      : "cursor-pointer rounded-[5px] border border-hairline bg-surface px-3.5 py-2 text-xs font-medium text-title transition-opacity hover:opacity-80";
-    btnOff.className = !enabled
-      ? "btn-primary cursor-pointer rounded-[5px] px-3.5 py-2 text-xs font-medium"
-      : "cursor-pointer rounded-[5px] border border-hairline bg-surface px-3.5 py-2 text-xs font-medium text-title transition-opacity hover:opacity-80";
+  function syncCompare(value: number) {
+    if (!(compareBefore && compareDivider)) {
+      return;
+    }
+    compareBefore.style.clipPath = `inset(0 ${100 - value}% 0 0)`;
+    compareDivider.style.left = `${value}%`;
   }
 
-  btnOn?.addEventListener("click", () => setMatte(true));
-  btnOff?.addEventListener("click", () => setMatte(false));
+  compareRange?.addEventListener("input", () => {
+    syncCompare(Number(compareRange.value));
+  });
 </script>
