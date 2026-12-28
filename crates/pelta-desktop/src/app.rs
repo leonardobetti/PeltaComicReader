@@ -7,11 +7,13 @@ use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use gpui::{
-    div, prelude::*, px, rgb, size, App, Bounds, Context, EntityInputHandler, FocusHandle,
-    InteractiveElement, IntoElement, KeyDownEvent, ParentElement, PathPromptOptions, Pixels, Point,
-    Priority, QuitMode, Render, SharedString, Styled, Subscription, TaskExt, UTF16Selection,
-    Window, WindowBounds, WindowOptions,
+    actions, div, prelude::*, px, rgb, size, App, Bounds, Context, EntityInputHandler, FocusHandle,
+    InteractiveElement, IntoElement, KeyBinding, KeyDownEvent, Menu, MenuItem, ParentElement,
+    PathPromptOptions, Pixels, Point, Priority, QuitMode, Render, SharedString, Styled,
+    Subscription, SystemMenuType, TaskExt, UTF16Selection, Window, WindowBounds, WindowOptions,
 };
+
+actions!(pelta, [AppQuit]);
 use gpui_platform::application;
 use pelta_core::{
     library::is_supported_comic, AppSettings, ComicRecord, Library, LibraryConfig, LibraryFilter,
@@ -2398,6 +2400,17 @@ pub(crate) fn run(prefs: DesktopPrefs, settings: AppSettings, cli: &CliArgs) {
         .with_assets(gpui_kit::assets::AllAssets)
         .with_quit_mode(QuitMode::LastWindowClosed)
         .run(move |cx: &mut App| {
+            cx.on_action(|_: &AppQuit, cx| cx.quit());
+            cx.bind_keys([KeyBinding::new("cmd-q", AppQuit, None)]);
+            cx.set_menus(vec![Menu {
+                name: SharedString::from("Pelta CBR"),
+                items: vec![
+                    MenuItem::os_submenu("Services", SystemMenuType::Services),
+                    MenuItem::separator(),
+                    MenuItem::action("Quit Pelta CBR", AppQuit),
+                ],
+                disabled: false,
+            }]);
             let bounds = if let Some(saved) = prefs.window_bounds {
                 Bounds::new(
                     Point::new(i32_to_px(saved.x), i32_to_px(saved.y)),

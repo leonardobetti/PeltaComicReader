@@ -164,10 +164,15 @@ pub(crate) struct Keybindings {
 
 impl Default for Keybindings {
     fn default() -> Self {
+        let primary = if cfg!(target_os = "macos") {
+            "super"
+        } else {
+            "ctrl"
+        };
         Self {
-            quit: "ctrl-q".to_owned(),
-            open_settings: "ctrl-,".to_owned(),
-            search_library: "ctrl-k".to_owned(),
+            quit: format!("{primary}-q"),
+            open_settings: format!("{primary}-,"),
+            search_library: format!("{primary}-k"),
             next_page: "right".to_owned(),
             prev_page: "left".to_owned(),
             first_page: "home".to_owned(),
@@ -253,15 +258,32 @@ impl Keybindings {
         Self::format_keystroke(ks).is_some_and(|formatted| formatted == self.get(action))
     }
 
-    /// Human-readable keycap label for a normalized binding string.
+    /// Human-readable keycap label for a normalized binding string on the current OS.
     pub(crate) fn display(binding: &str) -> String {
+        Self::display_for_style(binding, KeycapStyle::current())
+    }
+
+    fn display_for_style(binding: &str, style: KeycapStyle) -> String {
         binding
             .split('-')
             .map(|part| match part {
-                "ctrl" => "Ctrl".to_owned(),
-                "alt" => "Alt".to_owned(),
-                "shift" => "Shift".to_owned(),
-                "super" => "Super".to_owned(),
+                "ctrl" => match style {
+                    KeycapStyle::Macos => "⌃".to_owned(),
+                    KeycapStyle::Windows | KeycapStyle::Linux => "Ctrl".to_owned(),
+                },
+                "alt" => match style {
+                    KeycapStyle::Macos => "⌥".to_owned(),
+                    KeycapStyle::Windows | KeycapStyle::Linux => "Alt".to_owned(),
+                },
+                "shift" => match style {
+                    KeycapStyle::Macos => "⇧".to_owned(),
+                    KeycapStyle::Windows | KeycapStyle::Linux => "Shift".to_owned(),
+                },
+                "super" => match style {
+                    KeycapStyle::Macos => "⌘".to_owned(),
+                    KeycapStyle::Windows => "Win".to_owned(),
+                    KeycapStyle::Linux => "Super".to_owned(),
+                },
                 "right" => "→".to_owned(),
                 "left" => "←".to_owned(),
                 "up" => "↑".to_owned(),
@@ -277,6 +299,37 @@ impl Keybindings {
             })
             .collect::<Vec<_>>()
             .join(" + ")
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[cfg_attr(
+    not(test),
+    expect(
+        dead_code,
+        reason = "other OS styles are constructed on their respective target OSes and in tests"
+    )
+)]
+enum KeycapStyle {
+    Macos,
+    Windows,
+    Linux,
+}
+
+impl KeycapStyle {
+    const fn current() -> Self {
+        #[cfg(target_os = "macos")]
+        {
+            Self::Macos
+        }
+        #[cfg(target_os = "windows")]
+        {
+            Self::Windows
+        }
+        #[cfg(not(any(target_os = "macos", target_os = "windows")))]
+        {
+            Self::Linux
+        }
     }
 }
 
@@ -521,5 +574,25 @@ mod tests {
         let _ = fs::remove_file(&path);
         let loaded = DesktopPrefs::load_from_path(&path).expect("missing");
         assert_eq!(loaded, DesktopPrefs::default());
+    }
+
+    #[test]
+    fn keybinding_display_adapts_modifier_labels_per_os() {
+        assert_eq!(
+            Keybindings::display_for_style("super-q", KeycapStyle::Macos),
+            "⌘ + Q"
+        );
+        assert_eq!(
+            Keybindings::display_for_style("super-q", KeycapStyle::Windows),
+            "Win + Q"
+        );
+        assert_eq!(
+            Keybindings::display_for_style("super-q", KeycapStyle::Linux),
+            "Super + Q"
+        );
+        assert_eq!(
+            Keybindings::display_for_style("ctrl-k", KeycapStyle::Windows),
+            "Ctrl + K"
+        );
     }
 }

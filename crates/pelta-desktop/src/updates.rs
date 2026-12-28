@@ -1,9 +1,53 @@
-//! GitHub Releases update checker for Linux `.AppImage` builds.
+//! GitHub Releases update checker for desktop builds (Linux AppImage, macOS DMG, Windows MSI).
 
 use std::cmp::Ordering;
+use std::path::Path;
 use std::time::Duration;
 
 use serde::Deserialize;
+
+/// Desktop target platform used to select the matching GitHub Release asset.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[cfg_attr(
+    not(test),
+    expect(
+        dead_code,
+        reason = "other platform variants are constructed on their respective target OSes and in tests"
+    )
+)]
+pub(crate) enum ReleasePlatform {
+    /// Linux x86_64 `.AppImage`.
+    LinuxX86_64,
+    /// macOS Apple Silicon (`arm64`) `.dmg`.
+    MacosArm64,
+    /// macOS Intel (`x86_64`) `.dmg`.
+    MacosX86_64,
+    /// Windows x86_64 `.msi`.
+    WindowsX86_64,
+}
+
+impl ReleasePlatform {
+    /// Platform matching the currently running binary.
+    #[must_use]
+    pub(crate) const fn current() -> Self {
+        #[cfg(all(target_os = "macos", target_arch = "aarch64"))]
+        {
+            Self::MacosArm64
+        }
+        #[cfg(all(target_os = "macos", not(target_arch = "aarch64")))]
+        {
+            Self::MacosX86_64
+        }
+        #[cfg(target_os = "windows")]
+        {
+            Self::WindowsX86_64
+        }
+        #[cfg(not(any(target_os = "macos", target_os = "windows")))]
+        {
+            Self::LinuxX86_64
+        }
+    }
+}
 
 /// GitHub Releases list endpoint used by the checker.
 pub(crate) const RELEASES_URL: &str =
@@ -219,11 +263,21 @@ fn cmp_prerelease(left: &[PreIdent], right: &[PreIdent]) -> Ordering {
     }
 }
 
-/// Choose the newest AppImage release that is strictly newer than `current_version`.
+/// Choose the newest release for the current platform that is strictly newer than `current_version`.
 #[must_use]
 pub(crate) fn select_best_update(
     current_version: &str,
     releases: &[GitHubRelease],
+) -> UpdateStatus {
+    select_best_update_for(current_version, releases, ReleasePlatform::current())
+}
+
+/// Choose the newest release matching `platform` that is strictly newer than `current_version`.
+#[must_use]
+pub(crate) fn select_best_update_for(
+    current_version: &str,
+    releases: &[GitHubRelease],
+    platform: ReleasePlatform,
 ) -> UpdateStatus {
     let current = match parse_version_inner(current_version) {
         Ok(version) => version,
@@ -234,7 +288,7 @@ pub(crate) fn select_best_update(
         if release.draft {
             continue;
         }
-        let Some(asset) = linux_appimage_asset(release) else {
+        let Some(asset) = platform_release_asset(release, platform) else {
             continue;
         };
         let Ok(version) = parse_version_inner(&release.tag_name) else {
@@ -272,11 +326,28 @@ pub(crate) fn select_best_update(
     }
 }
 
-fn linux_appimage_asset(release: &GitHubRelease) -> Option<&GitHubAsset> {
-    release
-        .assets
-        .iter()
-        .find(|asset| asset.name.to_ascii_lowercase().ends_with(".appimage"))
+fn platform_release_asset(
+    release: &GitHubRelease,
+    platform: ReleasePlatform,
+) -> Option<&GitHubAsset> {
+    release.assets.iter().find(|asset| {
+        let name = asset.name.to_ascii_lowercase();
+        let has_ext = |expected: &str| {
+            Path::new(&asset.name)
+                .extension()
+                .is_some_and(|ext| ext.eq_ignore_ascii_case(expected))
+        };
+        match platform {
+            ReleasePlatform::LinuxX86_64 => has_ext("appimage"),
+            ReleasePlatform::WindowsX86_64 => has_ext("msi"),
+            ReleasePlatform::MacosArm64 => {
+                has_ext("dmg") && (name.contains("arm64") || name.contains("aarch64"))
+            }
+            ReleasePlatform::MacosX86_64 => {
+                has_ext("dmg") && (name.contains("x86_64") || name.contains("intel"))
+            }
+        }
+    })
 }
 
 fn display_version(tag: &str) -> String {
@@ -451,7 +522,7 @@ mod tests {
                 "  notes for alpha 2  ",
             ),
         ];
-        match select_best_update("0.2.0-alpha.1", &releases) {
+        match select_best_update_for("0.2.0-alpha.1", &releases, ReleasePlatform::LinuxX86_64) {
             UpdateStatus::Available {
                 version,
                 notes,
@@ -467,6 +538,63 @@ mod tests {
                 );
             }
             other => panic!("expected Available, got {other:?}"),
+        }
+    }
+
+    #[test]
+    fn selects_platform_specific_assets_for_windows_and_macos() {
+        let releases = vec![release(
+            "v0.2.0",
+            vec![
+                asset(
+                    "PeltaComicReader-linux-x86_64.AppImage",
+                    "https://example.test/linux.AppImage",
+                ),
+                asset(
+                    "PeltaComicReader-macos-arm64.dmg",
+                    "https://example.test/macos-arm64.dmg",
+                ),
+                asset(
+                    "PeltaComicReader-macos-x86_64.dmg",
+                    "https://example.test/macos-x86_64.dmg",
+                ),
+                asset(
+                    "PeltaComicReader-windows-x86_64.msi",
+                    "https://example.test/windows-x86_64.msi",
+                ),
+            ],
+            "multi-platform release",
+        )];
+
+        for (platform, expected_url) in [
+            (
+                ReleasePlatform::LinuxX86_64,
+                "https://example.test/linux.AppImage",
+            ),
+            (
+                ReleasePlatform::MacosArm64,
+                "https://example.test/macos-arm64.dmg",
+            ),
+            (
+                ReleasePlatform::MacosX86_64,
+                "https://example.test/macos-x86_64.dmg",
+            ),
+            (
+                ReleasePlatform::WindowsX86_64,
+                "https://example.test/windows-x86_64.msi",
+            ),
+        ] {
+            match select_best_update_for("0.2.0-alpha.1", &releases, platform) {
+                UpdateStatus::Available {
+                    version,
+                    download_url,
+                    ..
+                } => {
+                    assert_eq!(version, "0.2.0");
+                    assert_eq!(download_url, expected_url);
+                }
+                other => panic!("expected Available for {platform:?}, got {other:?}"),
+            }
         }
     }
 
@@ -574,7 +702,10 @@ mod tests {
                 "draft": false,
                 "prerelease": false,
                 "assets": [
-                    {"name": "PeltaComicReader-0.2.0-x86_64.AppImage", "browser_download_url": "https://example.test/appimage"}
+                    {"name": "PeltaComicReader-0.2.0-x86_64.AppImage", "browser_download_url": "https://example.test/appimage"},
+                    {"name": "PeltaComicReader-macos-arm64.dmg", "browser_download_url": "https://example.test/macos-arm64.dmg"},
+                    {"name": "PeltaComicReader-macos-x86_64.dmg", "browser_download_url": "https://example.test/macos-x86_64.dmg"},
+                    {"name": "PeltaComicReader-windows-x86_64.msi", "browser_download_url": "https://example.test/windows-x86_64.msi"}
                 ]
             }
         ]"#;
@@ -585,7 +716,13 @@ mod tests {
                 ..
             } => {
                 assert_eq!(version, "0.2.0");
-                assert_eq!(download_url, "https://example.test/appimage");
+                let expected = match ReleasePlatform::current() {
+                    ReleasePlatform::LinuxX86_64 => "https://example.test/appimage",
+                    ReleasePlatform::MacosArm64 => "https://example.test/macos-arm64.dmg",
+                    ReleasePlatform::MacosX86_64 => "https://example.test/macos-x86_64.dmg",
+                    ReleasePlatform::WindowsX86_64 => "https://example.test/windows-x86_64.msi",
+                };
+                assert_eq!(download_url, expected);
             }
             other => panic!("expected Available, got {other:?}"),
         }

@@ -87,10 +87,10 @@ jobs:
           cp "target/$TARGET/release/pelta-desktop" "$APP/Contents/MacOS/pelta-desktop"
           chmod +x "$APP/Contents/MacOS/pelta-desktop"
 
-          # Generate .icns from the official Pelta CBR icon
+          # Generate .icns from the 1024px Pelta CBR icon
           ICONSET="$STAGE/Pelta.iconset"
           mkdir -p "$ICONSET"
-          SRC_ICON="apps/site/public/apple-icon.png"
+          SRC_ICON="packaging/macos/icon-1024.png"
           for sz in 16 32 128 256 512; do
             sips -z "$sz" "$sz" "$SRC_ICON" --out "$ICONSET/icon_${sz}x${sz}.png" >/dev/null
             sz2=$((sz * 2))
@@ -112,6 +112,20 @@ jobs:
             <key>CFBundleIconFile</key><string>icon</string>
             <key>CFBundlePackageType</key><string>APPL</string>
             <key>NSHighResolutionCapable</key><true/>
+            <key>CFBundleDocumentTypes</key>
+            <array>
+              <dict>
+                <key>CFBundleTypeName</key><string>Comic Book Archive</string>
+                <key>CFBundleTypeRole</key><string>Viewer</string>
+                <key>CFBundleTypeExtensions</key>
+                <array>
+                  <string>cbz</string>
+                  <string>cbr</string>
+                  <string>cbt</string>
+                  <string>pdf</string>
+                </array>
+              </dict>
+            </array>
           </dict>
           </plist>
           EOF
@@ -157,6 +171,7 @@ jobs:
           wix build packaging/windows/pelta.wxs `
             -d Version=$msiVersion `
             -d ExePath=target/release/pelta-desktop.exe `
+            -d IconPath=packaging/windows/pelta.ico `
             -o dist/PeltaComicReader-windows-x86_64.msi
 
       - name: Upload Windows MSI

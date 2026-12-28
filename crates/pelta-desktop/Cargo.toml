@@ -46,5 +46,8 @@ gpui = { version = "=0.3.0", default-features = false, features = [
     "windows-manifest",
 ] }
 
+[target.'cfg(target_os = "windows")'.build-dependencies]
+embed-resource = "3"
+
 [lints]
 workspace = true

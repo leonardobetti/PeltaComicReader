@@ -6,8 +6,13 @@
     UpgradeCode="8A7F4C6E-2D9B-4B53-A1E2-91F7C84E6B12"
     Scope="perUser"
   >
-    <MajorUpgrade DowngradeErrorMessage="A newer version of Pelta CBR is already installed." />
+    <MajorUpgrade
+      AllowSameVersionUpgrades="yes"
+      DowngradeErrorMessage="A newer version of Pelta CBR is already installed."
+    />
     <MediaTemplate EmbedCab="yes" />
+    <Icon Id="PeltaIcon" SourceFile="$(var.IconPath)" />
+    <Property Id="ARPPRODUCTICON" Value="PeltaIcon" />
 
     <StandardDirectory Id="LocalAppDataFolder">
       <Directory Id="INSTALLFOLDER" Name="Pelta CBR" />
@@ -31,6 +36,7 @@
           Description="Fast, private graphic novel reader"
           Target="[INSTALLFOLDER]pelta-desktop.exe"
           WorkingDirectory="INSTALLFOLDER"
+          Icon="PeltaIcon"
         />
         <RemoveFolder Id="CleanUpShortCut" On="uninstall" />
         <RegistryValue

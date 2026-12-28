@@ -164,6 +164,10 @@ pub(crate) fn rename_comic_file(
     if candidate == src {
         return Ok((src_rel, src));
     }
+    if is_case_only_rename(&src, &candidate) && rename_case_only(&src, &candidate)? {
+        let new_rel = path_to_rel(root_dir, &candidate)?;
+        return Ok((new_rel, candidate));
+    }
     let dest = unique_dest_path(parent, std::ffi::OsStr::new(&new_file_name))?;
     fs::rename(&src, &dest)?;
     let new_rel = path_to_rel(root_dir, &dest)?;
@@ -198,6 +202,10 @@ pub(crate) fn rename_folder_dir(
     ensure_inside_root(root_dir, &dest)?;
     if dest == src {
         return Ok((src_rel, src));
+    }
+    if is_case_only_rename(&src, &dest) && rename_case_only(&src, &dest)? {
+        let new_rel = path_to_rel(root_dir, &dest)?;
+        return Ok((new_rel, dest));
     }
     if dest.exists() {
         return Err(LibraryError::InvalidName(format!(
@@ -351,18 +359,83 @@ fn ensure_inside_root(root_dir: &Path, candidate: &Path) -> Result<(), LibraryEr
     Err(LibraryError::PathTraversal(candidate.display().to_string()))
 }
 
+/// Reserved Windows DOS device names (case-insensitive, with or without extension).
+const WINDOWS_RESERVED_NAMES: &[&str] = &[
+    "CON", "PRN", "AUX", "NUL", "COM1", "COM2", "COM3", "COM4", "COM5", "COM6", "COM7", "COM8",
+    "COM9", "LPT1", "LPT2", "LPT3", "LPT4", "LPT5", "LPT6", "LPT7", "LPT8", "LPT9",
+];
+
 fn validate_folder_name(name: &str) -> Result<(), LibraryError> {
     let trimmed = name.trim();
     if trimmed.is_empty()
         || trimmed == "."
         || trimmed == ".."
-        || trimmed.contains('/')
-        || trimmed.contains('\\')
-        || trimmed.contains('\0')
+        || trimmed.ends_with('.')
+        || trimmed.chars().any(|c| {
+            c.is_control() || matches!(c, '/' | '\\' | '<' | '>' | ':' | '"' | '|' | '?' | '*')
+        })
+    {
+        return Err(LibraryError::InvalidName(name.to_owned()));
+    }
+    let stem = trimmed.split('.').next().unwrap_or(trimmed);
+    if WINDOWS_RESERVED_NAMES
+        .iter()
+        .any(|reserved| stem.eq_ignore_ascii_case(reserved))
     {
         return Err(LibraryError::InvalidName(name.to_owned()));
     }
     Ok(())
+}
+
+fn is_case_only_rename(src: &Path, dest: &Path) -> bool {
+    if src.parent() != dest.parent() {
+        return false;
+    }
+    let (Some(src_name), Some(dest_name)) = (src.file_name(), dest.file_name()) else {
+        return false;
+    };
+    if src_name == dest_name {
+        return false;
+    }
+    src_name.to_string_lossy().to_lowercase() == dest_name.to_string_lossy().to_lowercase()
+}
+
+/// Safely perform a case-only rename on both case-insensitive (Windows/macOS) and
+/// case-sensitive (Linux) filesystems.
+///
+/// Returns `Ok(true)` if the rename completed, or `Ok(false)` if `dest` is a
+/// distinct existing entry on a case-sensitive filesystem (leaving `src` intact).
+fn rename_case_only(src: &Path, dest: &Path) -> Result<bool, LibraryError> {
+    if !dest.exists() {
+        fs::rename(src, dest)?;
+        return Ok(true);
+    }
+    let parent = src
+        .parent()
+        .ok_or_else(|| LibraryError::InvalidName(src.display().to_string()))?;
+    let mut temp = None;
+    for attempt in 0_u32..1_000 {
+        let candidate = parent.join(format!(
+            ".pelta-rename-{}-{attempt}",
+            std::process::id()
+        ));
+        if !candidate.exists() {
+            temp = Some(candidate);
+            break;
+        }
+    }
+    let temp = temp.ok_or_else(|| LibraryError::InvalidName("rename temp collision".to_owned()))?;
+    fs::rename(src, &temp)?;
+    if dest.exists() {
+        // Distinct entry still exists on a case-sensitive filesystem; roll back.
+        let _ = fs::rename(&temp, src);
+        return Ok(false);
+    }
+    if let Err(err) = fs::rename(&temp, dest) {
+        let _ = fs::rename(&temp, src);
+        return Err(err.into());
+    }
+    Ok(true)
 }
 
 fn unique_dest_path(dir: &Path, file_name: &std::ffi::OsStr) -> Result<PathBuf, LibraryError> {
@@ -427,6 +500,47 @@ mod tests {
             dest.file_name().and_then(|s| s.to_str()),
             Some("book (2).cbz")
         );
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn rejects_windows_illegal_and_reserved_names() {
+        for bad in [
+            "Batman: Year One",
+            "a<b>c",
+            "file?.cbz",
+            "pipe|name",
+            "star*",
+            "quote\"",
+            "trailing.",
+            "CON",
+            "nul",
+            "Com1",
+            "LPT9.txt",
+        ] {
+            let err = validate_folder_name(bad).unwrap_err();
+            assert!(
+                matches!(err, LibraryError::InvalidName(_)),
+                "expected InvalidName for {bad:?}, got {err}"
+            );
+        }
+        validate_folder_name("Batman - Year One").expect("valid name");
+    }
+
+    #[test]
+    fn case_only_rename_changes_casing_without_collision_suffix() {
+        let dir = temp_dir();
+        fs::write(dir.join("batman.cbz"), b"one").expect("write");
+        let (rel, dest) = rename_comic_file(&dir, "batman.cbz", "Batman").expect("rename file");
+        assert_eq!(rel, "Batman.cbz");
+        assert!(dest.is_file(), "renamed file should exist");
+
+        fs::create_dir(dir.join("marvel")).expect("mkdir");
+        let (folder_rel, folder_dest) =
+            rename_folder_dir(&dir, "marvel", "Marvel").expect("rename folder");
+        assert_eq!(folder_rel, "Marvel");
+        assert!(folder_dest.is_dir(), "renamed folder should exist");
+
         let _ = fs::remove_dir_all(&dir);
     }
 }

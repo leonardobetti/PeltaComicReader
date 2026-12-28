@@ -3,6 +3,7 @@
 use std::fs::{self, File};
 use std::io::BufWriter;
 use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicU64, Ordering};
 
 use image::codecs::jpeg::JpegEncoder;
 use image::imageops::FilterType;
@@ -17,6 +18,8 @@ use super::LibraryError;
 pub const THUMB_MAX_WIDTH: u32 = 360;
 
 const JPEG_QUALITY: u8 = 82;
+
+static THUMB_TMP_SEQ: AtomicU64 = AtomicU64::new(0);
 
 /// On-disk JPEG thumbnail cache.
 #[derive(Debug, Clone)]
@@ -72,7 +75,10 @@ impl ThumbnailCache {
 
         let rgb = image::DynamicImage::ImageRgba8(thumb).to_rgb8();
         let dest = self.dir.join(format!("{key}.jpg"));
-        let tmp = self.dir.join(format!("{key}.jpg.tmp"));
+        let seq = THUMB_TMP_SEQ.fetch_add(1, Ordering::Relaxed);
+        let tmp = self
+            .dir
+            .join(format!("{key}.{}.{seq}.jpg.tmp", std::process::id()));
         {
             let file = File::create(&tmp)?;
             let mut writer = BufWriter::new(file);

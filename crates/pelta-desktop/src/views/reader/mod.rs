@@ -319,6 +319,8 @@ pub(crate) struct ReaderSession {
     pub(crate) drag: Option<PanDrag>,
     /// Active single-finger horizontal touch swipe, if any.
     pub(crate) touch_swipe: Option<TouchSwipe>,
+    /// Pixel-scroll accumulator and cooldown for trackpad / precision touchpad turns.
+    pub(crate) scroll_turn: ScrollTurnState,
     /// Generation token so stale background jobs are ignored.
     pub(crate) generation: u64,
     /// Token so a slower earlier page reload cannot overwrite a later turn.
@@ -364,6 +366,7 @@ impl ReaderSession {
             scale_factor: 1.0,
             drag: None,
             touch_swipe: None,
+            scroll_turn: ScrollTurnState::default(),
             generation,
             reload_generation: 0,
             prefetch_generation: 0,
@@ -1588,7 +1591,66 @@ fn touch_swipe_visual_offset(raw_dx: f32, viewport_w: f32, boundary: SwipeBounda
     }
 }
 
-/// Apply a scroll event: touchscreen swipes/pans, or pointer Ctrl+wheel zoom / pan / page turn.
+/// Accumulated logical pixels required for one trackpad / precision touchpad page turn.
+const PIXEL_SCROLL_THRESHOLD: f32 = 48.0;
+
+/// Cooldown after a pixel-scroll page turn so OS momentum/inertia ticks do not skip pages.
+const PIXEL_SCROLL_COOLDOWN: Duration = Duration::from_millis(280);
+
+/// Pause duration after which partial pixel-scroll accumulation resets.
+const PIXEL_SCROLL_IDLE_RESET: Duration = Duration::from_millis(200);
+
+/// Pixel-scroll accumulator and cooldown for trackpad / precision touchpad page turns.
+#[derive(Debug, Default)]
+pub(crate) struct ScrollTurnState {
+    accumulated_y: f32,
+    last_turn_at: Option<Instant>,
+    last_event_at: Option<Instant>,
+}
+
+impl ScrollTurnState {
+    /// Feed one `ScrollDelta::Pixels` tick and return `+1` (next), `-1` (prev), or `0`.
+    pub(crate) fn push_pixel_delta(&mut self, dy: f32, phase: TouchPhase, now: Instant) -> i8 {
+        if matches!(phase, TouchPhase::Ended | TouchPhase::Cancelled) {
+            self.accumulated_y = 0.0;
+            return 0;
+        }
+        if self
+            .last_event_at
+            .is_some_and(|prev| now.duration_since(prev) >= PIXEL_SCROLL_IDLE_RESET)
+        {
+            self.accumulated_y = 0.0;
+        }
+        self.last_event_at = Some(now);
+
+        if self
+            .last_turn_at
+            .is_some_and(|prev| now.duration_since(prev) < PIXEL_SCROLL_COOLDOWN)
+        {
+            return 0;
+        }
+        if dy == 0.0 {
+            return 0;
+        }
+        if (self.accumulated_y > 0.0 && dy < 0.0) || (self.accumulated_y < 0.0 && dy > 0.0) {
+            self.accumulated_y = 0.0;
+        }
+        self.accumulated_y += dy;
+        if self.accumulated_y <= -PIXEL_SCROLL_THRESHOLD {
+            self.accumulated_y = 0.0;
+            self.last_turn_at = Some(now);
+            1
+        } else if self.accumulated_y >= PIXEL_SCROLL_THRESHOLD {
+            self.accumulated_y = 0.0;
+            self.last_turn_at = Some(now);
+            -1
+        } else {
+            0
+        }
+    }
+}
+
+/// Apply a scroll event: touchscreen swipes/pans, or pointer Ctrl/Cmd+wheel zoom / pan / page turn.
 pub(crate) fn handle_scroll(
     app: &mut PeltaApp,
     event: &ScrollEvent,
@@ -1602,12 +1664,15 @@ pub(crate) fn handle_scroll(
 
     let delta = event.delta.pixel_delta(px(16.0));
     let dy = f32::from(delta.y);
-    if event.modifiers.control {
+    if event.modifiers.control || event.modifiers.platform {
+        if dy.abs() < 0.1 {
+            return;
+        }
         let step = if dy > 0.0 { ZOOM_STEP } else { -ZOOM_STEP };
         app.reader_zoom_by(step, cx);
         return;
     }
-    let Some(session) = app.reader.as_ref() else {
+    let Some(session) = app.reader.as_mut() else {
         return;
     };
     if session.state.zoom > ZOOM_DEFAULT {
@@ -1615,11 +1680,23 @@ pub(crate) fn handle_scroll(
         return;
     }
     match event.delta {
-        ScrollDelta::Lines(point) if point.y.abs() < 0.1 => {}
-        _ => {
+        ScrollDelta::Lines(point) => {
+            if point.y.abs() < 0.1 {
+                return;
+            }
             if dy < 0.0 {
                 app.reader_next(cx);
             } else if dy > 0.0 {
+                app.reader_prev(cx);
+            }
+        }
+        ScrollDelta::Pixels(_) => {
+            let step = session
+                .scroll_turn
+                .push_pixel_delta(dy, event.touch_phase, Instant::now());
+            if step > 0 {
+                app.reader_next(cx);
+            } else if step < 0 {
                 app.reader_prev(cx);
             }
         }
@@ -1948,6 +2025,33 @@ mod tests {
             swipe_boundary(-200.0, LTR, None, Some(1)),
         );
         assert!((at_start_next + 200.0).abs() < f32::EPSILON);
+    }
+
+    #[test]
+    fn pixel_scroll_accumulates_and_absorbs_momentum_inertia() {
+        let mut state = ScrollTurnState::default();
+        let t0 = Instant::now();
+        // Small trackpad ticks below threshold do not turn the page.
+        assert_eq!(state.push_pixel_delta(-16.0, TouchPhase::Moved, t0), 0);
+        assert_eq!(
+            state.push_pixel_delta(-16.0, TouchPhase::Moved, t0 + Duration::from_millis(8)),
+            0
+        );
+        // Crossing the threshold triggers exactly one forward turn.
+        assert_eq!(
+            state.push_pixel_delta(-20.0, TouchPhase::Moved, t0 + Duration::from_millis(16)),
+            1
+        );
+        // Subsequent momentum ticks during cooldown are absorbed.
+        assert_eq!(
+            state.push_pixel_delta(-80.0, TouchPhase::Moved, t0 + Duration::from_millis(100)),
+            0
+        );
+        // After cooldown elapses, a reverse gesture turns backward.
+        assert_eq!(
+            state.push_pixel_delta(60.0, TouchPhase::Moved, t0 + Duration::from_millis(350)),
+            -1
+        );
     }
 
     #[test]
