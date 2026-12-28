@@ -1,10 +1,84 @@
 # Pelta Comic Reader
 
-> **v0.2 branch:** `feat/v0.2-gpui-library` is the transition to a unified Rust workspace, a native GPUI desktop app, and a Comic Library. `apps/tauri` is retired on this branch. The browser reader and landing site are unchanged.
+Pelta is a fast, private graphic novel and comic reader built to get out of the way and let you read. Its focus is speed, crisp page rendering, and a quiet interface with no accounts, no cloud sync, and no telemetry — fully offline and zombie-apocalypse proof.
 
-## Desktop app (v0.2)
+It reads **CBZ**, **CBR** (RAR3 & RAR5), **CBT**, and **PDF** comics natively across **Linux**, **macOS**, **Windows**, and **Android**, backed by a single shared Rust core (`pelta-core`), plus a standalone zero-install browser reader.
 
-The native Linux app is `pelta-desktop`, a Wayland-only GPUI reader. Build and run it from the repo root:
+### Why it exists
+
+Someone handed me an old Surface they were not using. I put Fedora on it, then looked for something that would open `.cbr` / `.cbz` files well. There was not much that fitted, so I started building my own.
+
+---
+
+## Features
+
+- **Formats:** `.cbz` / `.zip`, `.cbr` / `.rar` (RAR3 and RAR5 via vendored UnRAR), `.cbt` / `.tar`, and native `.pdf` (via `hayro`), detected by magic bytes so misnamed archives still open.
+- **Local Comic Library:** Point Pelta at a folder on disk to browse nested folder stacks and loose issues, indexed in SQLite with `ComicInfo.xml` metadata, cover thumbnail caching, search, filters, Continue Reading, and safe file operations (copy-in, create folder, move, rename, system Trash). You can also open any standalone comic directly via CLI or drag-and-drop.
+- **Crisp image pipeline:** HiDPI physical-pixel rendering, Lanczos3 and Mitchell scaling (`fast_image_resize`), automatic contrast / levels and CLAHE enhancement for aged paper and faded ink, and automatic page-border matte colour matching.
+- **Reading experience:** Single-page and two-page spread modes (with automatic wide-splash detection), left-to-right and right-to-left (manga) reading directions, speculative page prefetching, hot-zone auto-hiding HUD, customisable keyboard shortcuts (native `⌘` on macOS, `Ctrl` on Linux/Windows), trackpad/touchpad/touchscreen swipe gestures, zoom and pan, and fullscreen.
+- **Themes & languages:** Light Paper, Dark OLED, and System appearance with custom accent colours, translated into 8 languages (English, Português, Español, Français, Italiano, Русский, 中文, 日本語).
+- **Private & offline:** No accounts, no tracking, no background sync. Everything lives locally on your machine.
+
+---
+
+## Tech stack
+
+- **Core engine (`crates/pelta-core`):** Rust — archive decoding (`zip`, `tar`, `unrar-ng`, `hayro`), image processing (`image`, `zune-jpeg`, `fast_image_resize`), `ComicInfo.xml` parsing (`quick-xml`), BLAKE3 fingerprinting, and SQLite library storage (`rusqlite`).
+- **Desktop app (`crates/pelta-desktop`):** Rust + [GPUI](https://www.gpui.rs/) (`gpui` 0.3 + `gpui-kit`) — GPU-accelerated native desktop app for:
+  - **Linux** (`x86_64` AppImage, Wayland + X11, including Wayland `wl_touch` gestures)
+  - **macOS** (Apple Silicon `arm64` & Intel `x86_64` `.dmg`, native menu bar and `⌘` shortcuts)
+  - **Windows** (`x86_64` `.msi` installer built with WiX v4)
+- **Android app (`apps/mobile` + `crates/pelta-mobile-ffi`):** Expo / React Native calling `pelta-core` over JNI (`arm64-v8a` APK) with 120fps touch gestures, pinch-zoom, and webtoon mode.
+- **Landing site (`apps/site`):** [Astro](https://astro.build/) + Tailwind CSS, deployed to GitHub Pages.
+- **Browser reader (`apps/web`):** Standalone web reader for zero-install reading in the browser.
+
+> **Previous v0.1 release:** The earlier v0.1 codebase (Tauri desktop + Next.js site hosted at [peltacbr.vercel.app](https://peltacbr.vercel.app)) is preserved on the `legacy/v0.1` branch. The standalone Linux GTK 4 + libadwaita Flatpak app also continues in its own repository, [leonardobetti/pelta-cbr-linux](https://github.com/leonardobetti/pelta-cbr-linux).
+
+---
+
+## Structure
+
+This is a Cargo + Bun monorepo:
+
+```text
+/
+├── crates/
+│   ├── pelta-core/        # Shared Rust engine: archives, PDF, image pipeline, SQLite library
+│   ├── pelta-desktop/     # Native GPUI desktop app (Linux, macOS, Windows)
+│   └── pelta-mobile-ffi/  # JNI bridge exposing pelta-core to Android
+├── apps/
+│   ├── mobile/            # Expo / React Native Android app
+│   ├── site/              # Astro + Tailwind CSS landing page (GitHub Pages)
+│   └── web/               # Browser comic reader
+├── packaging/
+│   ├── linux/             # AppRun, .desktop entry, icons
+│   ├── macos/             # 1024px PNG source for .icns bundle generation
+│   └── windows/           # WiX v4 pelta.wxs installer, pelta.ico, pelta.rc
+├── patches/
+│   └── gpui_platform_linux/ # Wayland wl_touch patch for GPUI on Linux
+├── scripts/               # AppImage, Android APK, and local CI scripts
+├── tests/fixtures/        # Archive and auto-matte test fixtures
+├── Cargo.toml             # Root Rust workspace
+└── package.json           # Root Bun workspace config
+```
+
+---
+
+## Prerequisites
+
+- [Rust](https://rustup.rs/) 1.92 or newer (plus a C++ toolchain for vendored UnRAR)
+- [Bun](https://bun.sh/) (for the landing site, browser reader, and mobile app)
+- **Linux desktop build deps (Ubuntu/Debian):** `build-essential g++ pkg-config libwayland-dev libxkbcommon-dev libxkbcommon-x11-dev libfontconfig1-dev libvulkan-dev libfreetype6-dev`
+- **Windows installer:** [.NET SDK + WiX v4](https://wixtoolset.org/) (`dotnet tool install --global wix --version 4.0.5`)
+- **Android APK:** Android SDK, NDK `27.3.13750724`, Java 17, and `cargo-ndk`
+
+---
+
+## Build & develop
+
+### Desktop app (`pelta-desktop`)
+
+Build and run natively on Linux, macOS, or Windows:
 
 ```bash
 cargo build --release -p pelta-desktop
@@ -12,170 +86,83 @@ cargo build --release -p pelta-desktop
 ./target/release/pelta-desktop path/to/comic.cbz
 ```
 
-Pack a Linux `x86_64` AppImage:
+Pack a portable Linux `x86_64` AppImage (build on Ubuntu 22.04 / glibc 2.35 for broad distro compatibility):
 
 ```bash
 bash scripts/build-appimage.sh
-chmod +x dist/PeltaComicReader-0.2.0-x86_64.AppImage
-./dist/PeltaComicReader-0.2.0-x86_64.AppImage
+chmod +x dist/PeltaComicReader-*-x86_64.AppImage
+./dist/PeltaComicReader-*-x86_64.AppImage
 ```
 
-The AppImage bundles only `pelta-desktop`, the desktop file, `AppRun`, and icons. It uses the host copies of glibc, Wayland, the Vulkan loader, Mesa/GPU drivers, and fontconfig. The machine that runs it needs:
-
-- a Wayland compositor
-- a Vulkan loader and GPU ICD
-- `fontconfig`
-- `libxkbcommon`
-- `xdg-desktop-portal` for native file pickers
-
-If FUSE is unavailable:
+If FUSE is unavailable on the host:
 
 ```bash
-APPIMAGE_EXTRACT_AND_RUN=1 ./dist/PeltaComicReader-0.2.0-x86_64.AppImage
+APPIMAGE_EXTRACT_AND_RUN=1 ./dist/PeltaComicReader-*-x86_64.AppImage
 ```
 
-Build the AppImage on Ubuntu 22.04 or another glibc 2.35 host when you need a portable binary. A newer build host raises the minimum glibc of the resulting AppImage.
+### Android app (`apps/mobile`)
 
-## Android app (v0.2)
-
-The Android app lives in `apps/mobile` (Expo / React Native + `pelta-core`). Build a local sideload APK from the repo root. This needs `ANDROID_HOME`, NDK `27.3.13750724`, Java 17, and `cargo-ndk`:
+Build a local sideload APK (`arm64-v8a`):
 
 ```bash
 bash scripts/build-android-apk.sh
-adb install -r dist/PeltaComicReader-0.2.0-android.apk
+adb install -r dist/PeltaComicReader-*-android.apk
 ```
 
-Pass `--clean` to regenerate `apps/mobile/android` before Gradle. The release APK is signed with the Android debug keystore so `adb install` works for local testing.
+Pass `--clean` to regenerate `apps/mobile/android` before Gradle.
 
-Pelta is a comic reader for people who want to open a file and read. Its emphasis is on speed, a small surface area also staying out of the way. There is no library, no sync, and no account. Pelta does not keep a catalogue of your comics — on the contrary, each file opens on its own, and the only thing retained is how far you got, and only until you close the file.
+### Landing site & browser reader
 
-It reads CBR, CBZ, CBT, and PDF comics on a native desktop app (macOS, Windows), as a Linux Flatpak (GNOME / Wayland), or in the browser with no installation.
-
-Desktop uses Tauri on macOS and Windows. The Linux app is a native GTK 4 + libadwaita Flatpak developed in its own public repository, [leonardobetti/pelta-cbr-linux](https://github.com/leonardobetti/pelta-cbr-linux).
-
-The former Capacitor Android app was extracted to [leonardobetti/pelta-cbr-android](https://github.com/leonardobetti/pelta-cbr-android), where it is frozen. Android will return in Pelta v2.0.
-
-This is a beta release. The reading experience is usable day to day, but features and behaviour may still change before a stable version.
-
-### Why it exists
-
-Someone handed me an old Surface they were not using. I put Fedora on it, then looked for something that would open `.cbr` / `.cbz` files well. There was not much that fitted, so I started building my own.
-
-## Features
-
-- Open comics via file dialog or drag-and-drop
-- Formats: `.cbr` / `.rar`, `.cbz` / `.zip`, `.pdf`
-- Smart upscaling so low-resolution scans read more clearly on modern screens
-- Lanczos3 downscaling for oversized pages
-- Automatic contrast and tint correction for yellowed paper and faded ink
-- Page matte matched to each page's border colour
-- Lazy page loading
-- Pinch-zoom, swipe / hotspot page turns, fullscreen
-- Natural sort for archive page order
-- No library or collections — each file opens and reads on its own
-- Fully offline, nothing to sync (zombie-apocalypse proof)
-
-## Structure
-
-This is a Bun + Cargo monorepo. On this branch the desktop Tauri app is retired; the Rust workspace currently holds `crates/pelta-core`.
-
-```
-/
-├── apps/
-│   ├── web/           # Browser reader
-│   └── site/          # Landing page
-├── crates/
-│   └── pelta-core/    # Archive reading, page decoding, image processing
-├── packages/          # Shared code (reserved)
-├── Cargo.toml         # Root Rust workspace
-└── package.json       # Root Bun workspace config
-```
-
-**apps/web (browser reader)**  
-Web-based reader. Drag and drop a comic to read in the browser with no installation.
-
-**apps/site (landing page)**  
-Marketing site built with Next.js, React, Tailwind CSS and Tabler icons, deployed on Vercel at [peltacbr.vercel.app](https://peltacbr.vercel.app). It also serves the one-line installer (`public/install.sh`) and the download links:
-
-- macOS and Windows installers are hosted by the site under `public/download/<version>/`. To ship a new version, add the files there and bump `DESKTOP_VERSION` in `apps/site/lib/downloads.ts`.
-- Linux Flatpak bundles come from the latest [pelta-cbr-linux release](https://github.com/leonardobetti/pelta-cbr-linux/releases); the site picks up new releases within an hour.
-- Stable links such as `/download/pelta-macos-arm64.dmg` or `/download/pelta-linux-x86_64.flatpak` always point at the current build.
-
-## Prerequisites
-
-- [Bun](https://bun.sh/) (required for the web reader and landing site)
-- [Rust](https://rustup.rs/) 1.92 or newer (`pelta-core`; a C++ toolchain is required to build vendored UnRAR)
-
-## Develop
-
-Install dependencies from the root:
+Install JS dependencies from the root:
 
 ```bash
 bun install
 ```
 
-**Browser reader:**
+Run dev servers:
 
 ```bash
-bun run dev:web
+bun run dev:site    # Astro landing site (apps/site)
+bun run dev:web     # Browser reader (apps/web)
 ```
 
-Opens at [http://localhost:3000](http://localhost:3000)
-
-**Landing site:**
+Build static bundles:
 
 ```bash
-bun run dev:site
-```
-
-Opens at [http://localhost:3000](http://localhost:3000), or the next free port if the browser reader is already running.
-
-Build everything:
-
-```bash
+bun run build:site  # → apps/site/dist/
+bun run build:web   # → apps/web/dist/
 bun run build:all
 ```
 
-Or build one app:
+### Tests, lint & formatting
 
 ```bash
-bun run build:web     # → apps/web/dist/
-bun run build:site    # → apps/site/.next/
-cargo test -p pelta-core
-```
-
-Format with [Biome](https://biomejs.dev/) (Prettier is not used):
-
-```bash
-bun run format
+cargo test --workspace
+cargo clippy --workspace --all-targets -- -D warnings
+bun run format      # Biome (Prettier is not used)
 bun run check
 ```
 
-## Local CI
-
-Desktop packaging is **local only** on this branch — GitHub Actions still builds the landing site and lints `install.sh` (`.github/workflows/ci.yml`). Tag pushes no longer run the retired Tauri release job.
-
-On Linux, mirror the full CI locally:
+Mirror local checks in one script:
 
 ```bash
-bash scripts/ci-local.sh                # install + web + site + install.sh lint
-bash scripts/ci-local.sh --rust-check   # also cargo test + clippy for the workspace
+bash scripts/ci-local.sh --rust-check --lint
 ```
 
-It runs `bun install --frozen-lockfile`, the web and site builds and `shellcheck` on the installer. It then prints a PASS/FAIL/SKIP summary and exits non-zero on failure. Optional flags: `--lint` (Biome) and `--rust-check`. Keep the script useful when packaging changes.
+---
+
+## CI & releases
+
+- **`.github/workflows/desktop-ci.yml`:** Runs `cargo test --workspace` and `cargo build --release -p pelta-desktop` across Linux (`ubuntu-22.04` + Clippy), macOS (`macos-15` arm64 & `macos-15-intel` x86_64), and Windows (`windows-latest` + WiX MSI smoke test).
+- **`.github/workflows/release.yml`:** On `v*` tags (or manual dispatch), builds and publishes the Linux AppImage, macOS arm64 & x86_64 DMGs, Windows MSI, Android APK, and `SHA256SUMS.txt` to GitHub Releases.
+- **`.github/workflows/pages.yml`:** Builds `apps/site` and deploys it to GitHub Pages on pushes to `main`.
+
+---
 
 ## Notes
 
-- Pelta is a fork of [Web Comic Reader](https://github.com/afzafri/Web-Comic-Reader) by [Afif Zafri](https://github.com/afzafri), originally a JavaScript web app for the browser.
-- This branch retires the Tauri desktop app and imports `pelta-core` from [pelta-cbr-linux](https://github.com/leonardobetti/pelta-cbr-linux) under MIT. The monorepo still includes a standalone browser reader and a landing site.
-- `packages/` is reserved for shared code (for example reader UI used by both desktop and web).
-
-## Work in progress
-
-- Icon refinement
-- Landing page
-- Android app (Pelta v2.0; see [pelta-cbr-android](https://github.com/leonardobetti/pelta-cbr-android) for the frozen Capacitor version)
-- iOS app
+- Pelta originally started as a fork of [Web Comic Reader](https://github.com/afzafri/Web-Comic-Reader) by [Afif Zafri](https://github.com/afzafri).
+- The frozen Capacitor Android v1 app is archived at [leonardobetti/pelta-cbr-android](https://github.com/leonardobetti/pelta-cbr-android).
 
 ## Contributors
 
@@ -187,4 +174,4 @@ If you find Pelta useful, you can [buy me a coffee on Ko-fi](https://ko-fi.com/l
 
 ## License
 
-[MIT](LICENSE). See [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) for the `pelta-core` relicense note and reserved third-party sections.
+[MIT](LICENSE). See [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) for third-party licensing details.
