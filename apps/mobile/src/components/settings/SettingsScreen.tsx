@@ -32,6 +32,7 @@ import { SettingsHeader } from "./SettingsHeader"
 import { SettingsSection } from "./SettingsSection"
 import { SwatchGroup } from "./SwatchGroup"
 import { SwitchRow } from "./SwitchRow"
+import { ThemeModeCards } from "./ThemeModeCards"
 
 export function SettingsScreen() {
   const router = useRouter()
@@ -245,9 +246,10 @@ export function SettingsScreen() {
 
         <SettingsSection title={translate("settingsAppearanceTitle")} palette={palette}>
           <FieldBlock label={translate("settingsThemeMode")} palette={palette}>
-            <SegmentedControl
+            <ThemeModeCards
               options={THEME_MODE_OPTIONS}
               value={prefs.themeMode}
+              accent={prefs.accent}
               palette={palette}
               labelFor={(option) => translate(option.labelKey)}
               onChange={(themeMode) => {

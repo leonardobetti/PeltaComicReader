@@ -82,8 +82,20 @@ pub(crate) fn palette_for(prefs: &DesktopPrefs, appearance: WindowAppearance) ->
     } else {
         Appearance::Light
     };
+    palette_with_accent(resolved, prefs.accent.rgb())
+}
+
+/// Compute a Light or Dark preview palette using `prefs`'s current accent.
+pub(crate) fn preview_palette(prefs: &DesktopPrefs, mode: ThemeMode) -> ThemePalette {
+    let resolved = match mode {
+        ThemeMode::Dark => Appearance::Dark,
+        ThemeMode::Light | ThemeMode::System => Appearance::Light,
+    };
+    palette_with_accent(resolved, prefs.accent.rgb())
+}
+
+fn palette_with_accent(resolved: Appearance, accent: u32) -> ThemePalette {
     let mut palette = base_palette(resolved);
-    let accent = prefs.accent.rgb();
     palette.accent = accent;
     palette.progress_fill = accent;
     palette.accent_fg = contrasting_ink(accent);
@@ -258,5 +270,20 @@ mod tests {
         assert_eq!(contrasting_ink(0x001d_4ed8), 0x00ff_ffff);
         assert!(relative_luminance(0x00ff_ffff) > 0.179);
         assert!(relative_luminance(0x001d_4ed8) < 0.179);
+    }
+
+    #[test]
+    fn preview_palette_preserves_accent_for_both_modes() {
+        let prefs = DesktopPrefs {
+            theme_mode: ThemeMode::Dark,
+            accent: crate::prefs::AccentColor::Named(crate::prefs::NamedAccent::Coral),
+            ..DesktopPrefs::default()
+        };
+        let light = preview_palette(&prefs, ThemeMode::Light);
+        let dark = preview_palette(&prefs, ThemeMode::Dark);
+        assert_eq!(light.bg, 0x00f6_f5f2);
+        assert_eq!(dark.bg, 0x0005_0507);
+        assert_eq!(light.accent, prefs.accent.rgb());
+        assert_eq!(dark.accent, prefs.accent.rgb());
     }
 }
