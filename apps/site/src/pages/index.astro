@@ -117,7 +117,7 @@ const base = import.meta.env.BASE_URL.replace(/\/$/u, "");
       </div>
     </section>
 
-    <!-- Image Processing with live Auto-Matte toggle -->
+    <!-- Image upscaling -->
     <section
       class="border-hairline-subtle border-t py-20 sm:py-28"
       id="image-engine"
@@ -221,7 +221,78 @@ const base = import.meta.env.BASE_URL.replace(/\/$/u, "");
       </div>
     </section>
 
-    <!-- Zombie-apocalypse proof (image + floating badge left, text block right) -->
+    <!-- Automatic page matte -->
+    <section
+      class="border-hairline-subtle border-t py-20 sm:py-28"
+      id="auto-matte"
+    >
+      <div
+        class="mx-auto grid max-w-6xl items-center gap-12 px-5 sm:px-8 lg:grid-cols-12"
+      >
+        <div class="lg:col-span-6">
+          <h2 class="fluid-h2">Automatic page matte</h2>
+          <p class="text-body mt-4">
+            Pelta CBR samples the edges of each page and extends the detected
+            paper color across the leftover margins of your screen instead of
+            showing harsh black bars. It works on single pages and two-page
+            spreads alike, falling back to your theme background on full-bleed
+            artwork.
+          </p>
+        </div>
+
+        <div class="lg:col-span-6">
+          <div
+            class="border-hairline relative flex aspect-[16/10] w-full items-center justify-center overflow-hidden rounded-xl border select-none"
+            id="matte-stage"
+            style="background-color: #e5ddd4; transition: background-color 240ms ease;"
+          >
+            <img
+              alt="Comic page displayed inside Pelta CBR with automatic page matte matching its paper border"
+              class="pointer-events-none block h-full w-auto max-w-full object-contain"
+              draggable="false"
+              height="1368"
+              loading="lazy"
+              src={`${base}/demo/page-307.webp`}
+              width="940"
+            >
+
+            <span
+              class="pointer-events-none absolute top-3 left-3 inline-flex items-center gap-1.5 rounded bg-black/70 px-2.5 py-1 text-[11px] font-medium text-zinc-200 backdrop-blur-sm"
+            >
+              <span
+                aria-hidden="true"
+                class="h-2.5 w-2.5 rounded-full border border-white/40"
+                id="matte-swatch"
+                style="background-color: #e5ddd4;"
+              ></span>
+              <span id="matte-badge-label">Matte #E5DDD4</span>
+            </span>
+          </div>
+
+          <div
+            class="mt-3 flex flex-wrap items-center justify-between gap-x-4 gap-y-1.5"
+          >
+            <label
+              class="inline-flex cursor-pointer items-center gap-2.5 text-xs select-none"
+              for="matte-toggle"
+            >
+              <input
+                checked
+                class="h-4 w-4 cursor-pointer rounded accent-[var(--accent)]"
+                id="matte-toggle"
+                type="checkbox"
+              >
+              <span class="text-title font-medium">Automatic page matte</span>
+            </label>
+            <p class="text-muted text-xs">
+              Toggle to compare matched paper margins against black bars.
+            </p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Zombie-apocalypse proof (image left, text block right) -->
     <section
       class="border-hairline-subtle border-t py-20 sm:py-28"
       id="offline"
@@ -230,17 +301,7 @@ const base = import.meta.env.BASE_URL.replace(/\/$/u, "");
         class="mx-auto grid max-w-6xl items-center gap-12 px-5 sm:px-8 lg:grid-cols-12"
       >
         <div class="order-2 lg:order-1 lg:col-span-7">
-          <div
-            class="relative mx-auto w-full max-w-[640px] pt-10 pl-6 sm:pt-12 sm:pl-10"
-          >
-            <img
-              alt=""
-              aria-hidden="true"
-              class="pointer-events-none absolute top-0 -left-3 z-10 w-[204px] -rotate-6 sm:-top-2 sm:-left-6 sm:w-[268px]"
-              draggable="false"
-              loading="lazy"
-              src={`${base}/offline-badge.webp`}
-            >
+          <div class="mx-auto w-full max-w-[640px]">
             <img
               alt="Tablet displaying a graphic novel offline during a zombie apocalypse"
               class="w-full"
@@ -392,5 +453,28 @@ const base = import.meta.env.BASE_URL.replace(/\/$/u, "");
 
   compareRange?.addEventListener("input", () => {
     syncCompare(Number(compareRange.value));
+  });
+
+  const matteToggle = document.querySelector<HTMLInputElement>("#matte-toggle");
+  const matteStage = document.querySelector<HTMLElement>("#matte-stage");
+  const matteSwatch = document.querySelector<HTMLElement>("#matte-swatch");
+  const matteBadgeLabel =
+    document.querySelector<HTMLElement>("#matte-badge-label");
+
+  function syncMatte(enabled: boolean) {
+    const color = enabled ? "#e5ddd4" : "#0a0a0a";
+    if (matteStage) {
+      matteStage.style.backgroundColor = color;
+    }
+    if (matteSwatch) {
+      matteSwatch.style.backgroundColor = color;
+    }
+    if (matteBadgeLabel) {
+      matteBadgeLabel.textContent = enabled ? "Matte #E5DDD4" : "Matte off";
+    }
+  }
+
+  matteToggle?.addEventListener("change", () => {
+    syncMatte(matteToggle.checked);
   });
 </script>
