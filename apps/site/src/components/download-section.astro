@@ -2,11 +2,15 @@
 import { DOWNLOADS, RELEASES_PAGE } from "../data/site";
 ---
 
-<section class="border-hairline-subtle border-t py-20 sm:py-28" id="download">
+<section
+  class="deferred-section border-hairline-subtle border-t py-20 sm:py-28"
+  id="download"
+>
   <div class="mx-auto max-w-6xl px-5 sm:px-8">
     <div class="max-w-2xl">
-      <h2 class="fluid-h2">Pick your screen</h2>
-      <p class="text-body mt-3">
+      <p class="section-kicker">06 · Downloads</p>
+      <h2 class="fluid-h2 mt-1">Pick your screen</h2>
+      <p class="text-body mt-2">
         Every version is built for the screen it runs on, powered by the same
         Rust core. Choose yours and the download is right there.
       </p>
@@ -14,11 +18,18 @@ import { DOWNLOADS, RELEASES_PAGE } from "../data/site";
 
     <!-- Nuvio-style segmented pill switcher -->
     <div
+      aria-label="Download platforms"
       class="border-hairline bg-surface-elevated mt-8 inline-flex flex-wrap items-center gap-1 rounded-[16px] border p-1.5 shadow-[0_8px_24px_-12px_rgba(10,10,14,0.18)]"
+      role="tablist"
     >
       <button
+        aria-controls="dl-panel-linux"
+        aria-selected="true"
         class="dl-tab inline-flex cursor-pointer items-center gap-2 rounded-[11px] px-4 py-2 text-sm font-medium transition-colors"
         data-dl-tab="linux"
+        id="dl-tab-linux"
+        role="tab"
+        tabindex="0"
         type="button"
       >
         <svg
@@ -36,8 +47,13 @@ import { DOWNLOADS, RELEASES_PAGE } from "../data/site";
       </button>
 
       <button
+        aria-controls="dl-panel-macos"
+        aria-selected="false"
         class="dl-tab inline-flex cursor-pointer items-center gap-2 rounded-[11px] px-4 py-2 text-sm font-medium transition-colors"
         data-dl-tab="macos"
+        id="dl-tab-macos"
+        role="tab"
+        tabindex="-1"
         type="button"
       >
         <svg
@@ -54,8 +70,13 @@ import { DOWNLOADS, RELEASES_PAGE } from "../data/site";
       </button>
 
       <button
+        aria-controls="dl-panel-windows"
+        aria-selected="false"
         class="dl-tab inline-flex cursor-pointer items-center gap-2 rounded-[11px] px-4 py-2 text-sm font-medium transition-colors"
         data-dl-tab="windows"
+        id="dl-tab-windows"
+        role="tab"
+        tabindex="-1"
         type="button"
       >
         <svg
@@ -72,8 +93,13 @@ import { DOWNLOADS, RELEASES_PAGE } from "../data/site";
       </button>
 
       <button
+        aria-controls="dl-panel-android"
+        aria-selected="false"
         class="dl-tab inline-flex cursor-pointer items-center gap-2 rounded-[11px] px-4 py-2 text-sm font-medium transition-colors"
         data-dl-tab="android"
+        id="dl-tab-android"
+        role="tab"
+        tabindex="-1"
         type="button"
       >
         <svg
@@ -98,8 +124,11 @@ import { DOWNLOADS, RELEASES_PAGE } from "../data/site";
     >
       <!-- Linux Banner -->
       <div
+        aria-labelledby="dl-tab-linux"
         class="dl-panel grid items-center gap-8 md:grid-cols-12"
         data-dl-panel="linux"
+        id="dl-panel-linux"
+        role="tabpanel"
       >
         <div class="md:col-span-7">
           <h3
@@ -160,8 +189,11 @@ import { DOWNLOADS, RELEASES_PAGE } from "../data/site";
 
       <!-- macOS Banner -->
       <div
+        aria-labelledby="dl-tab-macos"
         class="dl-panel grid hidden items-center gap-8 md:grid-cols-12"
         data-dl-panel="macos"
+        id="dl-panel-macos"
+        role="tabpanel"
       >
         <div class="md:col-span-7">
           <h3
@@ -227,8 +259,11 @@ import { DOWNLOADS, RELEASES_PAGE } from "../data/site";
 
       <!-- Windows Banner -->
       <div
+        aria-labelledby="dl-tab-windows"
         class="dl-panel grid hidden items-center gap-8 md:grid-cols-12"
         data-dl-panel="windows"
+        id="dl-panel-windows"
+        role="tabpanel"
       >
         <div class="md:col-span-7">
           <h3
@@ -288,8 +323,11 @@ import { DOWNLOADS, RELEASES_PAGE } from "../data/site";
 
       <!-- Android Banner -->
       <div
+        aria-labelledby="dl-tab-android"
         class="dl-panel grid hidden items-center gap-8 md:grid-cols-12"
         data-dl-panel="android"
+        id="dl-panel-android"
+        role="tabpanel"
       >
         <div class="md:col-span-7">
           <h3
@@ -766,6 +804,7 @@ import { DOWNLOADS, RELEASES_PAGE } from "../data/site";
     for (const tab of tabs) {
       const active = tab.dataset.dlTab === target;
       tab.setAttribute("aria-selected", String(active));
+      tab.tabIndex = active ? 0 : -1;
       if (active) {
         tab.style.backgroundColor = "var(--title)";
         tab.style.color = "var(--bg)";
@@ -782,10 +821,30 @@ import { DOWNLOADS, RELEASES_PAGE } from "../data/site";
     }
   }
 
-  for (const tab of tabs) {
+  for (const [index, tab] of tabs.entries()) {
     tab.addEventListener("click", () => {
       if (tab.dataset.dlTab) {
         selectTab(tab.dataset.dlTab);
+      }
+    });
+    tab.addEventListener("keydown", (event) => {
+      let nextIndex = -1;
+      if (event.key === "ArrowRight") {
+        nextIndex = (index + 1) % tabs.length;
+      } else if (event.key === "ArrowLeft") {
+        nextIndex = (index - 1 + tabs.length) % tabs.length;
+      } else if (event.key === "Home") {
+        nextIndex = 0;
+      } else if (event.key === "End") {
+        nextIndex = tabs.length - 1;
+      }
+      if (nextIndex !== -1) {
+        event.preventDefault();
+        const nextTab = tabs[nextIndex];
+        if (nextTab?.dataset.dlTab) {
+          selectTab(nextTab.dataset.dlTab);
+          nextTab.focus();
+        }
       }
     });
   }

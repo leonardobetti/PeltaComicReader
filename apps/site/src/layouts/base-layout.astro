@@ -20,6 +20,7 @@ const canonicalUrl = new URL(Astro.url.pathname, Astro.site).toString();
   <head>
     <meta charset="utf-8">
     <meta content="width=device-width, initial-scale=1" name="viewport">
+    <meta content="light dark" name="color-scheme">
     <title>{title}</title>
     <meta content={description} name="description">
     <link href={canonicalUrl} rel="canonical">
@@ -41,15 +42,22 @@ const canonicalUrl = new URL(Astro.url.pathname, Astro.site).toString();
     <meta content={description} name="twitter:description">
     <script is:inline>
       (() => {
+        const setTheme = (theme) => {
+          document.documentElement.dataset.theme = theme;
+          const meta = document.querySelector('meta[name="color-scheme"]');
+          if (meta) {
+            meta.setAttribute("content", theme);
+          }
+        };
         try {
           const saved = localStorage.getItem("pelta-site-theme");
           if (saved === "dark" || saved === "light") {
-            document.documentElement.dataset.theme = saved;
+            setTheme(saved);
           } else {
-            document.documentElement.dataset.theme = "light";
+            setTheme("light");
           }
         } catch {
-          document.documentElement.dataset.theme = "light";
+          setTheme("light");
         }
       })();
     </script>

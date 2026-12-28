@@ -24,7 +24,9 @@
   --accent-hover: #172554;
   --accent-text: #1d4ed8;
   --accent-fg: #ffffff;
+  --kicker: #b91c1c;
   --pill-bg: #f1f0ec;
+  color-scheme: light;
 }
 
 :root[data-theme="dark"] {
@@ -41,7 +43,9 @@
   --accent-hover: #2563eb;
   --accent-text: #60a5fa;
   --accent-fg: #ffffff;
+  --kicker: #60a5fa;
   --pill-bg: #16161b;
+  color-scheme: dark;
 }
 
 @theme inline {
@@ -73,6 +77,12 @@
     text-rendering: optimizeLegibility;
   }
 
+  @supports (accent-color: auto) {
+    html {
+      accent-color: var(--accent);
+    }
+  }
+
   body {
     font-size: clamp(0.95rem, 0.9rem + 0.2vw, 1.04rem);
     line-height: 1.65;
@@ -92,6 +102,22 @@
       "Overused Grotesk", -apple-system, BlinkMacSystemFont, sans-serif;
     color: var(--title);
     letter-spacing: -0.03em;
+  }
+
+  @supports (text-wrap: balance) {
+    h1,
+    h2,
+    h3,
+    h4,
+    .font-display {
+      text-wrap: balance;
+    }
+  }
+
+  @supports (text-wrap: pretty) {
+    p {
+      text-wrap: pretty;
+    }
   }
 }
 
@@ -116,6 +142,15 @@
 .fluid-lead {
   font-size: clamp(1.04rem, 0.96rem + 0.35vw, 1.22rem);
   line-height: 1.55;
+}
+
+.section-kicker {
+  font-size: 0.7rem;
+  font-weight: 600;
+  line-height: 1.2;
+  color: var(--kicker);
+  text-transform: uppercase;
+  letter-spacing: 0.11em;
 }
 
 .btn-primary {
@@ -157,6 +192,13 @@
   .btn-primary:hover,
   .btn-primary:focus-visible {
     background-color: var(--accent-hover);
+  }
+}
+
+@supports (content-visibility: auto) {
+  .deferred-section {
+    contain-intrinsic-size: auto none auto 520px;
+    content-visibility: auto;
   }
 }
 

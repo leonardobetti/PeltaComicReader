@@ -105,6 +105,8 @@
     const next =
       document.documentElement.dataset.theme === "dark" ? "light" : "dark";
     document.documentElement.dataset.theme = next;
+    const schemeMeta = document.querySelector('meta[name="color-scheme"]');
+    schemeMeta?.setAttribute("content", next);
     try {
       localStorage.setItem("pelta-site-theme", next);
     } catch {

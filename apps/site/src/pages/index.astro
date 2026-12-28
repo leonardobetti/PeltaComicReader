@@ -28,7 +28,7 @@ const base = import.meta.env.BASE_URL.replace(/\/$/u, "");
             An open-source comic reader built for speed
           </h1>
 
-          <p class="text-body mt-4">
+          <p class="text-body mt-2.5">
             Pelta CBR is a comic reader made with Rust, with image processing
             built in. Drag a CBR, CBZ or PDF into the window and it opens.
             Lettering stays sharp and pages are scaled to your screen.
@@ -79,14 +79,15 @@ const base = import.meta.env.BASE_URL.replace(/\/$/u, "");
         class="mx-auto grid max-w-6xl items-center gap-12 px-5 sm:px-8 lg:grid-cols-12"
       >
         <div class="lg:col-span-6">
-          <h2 class="fluid-h2">Image upscaling</h2>
-          <p class="text-body mt-4">
+          <p class="section-kicker">01 · Resampling Engine</p>
+          <h2 class="fluid-h2 mt-1">Image upscaling</h2>
+          <p class="text-body mt-2">
             Pelta CBR scales every page to your screen's physical pixel density
             using Lanczos3 resampling by default, keeping ink lines and
             lettering sharp on HiDPI displays. You can switch to
             Mitchell-Netravali or raw pixel scaling any time.
           </p>
-          <p class="text-body mt-4">
+          <p class="text-body mt-2.5">
             For faded scans, turn on auto-levels or local contrast.
           </p>
         </div>
@@ -182,8 +183,9 @@ const base = import.meta.env.BASE_URL.replace(/\/$/u, "");
         class="mx-auto grid max-w-6xl items-center gap-12 px-5 sm:px-8 lg:grid-cols-12"
       >
         <div class="lg:col-span-6">
-          <h2 class="fluid-h2">Automatic page matte</h2>
-          <p class="text-body mt-4">
+          <p class="section-kicker">02 · Adaptive Margins</p>
+          <h2 class="fluid-h2 mt-1">Automatic page matte</h2>
+          <p class="text-body mt-2">
             Pelta CBR samples the edges of each page and extends the detected
             paper colour across the leftover margins of your screen instead of
             showing harsh black bars. It works on single pages and two-page
@@ -221,9 +223,7 @@ const base = import.meta.env.BASE_URL.replace(/\/$/u, "");
             </span>
           </div>
 
-          <div
-            class="mt-3 flex flex-wrap items-center justify-between gap-x-4 gap-y-1.5"
-          >
+          <div class="mt-3">
             <label
               class="inline-flex cursor-pointer items-center gap-2.5 text-xs select-none"
               for="matte-toggle"
@@ -236,9 +236,6 @@ const base = import.meta.env.BASE_URL.replace(/\/$/u, "");
               >
               <span class="text-title font-medium">Automatic page matte</span>
             </label>
-            <p class="text-muted text-xs">
-              Toggle to compare matched paper margins against black bars.
-            </p>
           </div>
         </div>
       </div>
@@ -246,7 +243,7 @@ const base = import.meta.env.BASE_URL.replace(/\/$/u, "");
 
     <!-- Zombie-apocalypse proof (image left, text block right) -->
     <section
-      class="border-hairline-subtle border-t py-20 sm:py-28"
+      class="deferred-section border-hairline-subtle border-t py-20 sm:py-28"
       id="offline"
     >
       <div
@@ -265,31 +262,163 @@ const base = import.meta.env.BASE_URL.replace(/\/$/u, "");
         </div>
 
         <div class="order-1 lg:order-2 lg:col-span-5">
-          <h2 class="fluid-h2">Zombie-apocalypse proof</h2>
-          <p class="text-body mt-4">
-            No cloud server, no account to maintain, and no sync queue. Your
-            graphic novels stay on your own disk, and reading progress lives in
-            a local SQLite database. Pelta sends zero telemetry.
+          <p class="section-kicker">03 · Offline-First</p>
+          <h2 class="fluid-h2 mt-1">Zombie-apocalypse proof</h2>
+          <p class="text-body mt-2">
+            Your graphic novels stay on your own disk, and reading progress
+            lives in a local SQLite database. Pelta CBR sends zero telemetry.
           </p>
+
+          <ul class="mt-6 space-y-3">
+            <li class="flex items-center gap-3">
+              <span
+                aria-hidden="true"
+                class="border-hairline bg-surface flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border text-[var(--kicker)]"
+              >
+                <svg
+                  aria-hidden="true"
+                  class="h-4 w-4"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                  stroke-width="1.8"
+                  viewBox="0 0 24 24"
+                >
+                  <path d="m2 2 20 20" />
+                  <path
+                    d="M5.782 5.782A7 7 0 0 0 9 19h8.5a4.5 4.5 0 0 0 1.307-.193"
+                  />
+                  <path
+                    d="M21.532 16.5A4.5 4.5 0 0 0 17.5 10h-1.79A7.008 7.008 0 0 0 10 5.07"
+                  />
+                </svg>
+              </span>
+              <span class="text-title text-sm font-medium"
+                >No cloud server</span
+              >
+            </li>
+
+            <li class="flex items-center gap-3">
+              <span
+                aria-hidden="true"
+                class="border-hairline bg-surface flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border text-[var(--kicker)]"
+              >
+                <svg
+                  aria-hidden="true"
+                  class="h-4 w-4"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                  stroke-width="1.8"
+                  viewBox="0 0 24 24"
+                >
+                  <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" />
+                  <circle cx="9" cy="7" r="4" />
+                  <line x1="17" x2="22" y1="8" y2="13" />
+                  <line x1="22" x2="17" y1="8" y2="13" />
+                </svg>
+              </span>
+              <span class="text-title text-sm font-medium">
+                No user account to create or maintain
+              </span>
+            </li>
+
+            <li class="flex items-center gap-3">
+              <span
+                aria-hidden="true"
+                class="border-hairline bg-surface flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border text-[var(--kicker)]"
+              >
+                <svg
+                  aria-hidden="true"
+                  class="h-4 w-4"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                  stroke-width="1.8"
+                  viewBox="0 0 24 24"
+                >
+                  <path
+                    d="M21 8L18.74 5.74A9.75 9.75 0 0 0 12 3C11 3 10.03 3.16 9.13 3.47"
+                  />
+                  <path d="M8 16H3v5" />
+                  <path d="M3 12C3 9.51 4 7.26 5.64 5.64" />
+                  <path
+                    d="m3 16 2.26 2.26A9.75 9.75 0 0 0 12 21c2.49 0 4.74-1 6.36-2.64"
+                  />
+                  <path d="M21 12c0 1-.16 1.97-.47 2.87" />
+                  <path d="M21 3v5h-5" />
+                  <path d="m2 2 20 20" />
+                </svg>
+              </span>
+              <span class="text-title text-sm font-medium">
+                No sync on a paid cloud server
+              </span>
+            </li>
+          </ul>
         </div>
       </div>
     </section>
 
     <!-- Architecture & Shared Core (clean borderless editorial columns, no SaaS card clutter) -->
     <section
-      class="border-hairline-subtle border-t py-20 sm:py-28"
+      class="deferred-section border-hairline-subtle border-t py-20 sm:py-28"
       id="features"
     >
       <div class="mx-auto max-w-6xl px-5 sm:px-8">
-        <div class="max-w-2xl">
-          <h2 class="fluid-h2">Built in Rust and GPUI</h2>
-          <p class="text-body mt-4">
-            Desktop renders directly on the GPU through GPUI without an embedded
-            browser. Android shares the exact same Rust core (<code
-              >pelta-core</code
-            >) for archive decoding, PDF rendering, image scaling, and SQLite
-            progress storage.
-          </p>
+        <div
+          class="flex flex-col justify-between gap-10 md:flex-row md:items-center"
+        >
+          <div class="max-w-2xl">
+            <p class="section-kicker">04 · Shared Native Core</p>
+            <h2 class="fluid-h2 mt-1">Built in Rust and GPUI</h2>
+            <p class="text-body mt-2">
+              Desktop renders directly on the GPU through GPUI without an
+              embedded browser. Android shares the exact same Rust core (<code
+                >pelta-core</code
+              >) for archive decoding, PDF rendering, image scaling, and SQLite
+              progress storage.
+            </p>
+          </div>
+
+          <div
+            aria-hidden="true"
+            class="hidden shrink-0 items-center justify-center md:flex md:pr-8 lg:pr-16"
+          >
+            <div class="relative inline-flex items-center justify-center">
+              <svg
+                aria-hidden="true"
+                class="text-title/85 h-36 w-36 drop-shadow-[0_14px_24px_rgba(0,0,0,0.1)] lg:h-44 lg:w-44"
+                viewBox="0 0 144 144"
+              >
+                <path
+                  d="m71.05 23.68c-26.06 0-47.27 21.22-47.27 47.27s21.22 47.27 47.27 47.27 47.27-21.22 47.27-47.27-21.22-47.27-47.27-47.27zm-.07 4.2a3.1 3.11 0 0 1 3.02 3.11 3.11 3.11 0 0 1 -6.22 0 3.11 3.11 0 0 1 3.2-3.11zm7.12 5.12a38.27 38.27 0 0 1 26.2 18.66l-3.67 8.28c-.63 1.43.02 3.11 1.44 3.75l7.06 3.13a38.27 38.27 0 0 1 .08 6.64h-3.93c-.39 0-.55.26-.55.64v1.8c0 4.24-2.39 5.17-4.49 5.4-2 .23-4.21-.84-4.49-2.06-1.18-6.63-3.14-8.04-6.24-10.49 3.85-2.44 7.85-6.05 7.85-10.87 0-5.21-3.57-8.49-6-10.1-3.42-2.25-7.2-2.7-8.22-2.7h-40.6a38.27 38.27 0 0 1 21.41-12.08l4.79 5.02c1.08 1.13 2.87 1.18 4 .09zm-44.2 23.02a3.11 3.11 0 0 1 3.02 3.11 3.11 3.11 0 0 1 -6.22 0 3.11 3.11 0 0 1 3.2-3.11zm74.15.14a3.11 3.11 0 0 1 3.02 3.11 3.11 3.11 0 0 1 -6.22 0 3.11 3.11 0 0 1 3.2-3.11zm-68.29.5h5.42v24.44h-10.94a38.27 38.27 0 0 1 -1.24-14.61l6.7-2.98c1.43-.64 2.08-2.31 1.44-3.74zm22.62.26h12.91c.67 0 4.71.77 4.71 3.8 0 2.51-3.1 3.41-5.65 3.41h-11.98zm0 17.56h9.89c.9 0 4.83.26 6.08 5.28.39 1.54 1.26 6.56 1.85 8.17.59 1.8 2.98 5.4 5.53 5.4h16.14a38.27 38.27 0 0 1 -3.54 4.1l-6.57-1.41c-1.53-.33-3.04.65-3.37 2.18l-1.56 7.28a38.27 38.27 0 0 1 -31.91-.15l-1.56-7.28c-.33-1.53-1.83-2.51-3.36-2.18l-6.43 1.38a38.27 38.27 0 0 1 -3.32-3.92h31.27c.35 0 .59-.06.59-.39v-11.06c0-.32-.24-.39-.59-.39h-9.15zm-14.43 25.33a3.11 3.11 0 0 1 3.02 3.11 3.11 3.11 0 0 1 -6.22 0 3.11 3.11 0 0 1 3.2-3.11zm46.05.14a3.11 3.11 0 0 1 3.02 3.11 3.11 3.11 0 0 1 -6.22 0 3.11 3.11 0 0 1 3.2-3.11z"
+                  fill="currentColor"
+                />
+                <path
+                  d="m115.68 70.95a44.63 44.63 0 0 1 -44.63 44.63 44.63 44.63 0 0 1 -44.63-44.63 44.63 44.63 0 0 1 44.63-44.63 44.63 44.63 0 0 1 44.63 44.63zm-.84-4.31 6.96 4.31-6.96 4.31 5.98 5.59-7.66 2.87 4.78 6.65-8.09 1.32 3.4 7.46-8.19-.29 1.88 7.98-7.98-1.88.29 8.19-7.46-3.4-1.32 8.09-6.65-4.78-2.87 7.66-5.59-5.98-4.31 6.96-4.31-6.96-5.59 5.98-2.87-7.66-6.65 4.78-1.32-8.09-7.46 3.4.29-8.19-7.98 1.88 1.88-7.98-8.19.29 3.4-7.46-8.09-1.32 4.78-6.65-7.66-2.87 5.98-5.59-6.96-4.31 6.96-4.31-5.98-5.59 7.66-2.87-4.78-6.65 8.09-1.32-3.4-7.46 8.19.29-1.88-7.98 7.98 1.88-.29-8.19 7.46 3.4 1.32-8.09 6.65 4.78 2.87-7.66 5.59 5.98 4.31-6.96 4.31 6.96 5.59-5.98 2.87 7.66 6.65-4.78 1.32 8.09 7.46-3.4-.29 8.19 7.98-1.88-1.88 7.98 8.19-.29-3.4 7.46 8.09 1.32-4.78 6.65 7.66 2.87z"
+                  fill="currentColor"
+                  fill-rule="evenodd"
+                  stroke="currentColor"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                  stroke-width="3"
+                />
+              </svg>
+              <img
+                alt=""
+                aria-hidden="true"
+                class="pointer-events-none absolute -right-5 -bottom-2 z-10 w-24 drop-shadow-[0_10px_18px_rgba(0,0,0,0.2)] lg:w-28"
+                draggable="false"
+                height="800"
+                loading="lazy"
+                src={`${base}/ferris.svg`}
+                width="1200"
+              >
+            </div>
+          </div>
         </div>
 
         <div
@@ -297,7 +426,7 @@ const base = import.meta.env.BASE_URL.replace(/\/$/u, "");
         >
           <div>
             <h3 class="fluid-h3">Instant startup</h3>
-            <p class="text-body mt-2.5">
+            <p class="text-body mt-1.5">
               Pages decode and prefetch off the UI thread so turning pages stays
               smooth on high-refresh displays.
             </p>
@@ -305,7 +434,7 @@ const base = import.meta.env.BASE_URL.replace(/\/$/u, "");
 
           <div>
             <h3 class="fluid-h3">Behaves like a file opener</h3>
-            <p class="text-body mt-2.5">
+            <p class="text-body mt-1.5">
               Drag a .cbr, .cbz, or .pdf into the window and it opens. Pelta
               does not scrape metadata or reorganise your folders on disk.
             </p>
@@ -313,7 +442,7 @@ const base = import.meta.env.BASE_URL.replace(/\/$/u, "");
 
           <div>
             <h3 class="fluid-h3">Eight built-in languages</h3>
-            <p class="text-body mt-2.5">
+            <p class="text-body mt-1.5">
               {LANGUAGES.join(", ")}. Bundled directly in the app with no
               network requests.
             </p>
@@ -323,13 +452,16 @@ const base = import.meta.env.BASE_URL.replace(/\/$/u, "");
     </section>
 
     <!-- Free and open source, forever (Nuvio-style: copy left, framed visual right) -->
-    <section class="border-hairline-subtle border-t py-20 sm:py-28">
+    <section
+      class="deferred-section border-hairline-subtle border-t py-20 sm:py-28"
+    >
       <div
         class="mx-auto grid max-w-6xl items-center gap-12 px-5 sm:px-8 lg:grid-cols-12"
       >
         <div class="lg:col-span-5">
-          <h2 class="fluid-h2">Free and open source, forever</h2>
-          <p class="text-body mt-4">
+          <p class="section-kicker">05 · Community-driven</p>
+          <h2 class="fluid-h2 mt-1">Free and open source, forever</h2>
+          <p class="text-body mt-2">
             Pelta CBR is a community-driven project released under the MIT
             licence and built in the open. Contributors and feature suggestions
             are always welcome. Read the source, report issues, open a pull
