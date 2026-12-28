@@ -29,9 +29,9 @@ const base = import.meta.env.BASE_URL.replace(/\/$/u, "");
           </h1>
 
           <p class="text-body mt-4">
-            Pelta CBR is an open-source comic reader made with Rust, with image
-            processing built in. Drag a CBR, CBZ or PDF into the window and it
-            opens. Lettering stays sharp and pages are scaled to your screen.
+            Pelta CBR is a comic reader made with Rust, with image processing
+            built in. Drag a CBR, CBZ or PDF into the window and it opens.
+            Lettering stays sharp and pages are scaled to your screen.
           </p>
 
           <div class="mt-8 flex flex-wrap items-center gap-3">
@@ -73,69 +73,21 @@ const base = import.meta.env.BASE_URL.replace(/\/$/u, "");
       </div>
     </section>
 
-    <!-- Architecture & Shared Core (clean borderless editorial columns, no SaaS card clutter) -->
-    <section class="py-20 sm:py-28" id="features">
-      <div class="mx-auto max-w-6xl px-5 sm:px-8">
-        <div class="max-w-2xl">
-          <h2 class="fluid-h2">Built in Rust and GPUI</h2>
-          <p class="text-body mt-4">
-            Desktop renders directly on the GPU through GPUI without an embedded
-            browser. Android shares the exact same Rust core (<code
-              >pelta-core</code
-            >) for archive decoding, PDF rendering, image scaling, and SQLite
-            progress storage.
-          </p>
-        </div>
-
-        <div
-          class="border-hairline-subtle mt-14 grid gap-10 border-t pt-10 md:grid-cols-3"
-        >
-          <div>
-            <h3 class="fluid-h3">Instant startup</h3>
-            <p class="text-body mt-2.5">
-              Pages decode and prefetch off the UI thread so turning pages stays
-              smooth on high-refresh displays.
-            </p>
-          </div>
-
-          <div>
-            <h3 class="fluid-h3">Behaves like a file opener</h3>
-            <p class="text-body mt-2.5">
-              Drag a .cbr, .cbz, or .pdf into the window and it opens. Pelta
-              does not scrape metadata or reorganize your folders on disk.
-            </p>
-          </div>
-
-          <div>
-            <h3 class="fluid-h3">Eight built-in languages</h3>
-            <p class="text-body mt-2.5">
-              {LANGUAGES.join(", ")}. Bundled directly in the app with no
-              network requests.
-            </p>
-          </div>
-        </div>
-      </div>
-    </section>
-
     <!-- Image upscaling -->
-    <section
-      class="border-hairline-subtle border-t py-20 sm:py-28"
-      id="image-engine"
-    >
+    <section class="py-20 sm:py-28" id="image-engine">
       <div
         class="mx-auto grid max-w-6xl items-center gap-12 px-5 sm:px-8 lg:grid-cols-12"
       >
         <div class="lg:col-span-6">
           <h2 class="fluid-h2">Image upscaling</h2>
           <p class="text-body mt-4">
-            Pelta scales every page to your screen's physical pixel density
+            Pelta CBR scales every page to your screen's physical pixel density
             using Lanczos3 resampling by default, keeping ink lines and
             lettering sharp on HiDPI displays. You can switch to
-            Mitchell-Netravali or raw pixel scaling anytime.
+            Mitchell-Netravali or raw pixel scaling any time.
           </p>
           <p class="text-body mt-4">
-            Modern image processing is built into the pipeline, with optional
-            auto-levels and CLAHE local contrast for older or faded scans.
+            For faded scans, turn on auto-levels or local contrast.
           </p>
         </div>
 
@@ -233,7 +185,7 @@ const base = import.meta.env.BASE_URL.replace(/\/$/u, "");
           <h2 class="fluid-h2">Automatic page matte</h2>
           <p class="text-body mt-4">
             Pelta CBR samples the edges of each page and extends the detected
-            paper color across the leftover margins of your screen instead of
+            paper colour across the leftover margins of your screen instead of
             showing harsh black bars. It works on single pages and two-page
             spreads alike, falling back to your theme background on full-bleed
             artwork.
@@ -323,6 +275,53 @@ const base = import.meta.env.BASE_URL.replace(/\/$/u, "");
       </div>
     </section>
 
+    <!-- Architecture & Shared Core (clean borderless editorial columns, no SaaS card clutter) -->
+    <section
+      class="border-hairline-subtle border-t py-20 sm:py-28"
+      id="features"
+    >
+      <div class="mx-auto max-w-6xl px-5 sm:px-8">
+        <div class="max-w-2xl">
+          <h2 class="fluid-h2">Built in Rust and GPUI</h2>
+          <p class="text-body mt-4">
+            Desktop renders directly on the GPU through GPUI without an embedded
+            browser. Android shares the exact same Rust core (<code
+              >pelta-core</code
+            >) for archive decoding, PDF rendering, image scaling, and SQLite
+            progress storage.
+          </p>
+        </div>
+
+        <div
+          class="border-hairline-subtle mt-14 grid gap-10 border-t pt-10 md:grid-cols-3"
+        >
+          <div>
+            <h3 class="fluid-h3">Instant startup</h3>
+            <p class="text-body mt-2.5">
+              Pages decode and prefetch off the UI thread so turning pages stays
+              smooth on high-refresh displays.
+            </p>
+          </div>
+
+          <div>
+            <h3 class="fluid-h3">Behaves like a file opener</h3>
+            <p class="text-body mt-2.5">
+              Drag a .cbr, .cbz, or .pdf into the window and it opens. Pelta
+              does not scrape metadata or reorganise your folders on disk.
+            </p>
+          </div>
+
+          <div>
+            <h3 class="fluid-h3">Eight built-in languages</h3>
+            <p class="text-body mt-2.5">
+              {LANGUAGES.join(", ")}. Bundled directly in the app with no
+              network requests.
+            </p>
+          </div>
+        </div>
+      </div>
+    </section>
+
     <!-- Free and open source, forever (Nuvio-style: copy left, framed visual right) -->
     <section class="border-hairline-subtle border-t py-20 sm:py-28">
       <div
@@ -331,9 +330,10 @@ const base = import.meta.env.BASE_URL.replace(/\/$/u, "");
         <div class="lg:col-span-5">
           <h2 class="fluid-h2">Free and open source, forever</h2>
           <p class="text-body mt-4">
-            Released under the MIT license and built in the open. Read the
-            source, report issues, contribute translations, or support ongoing
-            development on Ko-fi.
+            Pelta CBR is a community-driven project released under the MIT
+            licence and built in the open. Contributors and feature suggestions
+            are always welcome. Read the source, report issues, open a pull
+            request, contribute translations, or support development on Ko-fi.
           </p>
           <div class="mt-6 flex flex-wrap gap-3">
             <a
@@ -382,7 +382,7 @@ const base = import.meta.env.BASE_URL.replace(/\/$/u, "");
     <div
       class="text-muted mx-auto flex max-w-6xl flex-col items-center justify-between gap-4 px-5 text-xs sm:flex-row sm:px-8"
     >
-      <p>Pelta CBR. Free and open source under the MIT License.</p>
+      <p>Pelta CBR. Free and open source under the MIT Licence.</p>
       <div class="flex items-center gap-5">
         <a
           class="text-title hover:opacity-80"

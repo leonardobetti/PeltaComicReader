@@ -93,52 +93,243 @@ import { DOWNLOADS, RELEASES_PAGE } from "../data/site";
 
     <!-- Wide Dark Showcase Banner -->
     <div
-      class="mt-6 overflow-hidden rounded-[22px] border border-white/10 bg-[#0b0c0f] px-7 py-10 text-white shadow-[0_28px_70px_-24px_rgba(0,0,0,0.45)] sm:px-12 sm:py-12"
+      class="mt-6 overflow-hidden rounded-[22px] border border-white/10 bg-[#0b0c0f] px-7 py-10 text-white shadow-[0_28px_70px_-24px_rgba(0,0,0,0.45)] sm:px-12 sm:py-14"
       style="background-image: radial-gradient(circle at 82% 20%, rgba(29, 78, 216, 0.16), transparent 52%);"
     >
-      <!-- Linux Panel -->
-      <div class="dl-panel" data-dl-panel="linux">
-        <div class="grid items-center gap-8 md:grid-cols-12">
-          <div class="md:col-span-7">
-            <h3
-              class="font-display text-2xl font-semibold tracking-tight text-white sm:text-3xl"
-            >
-              Pelta CBR for Linux
-            </h3>
-            <p
-              class="mt-3 max-w-lg text-sm leading-relaxed text-zinc-400 sm:text-base"
-            >
-              Portable x86_64 AppImage built with GPUI for Wayland and X11. Mark
-              as executable and open your comics immediately, with zero host
-              library clutter.
-            </p>
+      <!-- Linux Banner -->
+      <div
+        class="dl-panel grid items-center gap-8 md:grid-cols-12"
+        data-dl-panel="linux"
+      >
+        <div class="md:col-span-7">
+          <h3
+            class="font-display text-2xl font-semibold tracking-tight text-white sm:text-3xl"
+          >
+            Pelta CBR for Linux
+          </h3>
+          <p
+            class="mt-3 max-w-lg text-sm leading-relaxed text-zinc-400 sm:text-base"
+          >
+            Portable x86_64 AppImage built with GPUI for Wayland and X11. Mark
+            as executable and open your comics immediately. Nothing else to
+            install.
+          </p>
+          <a
+            class="mt-4 inline-block text-xs font-medium text-zinc-400 underline decoration-zinc-600 underline-offset-4 transition-colors hover:text-white"
+            href={RELEASES_PAGE}
+            rel="noopener noreferrer"
+            target="_blank"
+          >
+            All releases and SHA-256 checksums
+          </a>
+        </div>
+        <div
+          class="flex flex-col items-start gap-5 md:col-span-5 md:items-center"
+        >
+          <svg
+            aria-hidden="true"
+            class="h-11 w-11 text-white/90"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.5"
+            viewBox="0 0 24 24"
+          >
+            <rect height="14" rx="2.5" width="20" x="2" y="4" />
+            <path d="M8 20h8M12 18v2" />
+          </svg>
+          <div class="flex flex-wrap items-center gap-3">
             <a
-              class="mt-4 inline-block text-xs font-medium text-zinc-400 underline decoration-zinc-600 underline-offset-4 transition-colors hover:text-white"
-              href={RELEASES_PAGE}
-              rel="noopener noreferrer"
-              target="_blank"
+              class="btn-primary inline-flex h-11 items-center gap-2 rounded-[5px] px-5 text-sm font-medium"
+              href={DOWNLOADS.linux}
             >
-              All releases and SHA-256 checksums
+              <svg
+                aria-hidden="true"
+                class="h-4 w-4"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2"
+                viewBox="0 0 24 24"
+              >
+                <path d="M12 3v12m0 0-4-4m4 4 4-4M4 19h16" />
+              </svg>
+              Download .AppImage
             </a>
           </div>
-          <div
-            class="flex flex-col items-start gap-5 md:col-span-5 md:items-center"
+        </div>
+      </div>
+
+      <!-- macOS Banner -->
+      <div
+        class="dl-panel grid hidden items-center gap-8 md:grid-cols-12"
+        data-dl-panel="macos"
+      >
+        <div class="md:col-span-7">
+          <h3
+            class="font-display text-2xl font-semibold tracking-tight text-white sm:text-3xl"
           >
-            <svg
-              aria-hidden="true"
-              class="h-11 w-11 text-white/90"
-              fill="none"
-              stroke="currentColor"
-              stroke-width="1.5"
-              viewBox="0 0 24 24"
+            Pelta CBR for macOS
+          </h3>
+          <p
+            class="mt-3 max-w-lg text-sm leading-relaxed text-zinc-400 sm:text-base"
+          >
+            Native Metal-rendered desktop app packaged as a DMG for both Apple
+            Silicon (M1 and newer) and Intel Macs. Drag into Applications and
+            read.
+          </p>
+          <a
+            class="mt-4 inline-block text-xs font-medium text-zinc-400 underline decoration-zinc-600 underline-offset-4 transition-colors hover:text-white"
+            href={RELEASES_PAGE}
+            rel="noopener noreferrer"
+            target="_blank"
+          >
+            All releases and SHA-256 checksums
+          </a>
+        </div>
+        <div
+          class="flex flex-col items-start gap-5 md:col-span-5 md:items-center"
+        >
+          <svg
+            aria-hidden="true"
+            class="h-11 w-11 text-white"
+            fill="currentColor"
+            viewBox="0 0 24 24"
+          >
+            <path
+              d="M18.71 19.5c-.83 1.24-1.71 2.45-3.05 2.47-1.34.03-1.77-.79-3.29-.79-1.53 0-2 .77-3.27.82-1.31.05-2.3-1.32-3.14-2.53C4.25 17 2.94 12.45 4.7 9.39c.87-1.52 2.43-2.48 4.12-2.51 1.28-.02 2.5.87 3.29.87.78 0 2.26-1.07 3.81-.91.65.03 2.47.26 3.64 1.98-.09.06-2.17 1.28-2.15 3.81.03 3.02 2.65 4.03 2.68 4.04-.03.07-.42 1.44-1.38 2.83M15.97 6.33c.64-.78 1.08-1.86.96-2.94-.93.04-2.06.62-2.72 1.4-.59.68-1.11 1.79-.97 2.84 1.04.08 2.09-.52 2.73-1.3z"
+            />
+          </svg>
+          <div class="flex flex-wrap items-center justify-center gap-3">
+            <a
+              class="btn-primary inline-flex h-11 items-center gap-2 rounded-[5px] px-5 text-sm font-medium"
+              href={DOWNLOADS.macArm}
             >
-              <rect height="14" rx="2.5" width="20" x="2" y="4" />
-              <path d="M8 20h8M12 18v2" />
-            </svg>
+              <svg
+                aria-hidden="true"
+                class="h-4 w-4"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2"
+                viewBox="0 0 24 24"
+              >
+                <path d="M12 3v12m0 0-4-4m4 4 4-4M4 19h16" />
+              </svg>
+              Apple Silicon (.dmg)
+            </a>
+            <a
+              class="inline-flex h-11 items-center rounded-[5px] border border-white/20 px-4 text-sm font-medium text-zinc-200 transition-colors hover:bg-white/10"
+              href={DOWNLOADS.macIntel}
+            >
+              Intel x86_64 (.dmg)
+            </a>
+          </div>
+        </div>
+      </div>
+
+      <!-- Windows Banner -->
+      <div
+        class="dl-panel grid hidden items-center gap-8 md:grid-cols-12"
+        data-dl-panel="windows"
+      >
+        <div class="md:col-span-7">
+          <h3
+            class="font-display text-2xl font-semibold tracking-tight text-white sm:text-3xl"
+          >
+            Pelta CBR for Windows
+          </h3>
+          <p
+            class="mt-3 max-w-lg text-sm leading-relaxed text-zinc-400 sm:text-base"
+          >
+            Native x86_64 Windows app delivered as a standard MSI installer for
+            Windows 10 and Windows 11. Hardware-accelerated rendering with local
+            SQLite progress.
+          </p>
+          <a
+            class="mt-4 inline-block text-xs font-medium text-zinc-400 underline decoration-zinc-600 underline-offset-4 transition-colors hover:text-white"
+            href={RELEASES_PAGE}
+            rel="noopener noreferrer"
+            target="_blank"
+          >
+            All releases and SHA-256 checksums
+          </a>
+        </div>
+        <div
+          class="flex flex-col items-start gap-5 md:col-span-5 md:items-center"
+        >
+          <svg
+            aria-hidden="true"
+            class="h-10 w-10 text-white"
+            fill="currentColor"
+            viewBox="0 0 24 24"
+          >
+            <path
+              d="M3 5.55 10.6 4.5v7.05H3V5.55Zm8.6-1.2L21 3v8.55h-9.4V4.35ZM3 12.45h7.6v7.05L3 18.45v-6Zm8.6 0H21V21l-9.4-1.35v-7.2Z"
+            />
+          </svg>
+          <div class="flex flex-wrap items-center gap-3">
+            <a
+              class="btn-primary inline-flex h-11 items-center gap-2 rounded-[5px] px-5 text-sm font-medium"
+              href={DOWNLOADS.windows}
+            >
+              <svg
+                aria-hidden="true"
+                class="h-4 w-4"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2"
+                viewBox="0 0 24 24"
+              >
+                <path d="M12 3v12m0 0-4-4m4 4 4-4M4 19h16" />
+              </svg>
+              Download .msi
+            </a>
+          </div>
+        </div>
+      </div>
+
+      <!-- Android Banner -->
+      <div
+        class="dl-panel grid hidden items-center gap-8 md:grid-cols-12"
+        data-dl-panel="android"
+      >
+        <div class="md:col-span-7">
+          <h3
+            class="font-display text-2xl font-semibold tracking-tight text-white sm:text-3xl"
+          >
+            Pelta CBR for Android
+          </h3>
+          <p
+            class="mt-3 max-w-lg text-sm leading-relaxed text-zinc-400 sm:text-base"
+          >
+            Browse your library and read .cbr, .cbz, and .pdf files on Android
+            phones and tablets with smooth page turns and Lanczos3 scaling.
+          </p>
+          <a
+            class="mt-4 inline-block text-xs font-medium text-zinc-400 underline decoration-zinc-600 underline-offset-4 transition-colors hover:text-white"
+            href={RELEASES_PAGE}
+            rel="noopener noreferrer"
+            target="_blank"
+          >
+            All releases and SHA-256 checksums
+          </a>
+        </div>
+        <div
+          class="flex flex-col items-start gap-5 md:col-span-5 md:items-center"
+        >
+          <svg
+            aria-hidden="true"
+            class="h-11 w-11 text-[#3ddc84]"
+            fill="currentColor"
+            viewBox="0 0 24 24"
+          >
+            <path
+              d="M17.523 15.341a1 1 0 1 1 0-2 1 1 0 0 1 0 2m-11.046 0a1 1 0 1 1 0-2 1 1 0 0 1 0 2m11.405-6.02 1.997-3.46a.416.416 0 0 0-.152-.567.416.416 0 0 0-.568.152l-2.022 3.503C15.59 8.244 13.855 7.85 12 7.85s-3.59.394-5.137 1.099L4.841 5.446a.416.416 0 0 0-.568-.152.416.416 0 0 0-.152.567l1.997 3.46C2.688 11.187.343 14.658 0 18.761h24c-.344-4.103-2.688-7.574-6.118-9.44"
+            />
+          </svg>
+          <div class="flex flex-col items-start gap-2.5 md:items-center">
             <div class="flex flex-wrap items-center gap-3">
               <a
                 class="btn-primary inline-flex h-11 items-center gap-2 rounded-[5px] px-5 text-sm font-medium"
-                href={DOWNLOADS.linux}
+                href={DOWNLOADS.android}
               >
                 <svg
                   aria-hidden="true"
@@ -150,611 +341,411 @@ import { DOWNLOADS, RELEASES_PAGE } from "../data/site";
                 >
                   <path d="M12 3v12m0 0-4-4m4 4 4-4M4 19h16" />
                 </svg>
-                Download .AppImage
+                Android APK
               </a>
-            </div>
-          </div>
-        </div>
-
-        <div class="mt-9 border-t border-white/10 pt-8">
-          <div class="flex flex-wrap items-center justify-between gap-2">
-            <p
-              class="text-xs font-semibold tracking-wider text-zinc-300 uppercase"
-            >
-              How to install on Linux
-            </p>
-            <span
-              class="rounded-full border border-white/10 bg-white/5 px-2.5 py-0.5 text-[11px] font-medium text-zinc-400"
-            >
-              Portable binary — no root required
-            </span>
-          </div>
-
-          <ol class="mt-4 grid gap-4 md:grid-cols-3">
-            <li class="rounded-xl border border-white/10 bg-white/[0.03] p-4">
-              <div class="flex items-center gap-2.5">
-                <span
-                  class="flex h-6 w-6 shrink-0 items-center justify-center rounded-full border border-[#60a5fa]/35 bg-[#1d4ed8]/25 text-xs font-semibold text-[#93c5fd]"
-                >
-                  1
-                </span>
-                <p class="text-sm font-semibold text-white">
-                  Save the AppImage
-                </p>
-              </div>
-              <p class="mt-2.5 text-xs leading-relaxed text-zinc-400">
-                Download
-                <code class="text-zinc-200">.AppImage</code>
-                and move it wherever you keep portable apps (for example
-                <code class="text-zinc-200">~/Applications</code>).
-              </p>
-            </li>
-
-            <li class="rounded-xl border border-white/10 bg-white/[0.03] p-4">
-              <div class="flex items-center gap-2.5">
-                <span
-                  class="flex h-6 w-6 shrink-0 items-center justify-center rounded-full border border-[#60a5fa]/35 bg-[#1d4ed8]/25 text-xs font-semibold text-[#93c5fd]"
-                >
-                  2
-                </span>
-                <p class="text-sm font-semibold text-white">
-                  Mark as executable
-                </p>
-              </div>
-              <p class="mt-2.5 text-xs leading-relaxed text-zinc-400">
-                Right-click →
-                <span
-                  class="rounded border border-white/15 bg-white/10 px-1.5 py-0.5 font-medium text-zinc-200"
-                  >Properties</span
-                >
-                → enable executable, or run:
-              </p>
               <div
-                class="mt-2.5 flex items-center justify-between gap-2 rounded-lg border border-white/10 bg-black/50 px-2.5 py-2"
+                aria-label="Google Play — coming soon"
+                class="relative inline-flex select-none"
+                role="img"
               >
-                <code
-                  class="overflow-x-auto font-mono text-[11px] text-zinc-200"
-                >
-                  chmod +x PeltaComicReader-*.AppImage
-                </code>
-                <button
-                  aria-label="Copy chmod command"
-                  class="shrink-0 cursor-pointer rounded border border-white/15 bg-white/10 px-2 py-0.5 text-[11px] font-medium text-zinc-200 transition-colors hover:bg-white/20"
-                  data-copy-cmd="chmod +x PeltaComicReader-linux-x86_64.AppImage"
-                  type="button"
-                >
-                  Copy
-                </button>
-              </div>
-            </li>
-
-            <li class="rounded-xl border border-white/10 bg-white/[0.03] p-4">
-              <div class="flex items-center gap-2.5">
-                <span
-                  class="flex h-6 w-6 shrink-0 items-center justify-center rounded-full border border-[#60a5fa]/35 bg-[#1d4ed8]/25 text-xs font-semibold text-[#93c5fd]"
-                >
-                  3
-                </span>
-                <p class="text-sm font-semibold text-white">Launch and read</p>
-              </div>
-              <p class="mt-2.5 text-xs leading-relaxed text-zinc-400">
-                Double-click the file to open Pelta CBR. Drag any
-                <code class="text-zinc-200">.cbr</code>,
-                <code class="text-zinc-200">.cbz</code>, or
-                <code class="text-zinc-200">.pdf</code>
-                directly into the window.
-              </p>
-            </li>
-          </ol>
-        </div>
-      </div>
-
-      <!-- macOS Panel -->
-      <div class="dl-panel hidden" data-dl-panel="macos">
-        <div class="grid items-center gap-8 md:grid-cols-12">
-          <div class="md:col-span-7">
-            <h3
-              class="font-display text-2xl font-semibold tracking-tight text-white sm:text-3xl"
-            >
-              Pelta CBR for macOS
-            </h3>
-            <p
-              class="mt-3 max-w-lg text-sm leading-relaxed text-zinc-400 sm:text-base"
-            >
-              Native Metal-rendered desktop app packaged as a DMG for both Apple
-              Silicon (M1 and newer) and Intel Macs. Drag into Applications and
-              read.
-            </p>
-            <a
-              class="mt-4 inline-block text-xs font-medium text-zinc-400 underline decoration-zinc-600 underline-offset-4 transition-colors hover:text-white"
-              href={RELEASES_PAGE}
-              rel="noopener noreferrer"
-              target="_blank"
-            >
-              All releases and SHA-256 checksums
-            </a>
-          </div>
-          <div
-            class="flex flex-col items-start gap-5 md:col-span-5 md:items-center"
-          >
-            <svg
-              aria-hidden="true"
-              class="h-11 w-11 text-white"
-              fill="currentColor"
-              viewBox="0 0 24 24"
-            >
-              <path
-                d="M18.71 19.5c-.83 1.24-1.71 2.45-3.05 2.47-1.34.03-1.77-.79-3.29-.79-1.53 0-2 .77-3.27.82-1.31.05-2.3-1.32-3.14-2.53C4.25 17 2.94 12.45 4.7 9.39c.87-1.52 2.43-2.48 4.12-2.51 1.28-.02 2.5.87 3.29.87.78 0 2.26-1.07 3.81-.91.65.03 2.47.26 3.64 1.98-.09.06-2.17 1.28-2.15 3.81.03 3.02 2.65 4.03 2.68 4.04-.03.07-.42 1.44-1.38 2.83M15.97 6.33c.64-.78 1.08-1.86.96-2.94-.93.04-2.06.62-2.72 1.4-.59.68-1.11 1.79-.97 2.84 1.04.08 2.09-.52 2.73-1.3z"
-              />
-            </svg>
-            <div class="flex flex-wrap items-center justify-center gap-3">
-              <a
-                class="btn-primary inline-flex h-11 items-center gap-2 rounded-[5px] px-5 text-sm font-medium"
-                href={DOWNLOADS.macArm}
-              >
-                <svg
-                  aria-hidden="true"
-                  class="h-4 w-4"
-                  fill="none"
-                  stroke="currentColor"
-                  stroke-width="2"
-                  viewBox="0 0 24 24"
-                >
-                  <path d="M12 3v12m0 0-4-4m4 4 4-4M4 19h16" />
-                </svg>
-                Apple Silicon (.dmg)
-              </a>
-              <a
-                class="inline-flex h-11 items-center rounded-[5px] border border-white/20 px-4 text-sm font-medium text-zinc-200 transition-colors hover:bg-white/10"
-                href={DOWNLOADS.macIntel}
-              >
-                Intel x86_64 (.dmg)
-              </a>
-            </div>
-          </div>
-        </div>
-
-        <div class="mt-9 border-t border-white/10 pt-8">
-          <div class="flex flex-wrap items-center justify-between gap-2">
-            <p
-              class="text-xs font-semibold tracking-wider text-zinc-300 uppercase"
-            >
-              How to install on macOS (Gatekeeper)
-            </p>
-            <span
-              class="rounded-full border border-amber-400/25 bg-amber-400/10 px-2.5 py-0.5 text-[11px] font-medium text-amber-200"
-            >
-              Unsigned open-source build — first launch only
-            </span>
-          </div>
-
-          <ol class="mt-4 grid gap-4 md:grid-cols-3">
-            <li class="rounded-xl border border-white/10 bg-white/[0.03] p-4">
-              <div class="flex items-center gap-2.5">
-                <span
-                  class="flex h-6 w-6 shrink-0 items-center justify-center rounded-full border border-[#60a5fa]/35 bg-[#1d4ed8]/25 text-xs font-semibold text-[#93c5fd]"
-                >
-                  1
-                </span>
-                <p class="text-sm font-semibold text-white">
-                  Drag to Applications
-                </p>
-              </div>
-              <p class="mt-2.5 text-xs leading-relaxed text-zinc-400">
-                Open the downloaded <code class="text-zinc-200">.dmg</code> and
-                drag
-                <span
-                  class="rounded border border-white/15 bg-white/10 px-1.5 py-0.5 font-medium text-zinc-200"
-                  >Pelta CBR.app</span
-                >
-                into your
-                <span
-                  class="rounded border border-white/15 bg-white/10 px-1.5 py-0.5 font-medium text-zinc-200"
-                  >Applications</span
-                >
-                folder.
-              </p>
-            </li>
-
-            <li class="rounded-xl border border-white/10 bg-white/[0.03] p-4">
-              <div class="flex items-center gap-2.5">
-                <span
-                  class="flex h-6 w-6 shrink-0 items-center justify-center rounded-full border border-[#60a5fa]/35 bg-[#1d4ed8]/25 text-xs font-semibold text-[#93c5fd]"
-                >
-                  2
-                </span>
-                <p class="text-sm font-semibold text-white">
-                  Allow in Gatekeeper
-                </p>
-              </div>
-              <p class="mt-2.5 text-xs leading-relaxed text-zinc-400">
-                Because Pelta CBR does not use a paid Apple Developer
-                certificate yet,
-                <span
-                  class="rounded border border-white/15 bg-white/10 px-1.5 py-0.5 font-medium text-zinc-200"
-                  >Right-click</span
-                >
-                the app →
-                <span
-                  class="rounded border border-white/15 bg-white/10 px-1.5 py-0.5 font-medium text-zinc-200"
-                  >Open</span
-                >
-                →
-                <span
-                  class="rounded border border-white/15 bg-white/10 px-1.5 py-0.5 font-medium text-zinc-200"
-                  >Open</span
-                >.
-              </p>
-            </li>
-
-            <li class="rounded-xl border border-white/10 bg-white/[0.03] p-4">
-              <div class="flex items-center gap-2.5">
-                <span
-                  class="flex h-6 w-6 shrink-0 items-center justify-center rounded-full border border-[#60a5fa]/35 bg-[#1d4ed8]/25 text-xs font-semibold text-[#93c5fd]"
-                >
-                  3
-                </span>
-                <p class="text-sm font-semibold text-white">
-                  Or clear quarantine once
-                </p>
-              </div>
-              <p class="mt-2.5 text-xs leading-relaxed text-zinc-400">
-                If macOS Sequoia still blocks it, run this once in Terminal:
-              </p>
-              <div
-                class="mt-2.5 flex items-center justify-between gap-2 rounded-lg border border-white/10 bg-black/50 px-2.5 py-2"
-              >
-                <code
-                  class="overflow-x-auto font-mono text-[11px] text-zinc-200"
-                >
-                  xattr -cr "/Applications/Pelta CBR.app"
-                </code>
-                <button
-                  aria-label="Copy xattr command"
-                  class="shrink-0 cursor-pointer rounded border border-white/15 bg-white/10 px-2 py-0.5 text-[11px] font-medium text-zinc-200 transition-colors hover:bg-white/20"
-                  data-copy-cmd='xattr -cr "/Applications/Pelta CBR.app"'
-                  type="button"
-                >
-                  Copy
-                </button>
-              </div>
-            </li>
-          </ol>
-        </div>
-      </div>
-
-      <!-- Windows Panel -->
-      <div class="dl-panel hidden" data-dl-panel="windows">
-        <div class="grid items-center gap-8 md:grid-cols-12">
-          <div class="md:col-span-7">
-            <h3
-              class="font-display text-2xl font-semibold tracking-tight text-white sm:text-3xl"
-            >
-              Pelta CBR for Windows
-            </h3>
-            <p
-              class="mt-3 max-w-lg text-sm leading-relaxed text-zinc-400 sm:text-base"
-            >
-              Native x86_64 Windows app delivered as a standard MSI installer
-              for Windows 10 and Windows 11. Hardware-accelerated rendering with
-              local SQLite progress.
-            </p>
-            <a
-              class="mt-4 inline-block text-xs font-medium text-zinc-400 underline decoration-zinc-600 underline-offset-4 transition-colors hover:text-white"
-              href={RELEASES_PAGE}
-              rel="noopener noreferrer"
-              target="_blank"
-            >
-              All releases and SHA-256 checksums
-            </a>
-          </div>
-          <div
-            class="flex flex-col items-start gap-5 md:col-span-5 md:items-center"
-          >
-            <svg
-              aria-hidden="true"
-              class="h-10 w-10 text-white"
-              fill="currentColor"
-              viewBox="0 0 24 24"
-            >
-              <path
-                d="M3 5.55 10.6 4.5v7.05H3V5.55Zm8.6-1.2L21 3v8.55h-9.4V4.35ZM3 12.45h7.6v7.05L3 18.45v-6Zm8.6 0H21V21l-9.4-1.35v-7.2Z"
-              />
-            </svg>
-            <div class="flex flex-wrap items-center gap-3">
-              <a
-                class="btn-primary inline-flex h-11 items-center gap-2 rounded-[5px] px-5 text-sm font-medium"
-                href={DOWNLOADS.windows}
-              >
-                <svg
-                  aria-hidden="true"
-                  class="h-4 w-4"
-                  fill="none"
-                  stroke="currentColor"
-                  stroke-width="2"
-                  viewBox="0 0 24 24"
-                >
-                  <path d="M12 3v12m0 0-4-4m4 4 4-4M4 19h16" />
-                </svg>
-                Download .msi
-              </a>
-            </div>
-          </div>
-        </div>
-
-        <div class="mt-9 border-t border-white/10 pt-8">
-          <div class="flex flex-wrap items-center justify-between gap-2">
-            <p
-              class="text-xs font-semibold tracking-wider text-zinc-300 uppercase"
-            >
-              How to install on Windows (SmartScreen)
-            </p>
-            <span
-              class="rounded-full border border-amber-400/25 bg-amber-400/10 px-2.5 py-0.5 text-[11px] font-medium text-amber-200"
-            >
-              Unsigned open-source installer
-            </span>
-          </div>
-
-          <ol class="mt-4 grid gap-4 md:grid-cols-3">
-            <li class="rounded-xl border border-white/10 bg-white/[0.03] p-4">
-              <div class="flex items-center gap-2.5">
-                <span
-                  class="flex h-6 w-6 shrink-0 items-center justify-center rounded-full border border-[#60a5fa]/35 bg-[#1d4ed8]/25 text-xs font-semibold text-[#93c5fd]"
-                >
-                  1
-                </span>
-                <p class="text-sm font-semibold text-white">
-                  Open the MSI file
-                </p>
-              </div>
-              <p class="mt-2.5 text-xs leading-relaxed text-zinc-400">
-                Double-click the downloaded
-                <code class="text-zinc-200">.msi</code>
-                installer from your Downloads folder to start setup.
-              </p>
-            </li>
-
-            <li class="rounded-xl border border-white/10 bg-white/[0.03] p-4">
-              <div class="flex items-center gap-2.5">
-                <span
-                  class="flex h-6 w-6 shrink-0 items-center justify-center rounded-full border border-[#60a5fa]/35 bg-[#1d4ed8]/25 text-xs font-semibold text-[#93c5fd]"
-                >
-                  2
-                </span>
-                <p class="text-sm font-semibold text-white">
-                  Pass Windows SmartScreen
-                </p>
-              </div>
-              <p class="mt-2.5 text-xs leading-relaxed text-zinc-400">
-                If Windows shows
-                <em class="text-zinc-300">"Windows protected your PC"</em>,
-                click:
-              </p>
-              <div class="mt-2.5 flex flex-wrap items-center gap-1.5 text-xs">
-                <span
-                  class="rounded border border-white/15 bg-white/10 px-2 py-0.5 font-medium text-zinc-100"
-                  >More info</span
-                >
-                <span aria-hidden="true" class="text-zinc-500">→</span>
-                <span
-                  class="rounded border border-[#60a5fa]/40 bg-[#1d4ed8]/30 px-2 py-0.5 font-medium text-white"
-                  >Run anyway</span
-                >
-              </div>
-            </li>
-
-            <li class="rounded-xl border border-white/10 bg-white/[0.03] p-4">
-              <div class="flex items-center gap-2.5">
-                <span
-                  class="flex h-6 w-6 shrink-0 items-center justify-center rounded-full border border-[#60a5fa]/35 bg-[#1d4ed8]/25 text-xs font-semibold text-[#93c5fd]"
-                >
-                  3
-                </span>
-                <p class="text-sm font-semibold text-white">
-                  Finish & verify anytime
-                </p>
-              </div>
-              <p class="mt-2.5 text-xs leading-relaxed text-zinc-400">
-                Complete the installer and launch Pelta CBR from the Start menu.
-                Every GitHub Release includes
-                <code class="text-zinc-200">SHA256SUMS.txt</code>
-                to verify the binary.
-              </p>
-            </li>
-          </ol>
-        </div>
-      </div>
-
-      <!-- Android Panel -->
-      <div class="dl-panel hidden" data-dl-panel="android">
-        <div class="grid items-center gap-8 md:grid-cols-12">
-          <div class="md:col-span-7">
-            <h3
-              class="font-display text-2xl font-semibold tracking-tight text-white sm:text-3xl"
-            >
-              Pelta CBR for Android
-            </h3>
-            <p
-              class="mt-3 max-w-lg text-sm leading-relaxed text-zinc-400 sm:text-base"
-            >
-              Browse your library and read .cbr, .cbz, and .pdf files on Android
-              phones and tablets with smooth page turns and Lanczos3 scaling.
-            </p>
-            <a
-              class="mt-4 inline-block text-xs font-medium text-zinc-400 underline decoration-zinc-600 underline-offset-4 transition-colors hover:text-white"
-              href={RELEASES_PAGE}
-              rel="noopener noreferrer"
-              target="_blank"
-            >
-              All releases and SHA-256 checksums
-            </a>
-          </div>
-          <div
-            class="flex flex-col items-start gap-5 md:col-span-5 md:items-center"
-          >
-            <svg
-              aria-hidden="true"
-              class="h-11 w-11 text-[#3ddc84]"
-              fill="currentColor"
-              viewBox="0 0 24 24"
-            >
-              <path
-                d="M17.523 15.341a1 1 0 1 1 0-2 1 1 0 0 1 0 2m-11.046 0a1 1 0 1 1 0-2 1 1 0 0 1 0 2m11.405-6.02 1.997-3.46a.416.416 0 0 0-.152-.567.416.416 0 0 0-.568.152l-2.022 3.503C15.59 8.244 13.855 7.85 12 7.85s-3.59.394-5.137 1.099L4.841 5.446a.416.416 0 0 0-.568-.152.416.416 0 0 0-.152.567l1.997 3.46C2.688 11.187.343 14.658 0 18.761h24c-.344-4.103-2.688-7.574-6.118-9.44"
-              />
-            </svg>
-            <div class="flex flex-col items-start gap-2.5 md:items-center">
-              <div class="flex flex-wrap items-center gap-3">
-                <a
-                  class="btn-primary inline-flex h-11 items-center gap-2 rounded-[5px] px-5 text-sm font-medium"
-                  href={DOWNLOADS.android}
+                <div
+                  class="inline-flex h-11 items-center gap-2.5 rounded-[6px] border border-[#a6a6a6]/60 bg-black px-3.5 opacity-80"
                 >
                   <svg
                     aria-hidden="true"
-                    class="h-4 w-4"
-                    fill="none"
-                    stroke="currentColor"
-                    stroke-width="2"
+                    class="h-5 w-5 shrink-0"
                     viewBox="0 0 24 24"
                   >
-                    <path d="M12 3v12m0 0-4-4m4 4 4-4M4 19h16" />
+                    <path
+                      d="M3.61 1.814 13.793 12 3.61 22.186A1.4 1.4 0 0 1 3 21.028V2.972c0-.476.24-.9.61-1.158Z"
+                      fill="#4285F4"
+                    />
+                    <path
+                      d="M17.27 8.523 13.793 12 3.61 1.814c.385-.267.9-.31 1.37-.042l12.29 6.751Z"
+                      fill="#34A853"
+                    />
+                    <path
+                      d="M20.22 10.145c.93.511.93 1.855 0 2.366l-2.95 1.62L13.793 12l3.477-3.477 2.95 1.622Z"
+                      fill="#FBBC04"
+                    />
+                    <path
+                      d="M3.61 22.186 13.793 12l3.477 3.477-12.29 6.751c-.47.268-.985.225-1.37-.042Z"
+                      fill="#EA4335"
+                    />
                   </svg>
-                  Android APK
-                </a>
-                <div
-                  aria-label="Google Play — coming soon"
-                  class="relative inline-flex select-none"
-                  role="img"
-                >
-                  <div
-                    class="inline-flex h-11 items-center gap-2.5 rounded-[6px] border border-[#a6a6a6]/60 bg-black px-3.5 opacity-80"
-                  >
-                    <svg
-                      aria-hidden="true"
-                      class="h-5 w-5 shrink-0"
-                      viewBox="0 0 24 24"
+                  <span class="flex flex-col text-left leading-none">
+                    <span
+                      class="text-[8px] font-medium tracking-[0.06em] text-zinc-300 uppercase"
                     >
-                      <path
-                        d="M3.61 1.814 13.793 12 3.61 22.186A1.4 1.4 0 0 1 3 21.028V2.972c0-.476.24-.9.61-1.158Z"
-                        fill="#4285F4"
-                      />
-                      <path
-                        d="M17.27 8.523 13.793 12 3.61 1.814c.385-.267.9-.31 1.37-.042l12.29 6.751Z"
-                        fill="#34A853"
-                      />
-                      <path
-                        d="M20.22 10.145c.93.511.93 1.855 0 2.366l-2.95 1.62L13.793 12l3.477-3.477 2.95 1.622Z"
-                        fill="#FBBC04"
-                      />
-                      <path
-                        d="M3.61 22.186 13.793 12l3.477 3.477-12.29 6.751c-.47.268-.985.225-1.37-.042Z"
-                        fill="#EA4335"
-                      />
-                    </svg>
-                    <span class="flex flex-col text-left leading-none">
-                      <span
-                        class="text-[8px] font-medium tracking-[0.06em] text-zinc-300 uppercase"
-                      >
-                        Get it on
-                      </span>
-                      <span
-                        class="mt-0.5 text-[14px] font-semibold tracking-tight text-white"
-                      >
-                        Google Play
-                      </span>
+                      Get it on
                     </span>
-                  </div>
-                  <span
-                    class="absolute -top-2 -right-2 rounded-full border border-white/20 bg-[#181920] px-2 py-0.5 text-[10px] font-semibold tracking-wide text-zinc-100 uppercase shadow-sm"
-                  >
-                    Soon
+                    <span
+                      class="mt-0.5 text-[14px] font-semibold tracking-tight text-white"
+                    >
+                      Google Play
+                    </span>
                   </span>
                 </div>
+                <span
+                  class="absolute -top-2 -right-2 rounded-full border border-white/20 bg-[#181920] px-2 py-0.5 text-[10px] font-semibold tracking-wide text-zinc-100 uppercase shadow-sm"
+                >
+                  Soon
+                </span>
               </div>
             </div>
           </div>
         </div>
+      </div>
+    </div>
 
-        <div class="mt-9 border-t border-white/10 pt-8">
-          <div class="flex flex-wrap items-center justify-between gap-2">
-            <p
-              class="text-xs font-semibold tracking-wider text-zinc-300 uppercase"
-            >
-              How to install on Android (APK)
-            </p>
-            <span
-              class="rounded-full border border-white/10 bg-white/5 px-2.5 py-0.5 text-[11px] font-medium text-zinc-400"
-            >
-              Direct APK install
-            </span>
-          </div>
-
-          <ol class="mt-4 grid gap-4 md:grid-cols-3">
-            <li class="rounded-xl border border-white/10 bg-white/[0.03] p-4">
-              <div class="flex items-center gap-2.5">
-                <span
-                  class="flex h-6 w-6 shrink-0 items-center justify-center rounded-full border border-[#60a5fa]/35 bg-[#1d4ed8]/25 text-xs font-semibold text-[#93c5fd]"
-                >
-                  1
-                </span>
-                <p class="text-sm font-semibold text-white">Download the APK</p>
-              </div>
-              <p class="mt-2.5 text-xs leading-relaxed text-zinc-400">
-                Tap
-                <span
-                  class="rounded border border-white/15 bg-white/10 px-1.5 py-0.5 font-medium text-zinc-200"
-                  >Android APK</span
-                >
-                above on your phone or tablet and open the finished download.
-              </p>
-            </li>
-
-            <li class="rounded-xl border border-white/10 bg-white/[0.03] p-4">
-              <div class="flex items-center gap-2.5">
-                <span
-                  class="flex h-6 w-6 shrink-0 items-center justify-center rounded-full border border-[#60a5fa]/35 bg-[#1d4ed8]/25 text-xs font-semibold text-[#93c5fd]"
-                >
-                  2
-                </span>
-                <p class="text-sm font-semibold text-white">
-                  Allow unknown apps
-                </p>
-              </div>
-              <p class="mt-2.5 text-xs leading-relaxed text-zinc-400">
-                If Android prompts you, tap
-                <span
-                  class="rounded border border-white/15 bg-white/10 px-1.5 py-0.5 font-medium text-zinc-200"
-                  >Settings</span
-                >
-                and enable
-                <span
-                  class="rounded border border-white/15 bg-white/10 px-1.5 py-0.5 font-medium text-zinc-200"
-                  >Install unknown apps</span
-                >
-                for your browser.
-              </p>
-            </li>
-
-            <li class="rounded-xl border border-white/10 bg-white/[0.03] p-4">
-              <div class="flex items-center gap-2.5">
-                <span
-                  class="flex h-6 w-6 shrink-0 items-center justify-center rounded-full border border-[#60a5fa]/35 bg-[#1d4ed8]/25 text-xs font-semibold text-[#93c5fd]"
-                >
-                  3
-                </span>
-                <p class="text-sm font-semibold text-white">Install and read</p>
-              </div>
-              <p class="mt-2.5 text-xs leading-relaxed text-zinc-400">
-                Tap
-                <span
-                  class="rounded border border-white/15 bg-white/10 px-1.5 py-0.5 font-medium text-zinc-200"
-                  >Install</span
-                >, open Pelta CBR, and pick the folder where your comics are
-                stored.
-              </p>
-            </li>
-          </ol>
+    <!-- Light 3-step install guides below the download banner -->
+    <div class="mt-6">
+      <!-- Linux Steps -->
+      <div class="dl-steps" data-dl-steps="linux">
+        <div class="flex flex-wrap items-center justify-between gap-2 px-1">
+          <p class="text-muted text-xs font-semibold tracking-wider uppercase">
+            How to install on Linux
+          </p>
+          <span
+            class="border-hairline bg-pill text-muted rounded-full border px-2.5 py-0.5 text-[11px] font-medium"
+          >
+            Portable binary — no root required
+          </span>
         </div>
+
+        <ol class="mt-3 grid gap-4 md:grid-cols-3">
+          <li class="border-hairline bg-surface rounded-xl border p-5">
+            <div class="flex items-center gap-2.5">
+              <span
+                class="bg-accent/10 text-accent-text flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-xs font-semibold"
+              >
+                1
+              </span>
+              <p class="text-title text-sm font-semibold">Save the AppImage</p>
+            </div>
+            <p class="text-body mt-2.5 text-xs leading-relaxed">
+              Download
+              <code class="text-title font-mono">.AppImage</code>
+              and move it wherever you keep portable apps (for example
+              <code class="text-title font-mono">~/Applications</code>).
+            </p>
+          </li>
+
+          <li class="border-hairline bg-surface rounded-xl border p-5">
+            <div class="flex items-center gap-2.5">
+              <span
+                class="bg-accent/10 text-accent-text flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-xs font-semibold"
+              >
+                2
+              </span>
+              <p class="text-title text-sm font-semibold">Mark as executable</p>
+            </div>
+            <p class="text-body mt-2.5 text-xs leading-relaxed">
+              Right-click →
+              <span
+                class="border-hairline bg-bg-subtle text-title rounded border px-1.5 py-0.5 font-medium"
+                >Properties</span
+              >
+              → enable executable, or run:
+            </p>
+            <div
+              class="border-hairline bg-bg-subtle mt-2.5 flex items-center justify-between gap-2 rounded-lg border px-2.5 py-2"
+            >
+              <code class="text-title overflow-x-auto font-mono text-[11px]">
+                chmod +x PeltaComicReader-*.AppImage
+              </code>
+              <button
+                aria-label="Copy chmod command"
+                class="border-hairline bg-surface-elevated text-title shrink-0 cursor-pointer rounded border px-2 py-0.5 text-[11px] font-medium transition-opacity hover:opacity-80"
+                data-copy-cmd="chmod +x PeltaComicReader-linux-x86_64.AppImage"
+                type="button"
+              >
+                Copy
+              </button>
+            </div>
+          </li>
+
+          <li class="border-hairline bg-surface rounded-xl border p-5">
+            <div class="flex items-center gap-2.5">
+              <span
+                class="bg-accent/10 text-accent-text flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-xs font-semibold"
+              >
+                3
+              </span>
+              <p class="text-title text-sm font-semibold">Launch and read</p>
+            </div>
+            <p class="text-body mt-2.5 text-xs leading-relaxed">
+              Double-click the file to open Pelta CBR. Drag any
+              <code class="text-title font-mono">.cbr</code>,
+              <code class="text-title font-mono">.cbz</code>, or
+              <code class="text-title font-mono">.pdf</code>
+              directly into the window.
+            </p>
+          </li>
+        </ol>
+      </div>
+
+      <!-- macOS Steps -->
+      <div class="dl-steps hidden" data-dl-steps="macos">
+        <div class="flex flex-wrap items-center justify-between gap-2 px-1">
+          <p class="text-muted text-xs font-semibold tracking-wider uppercase">
+            How to install on macOS (Gatekeeper)
+          </p>
+          <span
+            class="border-hairline bg-pill text-body rounded-full border px-2.5 py-0.5 text-[11px] font-medium"
+          >
+            Unsigned open-source build — first launch only
+          </span>
+        </div>
+
+        <ol class="mt-3 grid gap-4 md:grid-cols-3">
+          <li class="border-hairline bg-surface rounded-xl border p-5">
+            <div class="flex items-center gap-2.5">
+              <span
+                class="bg-accent/10 text-accent-text flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-xs font-semibold"
+              >
+                1
+              </span>
+              <p class="text-title text-sm font-semibold">
+                Drag to Applications
+              </p>
+            </div>
+            <p class="text-body mt-2.5 text-xs leading-relaxed">
+              Open the downloaded
+              <code class="text-title font-mono">.dmg</code>
+              and drag
+              <span
+                class="border-hairline bg-bg-subtle text-title rounded border px-1.5 py-0.5 font-medium"
+                >Pelta CBR.app</span
+              >
+              into your
+              <span
+                class="border-hairline bg-bg-subtle text-title rounded border px-1.5 py-0.5 font-medium"
+                >Applications</span
+              >
+              folder.
+            </p>
+          </li>
+
+          <li class="border-hairline bg-surface rounded-xl border p-5">
+            <div class="flex items-center gap-2.5">
+              <span
+                class="bg-accent/10 text-accent-text flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-xs font-semibold"
+              >
+                2
+              </span>
+              <p class="text-title text-sm font-semibold">
+                Allow in Gatekeeper
+              </p>
+            </div>
+            <p class="text-body mt-2.5 text-xs leading-relaxed">
+              Because Pelta CBR does not use a paid Apple Developer certificate
+              yet,
+              <span
+                class="border-hairline bg-bg-subtle text-title rounded border px-1.5 py-0.5 font-medium"
+                >Right-click</span
+              >
+              the app →
+              <span
+                class="border-hairline bg-bg-subtle text-title rounded border px-1.5 py-0.5 font-medium"
+                >Open</span
+              >
+              →
+              <span
+                class="border-hairline bg-bg-subtle text-title rounded border px-1.5 py-0.5 font-medium"
+                >Open</span
+              >.
+            </p>
+          </li>
+
+          <li class="border-hairline bg-surface rounded-xl border p-5">
+            <div class="flex items-center gap-2.5">
+              <span
+                class="bg-accent/10 text-accent-text flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-xs font-semibold"
+              >
+                3
+              </span>
+              <p class="text-title text-sm font-semibold">
+                Or clear quarantine once
+              </p>
+            </div>
+            <p class="text-body mt-2.5 text-xs leading-relaxed">
+              If macOS Sequoia still blocks it, run this once in Terminal:
+            </p>
+            <div
+              class="border-hairline bg-bg-subtle mt-2.5 flex items-center justify-between gap-2 rounded-lg border px-2.5 py-2"
+            >
+              <code class="text-title overflow-x-auto font-mono text-[11px]">
+                xattr -cr "/Applications/Pelta CBR.app"
+              </code>
+              <button
+                aria-label="Copy xattr command"
+                class="border-hairline bg-surface-elevated text-title shrink-0 cursor-pointer rounded border px-2 py-0.5 text-[11px] font-medium transition-opacity hover:opacity-80"
+                data-copy-cmd='xattr -cr "/Applications/Pelta CBR.app"'
+                type="button"
+              >
+                Copy
+              </button>
+            </div>
+          </li>
+        </ol>
+      </div>
+
+      <!-- Windows Steps -->
+      <div class="dl-steps hidden" data-dl-steps="windows">
+        <div class="flex flex-wrap items-center justify-between gap-2 px-1">
+          <p class="text-muted text-xs font-semibold tracking-wider uppercase">
+            How to install on Windows (SmartScreen)
+          </p>
+          <span
+            class="border-hairline bg-pill text-body rounded-full border px-2.5 py-0.5 text-[11px] font-medium"
+          >
+            Unsigned open-source installer
+          </span>
+        </div>
+
+        <ol class="mt-3 grid gap-4 md:grid-cols-3">
+          <li class="border-hairline bg-surface rounded-xl border p-5">
+            <div class="flex items-center gap-2.5">
+              <span
+                class="bg-accent/10 text-accent-text flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-xs font-semibold"
+              >
+                1
+              </span>
+              <p class="text-title text-sm font-semibold">Open the MSI file</p>
+            </div>
+            <p class="text-body mt-2.5 text-xs leading-relaxed">
+              Double-click the downloaded
+              <code class="text-title font-mono">.msi</code>
+              installer from your Downloads folder to start setup.
+            </p>
+          </li>
+
+          <li class="border-hairline bg-surface rounded-xl border p-5">
+            <div class="flex items-center gap-2.5">
+              <span
+                class="bg-accent/10 text-accent-text flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-xs font-semibold"
+              >
+                2
+              </span>
+              <p class="text-title text-sm font-semibold">
+                Pass Windows SmartScreen
+              </p>
+            </div>
+            <p class="text-body mt-2.5 text-xs leading-relaxed">
+              If Windows shows
+              <em class="text-title">"Windows protected your PC"</em>, click:
+            </p>
+            <div class="mt-2.5 flex flex-wrap items-center gap-1.5 text-xs">
+              <span
+                class="border-hairline bg-bg-subtle text-title rounded border px-2 py-0.5 font-medium"
+                >More info</span
+              >
+              <span aria-hidden="true" class="text-muted">→</span>
+              <span
+                class="border-accent/30 bg-accent/10 text-accent-text rounded border px-2 py-0.5 font-medium"
+                >Run anyway</span
+              >
+            </div>
+          </li>
+
+          <li class="border-hairline bg-surface rounded-xl border p-5">
+            <div class="flex items-center gap-2.5">
+              <span
+                class="bg-accent/10 text-accent-text flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-xs font-semibold"
+              >
+                3
+              </span>
+              <p class="text-title text-sm font-semibold">
+                Finish & verify any time
+              </p>
+            </div>
+            <p class="text-body mt-2.5 text-xs leading-relaxed">
+              Complete the installer and launch Pelta CBR from the Start menu.
+              Every GitHub Release includes
+              <code class="text-title font-mono">SHA256SUMS.txt</code>
+              to verify the binary.
+            </p>
+          </li>
+        </ol>
+      </div>
+
+      <!-- Android Steps -->
+      <div class="dl-steps hidden" data-dl-steps="android">
+        <div class="flex flex-wrap items-center justify-between gap-2 px-1">
+          <p class="text-muted text-xs font-semibold tracking-wider uppercase">
+            How to install on Android (APK)
+          </p>
+          <span
+            class="border-hairline bg-pill text-muted rounded-full border px-2.5 py-0.5 text-[11px] font-medium"
+          >
+            Direct APK install
+          </span>
+        </div>
+
+        <ol class="mt-3 grid gap-4 md:grid-cols-3">
+          <li class="border-hairline bg-surface rounded-xl border p-5">
+            <div class="flex items-center gap-2.5">
+              <span
+                class="bg-accent/10 text-accent-text flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-xs font-semibold"
+              >
+                1
+              </span>
+              <p class="text-title text-sm font-semibold">Download the APK</p>
+            </div>
+            <p class="text-body mt-2.5 text-xs leading-relaxed">
+              Tap
+              <span
+                class="border-hairline bg-bg-subtle text-title rounded border px-1.5 py-0.5 font-medium"
+                >Android APK</span
+              >
+              above on your phone or tablet and open the finished download.
+            </p>
+          </li>
+
+          <li class="border-hairline bg-surface rounded-xl border p-5">
+            <div class="flex items-center gap-2.5">
+              <span
+                class="bg-accent/10 text-accent-text flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-xs font-semibold"
+              >
+                2
+              </span>
+              <p class="text-title text-sm font-semibold">Allow unknown apps</p>
+            </div>
+            <p class="text-body mt-2.5 text-xs leading-relaxed">
+              If Android prompts you, tap
+              <span
+                class="border-hairline bg-bg-subtle text-title rounded border px-1.5 py-0.5 font-medium"
+                >Settings</span
+              >
+              and enable
+              <span
+                class="border-hairline bg-bg-subtle text-title rounded border px-1.5 py-0.5 font-medium"
+                >Install unknown apps</span
+              >
+              for your browser.
+            </p>
+          </li>
+
+          <li class="border-hairline bg-surface rounded-xl border p-5">
+            <div class="flex items-center gap-2.5">
+              <span
+                class="bg-accent/10 text-accent-text flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-xs font-semibold"
+              >
+                3
+              </span>
+              <p class="text-title text-sm font-semibold">Install and read</p>
+            </div>
+            <p class="text-body mt-2.5 text-xs leading-relaxed">
+              Tap
+              <span
+                class="border-hairline bg-bg-subtle text-title rounded border px-1.5 py-0.5 font-medium"
+                >Install</span
+              >, open Pelta CBR, and pick the folder where your comics are
+              stored.
+            </p>
+          </li>
+        </ol>
       </div>
     </div>
   </div>
@@ -766,6 +757,9 @@ import { DOWNLOADS, RELEASES_PAGE } from "../data/site";
   );
   const panels = Array.from(
     document.querySelectorAll<HTMLElement>("[data-dl-panel]")
+  );
+  const stepGroups = Array.from(
+    document.querySelectorAll<HTMLElement>("[data-dl-steps]")
   );
 
   function selectTab(target: string) {
@@ -782,6 +776,9 @@ import { DOWNLOADS, RELEASES_PAGE } from "../data/site";
     }
     for (const panel of panels) {
       panel.classList.toggle("hidden", panel.dataset.dlPanel !== target);
+    }
+    for (const group of stepGroups) {
+      group.classList.toggle("hidden", group.dataset.dlSteps !== target);
     }
   }
 
