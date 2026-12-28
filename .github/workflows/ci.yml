@@ -15,16 +15,10 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v5
 
-      - name: Setup Bun
-        uses: oven-sh/setup-bun@v2
+      - name: Setup mise
+        uses: jdx/mise-action@v5
         with:
-          bun-version: latest
+          locked: true
 
-      - name: Install dependencies
-        run: bun install --frozen-lockfile
-
-      - name: Build landing site
-        run: bun run build:site
-
-      - name: Lint installer script
-        run: shellcheck -s bash apps/site/public/install.sh
+      - name: Check and build landing site
+        run: mise run check:site
