@@ -180,6 +180,29 @@
   transform: translate(-50%, -50%) rotate(0deg) scaleY(1);
 }
 
+.btn-secondary {
+  color: var(--title);
+  background-color: var(--surface-elevated);
+  border-color: var(--border);
+  transition:
+    background-color 180ms ease,
+    border-color 180ms ease,
+    box-shadow 180ms ease,
+    transform 180ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.btn-secondary:hover,
+.btn-secondary:focus-visible {
+  background-color: color-mix(in srgb, var(--title) 5%, var(--surface-elevated));
+  border-color: color-mix(in srgb, var(--title) 24%, var(--border));
+  box-shadow: 0 4px 12px -4px color-mix(in srgb, var(--title) 16%, transparent);
+  transform: translateY(-1px);
+}
+
+.btn-secondary:active {
+  transform: translateY(0);
+}
+
 @media (prefers-reduced-motion: reduce) {
   .btn-primary {
     transition: background-color 150ms ease;
@@ -192,6 +215,11 @@
   .btn-primary:hover,
   .btn-primary:focus-visible {
     background-color: var(--accent-hover);
+  }
+
+  .btn-secondary:hover,
+  .btn-secondary:focus-visible {
+    transform: none;
   }
 }
 
