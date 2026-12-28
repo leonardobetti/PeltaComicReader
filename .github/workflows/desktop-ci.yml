@@ -48,6 +48,7 @@ jobs:
             pkg-config \
             libwayland-dev \
             libxkbcommon-dev \
+            libxkbcommon-x11-dev \
             libfontconfig1-dev \
             libvulkan-dev \
             libfreetype6-dev
@@ -67,7 +68,7 @@ jobs:
       matrix:
         include:
           - arch: arm64
-            runner: macos-14
+            runner: macos-15
             target: aarch64-apple-darwin
           - arch: x86_64
             runner: macos-15-intel

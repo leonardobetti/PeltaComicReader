@@ -33,6 +33,7 @@ jobs:
             desktop-file-utils \
             libwayland-dev \
             libxkbcommon-dev \
+            libxkbcommon-x11-dev \
             libfontconfig1-dev \
             libvulkan-dev \
             libfreetype6-dev
