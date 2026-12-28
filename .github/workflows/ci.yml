@@ -1,8 +1,7 @@
 name: CI
 
-# Only the landing site runs on GitHub Actions. Tauri and Capacitor builds run
-# locally via scripts/ci-local.sh (and platform-specific package scripts).
-# The Linux app is built in its own repo: leonardobetti/pelta-cbr-linux.
+# Only the landing site runs on GitHub Actions. Web, site, installer, and Rust
+# workspace checks run locally via scripts/ci-local.sh.
 
 on:
   push:
@@ -16,16 +15,10 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v5
 
-      - name: Setup Bun
-        uses: oven-sh/setup-bun@v2
+      - name: Setup mise
+        uses: jdx/mise-action@v5
         with:
-          bun-version: latest
+          locked: true
 
-      - name: Install dependencies
-        run: bun install --frozen-lockfile
-
-      - name: Build landing site
-        run: bun run build:site
-
-      - name: Lint installer script
-        run: shellcheck -s bash apps/site/public/install.sh
+      - name: Check and build landing site
+        run: mise run check:site

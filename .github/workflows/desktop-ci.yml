@@ -1,0 +1,126 @@
+name: Desktop Cross-Platform CI
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main, master]
+    paths:
+      - "Cargo.toml"
+      - "Cargo.lock"
+      - "crates/**"
+      - "patches/**"
+      - "packaging/**"
+      - ".github/workflows/desktop-ci.yml"
+  pull_request:
+    paths:
+      - "Cargo.toml"
+      - "Cargo.lock"
+      - "crates/**"
+      - "patches/**"
+      - "packaging/**"
+      - ".github/workflows/desktop-ci.yml"
+
+concurrency:
+  group: desktop-ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  linux-x86_64:
+    runs-on: ubuntu-22.04
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v5
+
+      - name: Install Rust
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          components: clippy
+
+      - name: Rust cache
+        uses: Swatinem/rust-cache@v2
+
+      - name: Install Linux build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            build-essential \
+            g++ \
+            pkg-config \
+            libwayland-dev \
+            libxkbcommon-dev \
+            libxkbcommon-x11-dev \
+            libfontconfig1-dev \
+            libvulkan-dev \
+            libfreetype6-dev
+
+      - name: Test workspace
+        run: cargo test --workspace
+
+      - name: Clippy
+        run: cargo clippy --workspace --all-targets -- -D warnings
+
+      - name: Release build (pelta-desktop)
+        run: cargo build --release -p pelta-desktop
+
+  macos:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: arm64
+            runner: macos-15
+            target: aarch64-apple-darwin
+          - arch: x86_64
+            runner: macos-15-intel
+            target: x86_64-apple-darwin
+    runs-on: ${{ matrix.runner }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v5
+
+      - name: Install Rust
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.target }}
+
+      - name: Rust cache
+        uses: Swatinem/rust-cache@v2
+        with:
+          key: macos-${{ matrix.arch }}
+
+      - name: Test workspace
+        run: cargo test --workspace --target ${{ matrix.target }}
+
+      - name: Release build (pelta-desktop)
+        run: cargo build --release -p pelta-desktop --target ${{ matrix.target }}
+
+  windows-x86_64:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v5
+
+      - name: Install Rust
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Rust cache
+        uses: Swatinem/rust-cache@v2
+        with:
+          key: windows-x86_64
+
+      - name: Test workspace
+        run: cargo test --workspace
+
+      - name: Release build (pelta-desktop)
+        run: cargo build --release -p pelta-desktop
+
+      - name: Smoke-test WiX MSI packaging
+        shell: pwsh
+        run: |
+          dotnet tool install --global wix --version 4.0.5
+          New-Item -ItemType Directory -Force -Path dist | Out-Null
+          wix build packaging/windows/pelta.wxs `
+            -d Version=0.2.0 `
+            -d ExePath=target/release/pelta-desktop.exe `
+            -d IconPath=packaging/windows/pelta.ico `
+            -o dist/PeltaComicReader-windows-x86_64.msi

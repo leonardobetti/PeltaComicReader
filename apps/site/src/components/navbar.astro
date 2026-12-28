@@ -1,0 +1,117 @@
+---
+---
+
+<header
+  class="border-hairline-subtle sticky top-0 z-40 border-b backdrop-blur-md transition-colors"
+  style="background-color: color-mix(in srgb, var(--bg) 88%, transparent);"
+>
+  <div
+    class="mx-auto flex h-15 max-w-6xl items-center justify-between px-5 sm:px-8"
+  >
+    <a class="flex items-center gap-2.5 no-underline" href="#top">
+      <span
+        aria-hidden="true"
+        class="flex h-7 w-7 items-center justify-center rounded-[6px] bg-[#0a0a0a] text-white"
+      >
+        <svg
+          aria-hidden="true"
+          class="h-4 w-4"
+          fill="none"
+          viewBox="0 0 551 551"
+        >
+          <path
+            d="M0 258.592C0 401.41 115.774 517.183 258.592 517.183C303.892 517.183 346.471 505.535 383.498 485.07C387.063 483.101 391.223 482.453 395.19 483.375L551 551L483.377 395.188C482.452 391.221 483.102 387.06 485.072 383.495C505.536 346.469 517.184 303.891 517.184 258.592C517.184 115.775 401.408 0 258.592 0C115.774 0 0 115.775 0 258.592Z"
+            fill="currentColor"
+          />
+        </svg>
+      </span>
+      <span
+        class="font-display text-title text-[1.02rem] font-semibold tracking-tight"
+      >
+        Pelta CBR
+      </span>
+    </a>
+
+    <nav
+      aria-label="Primary"
+      class="text-body hidden items-center gap-7 text-sm font-medium md:flex"
+    >
+      <a class="transition-opacity hover:opacity-70" href="#features"
+        >Features</a
+      >
+      <a class="transition-opacity hover:opacity-70" href="#download"
+        >Download</a
+      >
+    </nav>
+
+    <div class="flex items-center gap-2.5">
+      <button
+        aria-label="Toggle Light Paper and Dark OLED theme"
+        class="border-hairline bg-surface text-title flex h-8.5 w-8.5 cursor-pointer items-center justify-center rounded-[5px] border transition-opacity hover:opacity-80"
+        id="theme-toggle"
+        type="button"
+      >
+        <svg
+          aria-hidden="true"
+          class="h-4 w-4"
+          fill="none"
+          id="icon-moon"
+          stroke="currentColor"
+          stroke-width="1.8"
+          viewBox="0 0 24 24"
+        >
+          <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z" />
+        </svg>
+        <svg
+          aria-hidden="true"
+          class="hidden h-4 w-4"
+          fill="none"
+          id="icon-sun"
+          stroke="currentColor"
+          stroke-width="1.8"
+          viewBox="0 0 24 24"
+        >
+          <circle cx="12" cy="12" r="4" />
+          <path
+            d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"
+          />
+        </svg>
+      </button>
+
+      <a
+        class="btn-primary inline-flex h-8.5 items-center rounded-[5px] px-3.5 text-sm font-medium"
+        href="#download"
+      >
+        Download
+      </a>
+    </div>
+  </div>
+</header>
+
+<script>
+  const toggle = document.querySelector("#theme-toggle");
+  const iconMoon = document.querySelector("#icon-moon");
+  const iconSun = document.querySelector("#icon-sun");
+
+  function syncIcons() {
+    const isDark = document.documentElement.dataset.theme === "dark";
+    iconMoon?.classList.toggle("hidden", isDark);
+    iconSun?.classList.toggle("hidden", !isDark);
+  }
+
+  syncIcons();
+
+  toggle?.addEventListener("click", () => {
+    const next =
+      document.documentElement.dataset.theme === "dark" ? "light" : "dark";
+    document.documentElement.dataset.theme = next;
+    const schemeMeta = document.querySelector('meta[name="color-scheme"]');
+    schemeMeta?.setAttribute("content", next);
+    try {
+      localStorage.setItem("pelta-site-theme", next);
+    } catch {
+      // Ignore storage errors in restricted browsing modes.
+    }
+    syncIcons();
+  });
+</script>

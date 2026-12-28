@@ -1,0 +1,67 @@
+{
+  "expo": {
+    "name": "Pelta CBR",
+    "slug": "pelta-comic-reader",
+    "version": "0.2.0",
+    "orientation": "default",
+    "icon": "./assets/images/icon.png",
+    "scheme": "pelta",
+    "userInterfaceStyle": "light",
+    "newArchEnabled": true,
+    "android": {
+      "package": "com.pelta.comicreader",
+      "adaptiveIcon": {
+        "backgroundColor": "#000000",
+        "foregroundImage": "./assets/images/android-icon-foreground.png",
+        "backgroundImage": "./assets/images/android-icon-background.png",
+        "monochromeImage": "./assets/images/android-icon-monochrome.png"
+      },
+      "predictiveBackGestureEnabled": false,
+      "intentFilters": [
+        {
+          "action": "VIEW",
+          "category": ["DEFAULT", "BROWSABLE"],
+          "data": [
+            { "mimeType": "application/vnd.comicbook+zip" },
+            { "mimeType": "application/vnd.comicbook-rar" },
+            { "mimeType": "application/x-cbz" },
+            { "mimeType": "application/x-cbr" },
+            { "mimeType": "application/x-cbt" },
+            { "mimeType": "application/pdf" },
+            { "mimeType": "application/zip" },
+            { "mimeType": "application/x-rar-compressed" },
+            { "mimeType": "application/x-tar" }
+          ]
+        },
+        {
+          "action": "VIEW",
+          "category": ["DEFAULT", "BROWSABLE"],
+          "data": [
+            { "scheme": "file", "mimeType": "*/*", "pathPattern": ".*\\\\.cbz" },
+            { "scheme": "file", "mimeType": "*/*", "pathPattern": ".*\\\\.cbr" },
+            { "scheme": "file", "mimeType": "*/*", "pathPattern": ".*\\\\.cbt" },
+            { "scheme": "file", "mimeType": "*/*", "pathPattern": ".*\\\\.pdf" },
+            { "scheme": "content", "mimeType": "*/*", "pathPattern": ".*\\\\.cbz" },
+            { "scheme": "content", "mimeType": "*/*", "pathPattern": ".*\\\\.cbr" },
+            { "scheme": "content", "mimeType": "*/*", "pathPattern": ".*\\\\.cbt" },
+            { "scheme": "content", "mimeType": "*/*", "pathPattern": ".*\\\\.pdf" }
+          ]
+        }
+      ]
+    },
+    "plugins": [
+      "expo-router",
+      [
+        "expo-splash-screen",
+        {
+          "backgroundColor": "#F6F5F2",
+          "image": "./assets/images/splash-icon.png",
+          "imageWidth": 76
+        }
+      ]
+    ],
+    "experiments": {
+      "typedRoutes": true
+    }
+  }
+}

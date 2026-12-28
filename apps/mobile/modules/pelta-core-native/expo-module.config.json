@@ -1,0 +1,6 @@
+{
+  "platforms": ["android"],
+  "android": {
+    "modules": ["com.pelta.comicreader.PeltaCoreModule"]
+  }
+}

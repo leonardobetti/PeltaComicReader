@@ -1,0 +1,47 @@
+name: mise-upgrade
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "0 6 * * 1"
+  # Someone ticked the rebase box mise commented on an upgrade pull request.
+  # A comment starts this even while the pull request has merge conflicts.
+  issue_comment:
+    types: [edited]
+
+permissions: {}
+
+concurrency:
+  # A comment edit that asks for no rebase gets a group of its own, so it
+  # cannot replace a rebase that is waiting.
+  group: >-
+    ${{ github.workflow }}-${{ github.event_name != 'issue_comment' && 'schedule' ||
+    github.event.comment.user.id == github.event.issue.user.id &&
+    contains(github.event.comment.body, '- [x] <!-- mise rebase -->') &&
+    !contains(github.event.changes.body.from, '- [x] <!-- mise rebase -->') && github.event.issue.number ||
+    github.run_id }}
+  cancel-in-progress: false
+
+jobs:
+  mise-upgrade:
+    # A comment edit runs only when its author's rebase box was ticked. mise
+    # checks the box again.
+    if: >-
+      github.event_name != 'issue_comment' || (
+        github.event.issue.pull_request &&
+        github.event.comment.user.id == github.event.issue.user.id &&
+        github.event.sender.type != 'Bot' &&
+        github.event.changes.body &&
+        contains(github.event.comment.body, '- [x] <!-- mise rebase -->') &&
+        !contains(github.event.changes.body.from, '- [x] <!-- mise rebase -->'))
+    permissions:
+      contents: read
+      pull-requests: read
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      # Checks out the repository, installs mise and runs `mise upgrade --pr`.
+      # Later releases of the action come with v5, without generating this again.
+      - uses: jdx/mise-action/upgrade@v5
+        with:
+          token: ${{ secrets.MISE_UPGRADE_TOKEN }}

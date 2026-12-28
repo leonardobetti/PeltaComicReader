@@ -1,0 +1,36 @@
+[package]
+name = "pelta-core"
+version = "0.2.0-alpha.1"
+edition.workspace = true
+rust-version.workspace = true
+description = "Archive reading, page decoding, and image processing for Pelta"
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[dependencies]
+image.workspace = true
+fast_image_resize.workspace = true
+thiserror.workspace = true
+zip.workspace = true
+tar.workspace = true
+unrar-ng.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+directories.workspace = true
+rusqlite.workspace = true
+walkdir.workspace = true
+blake3.workspace = true
+zune-jpeg.workspace = true
+quick-xml.workspace = true
+hayro.workspace = true
+
+[target.'cfg(not(target_os = "android"))'.dependencies]
+trash.workspace = true
+
+[features]
+default = []
+test-util = []
+
+[lints]
+workspace = true

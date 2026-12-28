@@ -1,0 +1,247 @@
+@import "tailwindcss";
+@import "@fontsource-variable/inter";
+
+@font-face {
+  font-family: "Overused Grotesk";
+  src: url("/PeltaComicReader/fonts/OverusedGrotesk-VF.woff2")
+    format("woff2-variations");
+  font-weight: 300 900;
+  font-style: normal;
+  font-display: swap;
+}
+
+:root {
+  --bg: #ffffff;
+  --bg-subtle: #f6f5f2;
+  --surface: #fbfaf8;
+  --surface-elevated: #ffffff;
+  --border: #e4e2dc;
+  --border-subtle: #eeece7;
+  --title: #0a0a0a;
+  --body: #3f3f46;
+  --muted: #68655e;
+  --accent: #1d4ed8;
+  --accent-hover: #172554;
+  --accent-text: #1d4ed8;
+  --accent-fg: #ffffff;
+  --kicker: #b91c1c;
+  --pill-bg: #f1f0ec;
+  color-scheme: light;
+}
+
+:root[data-theme="dark"] {
+  --bg: #050507;
+  --bg-subtle: #0a0b0f;
+  --surface: #0c0c0c;
+  --surface-elevated: #141418;
+  --border: #242428;
+  --border-subtle: #19191d;
+  --title: #f5f5f5;
+  --body: #b0b0b8;
+  --muted: #84848e;
+  --accent: #1d4ed8;
+  --accent-hover: #2563eb;
+  --accent-text: #60a5fa;
+  --accent-fg: #ffffff;
+  --kicker: #60a5fa;
+  --pill-bg: #16161b;
+  color-scheme: dark;
+}
+
+@theme inline {
+  --color-bg: var(--bg);
+  --color-bg-subtle: var(--bg-subtle);
+  --color-surface: var(--surface);
+  --color-surface-elevated: var(--surface-elevated);
+  --color-hairline: var(--border);
+  --color-hairline-subtle: var(--border-subtle);
+  --color-title: var(--title);
+  --color-body: var(--body);
+  --color-muted: var(--muted);
+  --color-accent: var(--accent);
+  --color-accent-hover: var(--accent-hover);
+  --color-accent-text: var(--accent-text);
+  --color-accent-fg: var(--accent-fg);
+  --color-pill: var(--pill-bg);
+}
+
+@layer base {
+  html {
+    scroll-behavior: smooth;
+    font-family:
+      "Inter Variable", "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI",
+      sans-serif;
+    -webkit-font-smoothing: antialiased;
+    color: var(--body);
+    background-color: var(--bg);
+    text-rendering: optimizeLegibility;
+  }
+
+  @supports (accent-color: auto) {
+    html {
+      accent-color: var(--accent);
+    }
+  }
+
+  body {
+    font-size: clamp(0.95rem, 0.9rem + 0.2vw, 1.04rem);
+    line-height: 1.65;
+    color: var(--body);
+    background-color: var(--bg);
+    transition:
+      background-color 180ms ease,
+      color 180ms ease;
+  }
+
+  h1,
+  h2,
+  h3,
+  h4,
+  .font-display {
+    font-family:
+      "Overused Grotesk", -apple-system, BlinkMacSystemFont, sans-serif;
+    color: var(--title);
+    letter-spacing: -0.03em;
+  }
+
+  @supports (text-wrap: balance) {
+    h1,
+    h2,
+    h3,
+    h4,
+    .font-display {
+      text-wrap: balance;
+    }
+  }
+
+  @supports (text-wrap: pretty) {
+    p {
+      text-wrap: pretty;
+    }
+  }
+}
+
+.fluid-hero {
+  font-size: clamp(2rem, 1.36rem + 2.72vw, 3.6rem);
+  font-weight: 700;
+  line-height: 1.02;
+}
+
+.fluid-h2 {
+  font-size: clamp(1.85rem, 1.4rem + 1.6vw, 2.75rem);
+  font-weight: 600;
+  line-height: 1.08;
+}
+
+.fluid-h3 {
+  font-size: clamp(1.15rem, 1.05rem + 0.35vw, 1.35rem);
+  font-weight: 600;
+  line-height: 1.25;
+}
+
+.fluid-lead {
+  font-size: clamp(1.04rem, 0.96rem + 0.35vw, 1.22rem);
+  line-height: 1.55;
+}
+
+.section-kicker {
+  font-size: 0.7rem;
+  font-weight: 600;
+  line-height: 1.2;
+  color: var(--kicker);
+  text-transform: uppercase;
+  letter-spacing: 0.11em;
+}
+
+.btn-primary {
+  position: relative;
+  overflow: hidden;
+  color: var(--accent-fg);
+  background-color: var(--accent);
+  isolation: isolate;
+}
+
+.btn-primary::before {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  z-index: -1;
+  width: 150%;
+  aspect-ratio: 1;
+  pointer-events: none;
+  content: "";
+  background-color: var(--accent-hover);
+  transform: translate(-50%, -50%) rotate(-35deg) scaleY(0);
+  transition: transform 0.34s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.btn-primary:hover::before,
+.btn-primary:focus-visible::before {
+  transform: translate(-50%, -50%) rotate(0deg) scaleY(1);
+}
+
+.btn-secondary {
+  color: var(--title);
+  background-color: var(--surface-elevated);
+  border-color: var(--border);
+  transition:
+    background-color 180ms ease,
+    border-color 180ms ease,
+    box-shadow 180ms ease,
+    transform 180ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.btn-secondary:hover,
+.btn-secondary:focus-visible {
+  background-color: color-mix(in srgb, var(--title) 5%, var(--surface-elevated));
+  border-color: color-mix(in srgb, var(--title) 24%, var(--border));
+  box-shadow: 0 4px 12px -4px color-mix(in srgb, var(--title) 16%, transparent);
+  transform: translateY(-1px);
+}
+
+.btn-secondary:active {
+  transform: translateY(0);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .btn-primary {
+    transition: background-color 150ms ease;
+  }
+
+  .btn-primary::before {
+    display: none;
+  }
+
+  .btn-primary:hover,
+  .btn-primary:focus-visible {
+    background-color: var(--accent-hover);
+  }
+
+  .btn-secondary:hover,
+  .btn-secondary:focus-visible {
+    transform: none;
+  }
+}
+
+@supports (content-visibility: auto) {
+  .deferred-section {
+    contain-intrinsic-size: auto none auto 520px;
+    content-visibility: auto;
+  }
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+.theme-dark-only {
+  display: none;
+}
+
+:root[data-theme="dark"] .theme-light-only {
+  display: none;
+}
+
+:root[data-theme="dark"] .theme-dark-only {
+  display: block;
+}

@@ -1,0 +1,73 @@
+[settings]
+experimental = true
+verify_installs = true
+npm.package_manager = "bun"
+
+[tools]
+bun = "1.4"
+shellcheck = "0.11"
+arbitre = "3"
+"aqua:rustsec/rustsec/cargo-audit" = "0.22"
+
+[deps]
+disable = ["npm"]
+
+[deps.bun]
+description = "Install JS workspace dependencies with Bun"
+sources = ["bun.lock", "package.json", "apps/*/package.json"]
+outputs = ["node_modules/.bun"]
+run = "bun install --frozen-lockfile"
+
+[deps.bun.upgrade]
+files = ["bun.lock"]
+run = "bun update --lockfile-only --ignore-scripts --minimum-release-age=604800"
+
+[upgrade_prs]
+minimum_release_age = "7d"
+
+[upgrade_prs.groups.tools]
+tools = ["*"]
+bump = true
+verify = "check:site"
+
+[upgrade_prs.groups.cargo]
+cargo = ["*"]
+
+[upgrade_prs.groups.bun]
+bun = ["*"]
+verify = "check:site"
+
+[upgrade_prs.groups.github-actions]
+github-actions = ["*"]
+
+[tasks."check:site"]
+description = "Check and build the Astro landing site and lint install.sh if present"
+run = """
+bun install --frozen-lockfile
+bun run --cwd apps/site check
+bun run --cwd apps/site build
+if [ -f apps/site/public/install.sh ]; then shellcheck -s bash apps/site/public/install.sh; fi
+"""
+
+[tasks."check:rust"]
+description = "Run Rust workspace tests and clippy"
+run = """
+cargo test --workspace
+cargo clippy --workspace --all-targets -- -D warnings
+"""
+
+[tasks.audit]
+description = "Audit mise tools, Cargo crates, and Bun dependencies"
+run = """
+mise audit --no-global
+cargo audit
+bun audit
+"""
+
+[tasks."deps:check"]
+description = "Preview dependency upgrades without modifying files"
+run = """
+mise deps upgrade cargo --dry-run --minimum-release-age 7d
+mise deps upgrade bun --dry-run
+mise deps upgrade github-actions --dry-run
+"""

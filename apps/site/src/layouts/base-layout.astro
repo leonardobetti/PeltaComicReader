@@ -1,0 +1,79 @@
+---
+import "../styles/global.css";
+
+interface Props {
+  description?: string;
+  title?: string;
+}
+
+const {
+  title = "Pelta CBR | Fast, private graphic novel reader",
+  description = "Open-source graphic novel reader for desktop, tablet, and mobile. Built in Rust and GPUI with Lanczos3 upscaling, drag-and-drop .cbr, .cbz, and .pdf support, and zero telemetry.",
+} = Astro.props;
+
+const base = import.meta.env.BASE_URL.replace(/\/$/u, "");
+const canonicalUrl = new URL(Astro.url.pathname, Astro.site).toString();
+const ogImageUrl = new URL(`${base}/og-image.png`, Astro.site).toString();
+---
+
+<!doctype html>
+<html lang="en-GB">
+  <head>
+    <meta charset="utf-8">
+    <meta content="width=device-width, initial-scale=1" name="viewport">
+    <meta content="light dark" name="color-scheme">
+    <title>{title}</title>
+    <meta content={description} name="description">
+    <link href={canonicalUrl} rel="canonical">
+    <link href={`${base}/icon.svg`} rel="icon" type="image/svg+xml">
+    <link href={`${base}/apple-icon.png`} rel="apple-touch-icon">
+    <link
+      as="font"
+      crossorigin
+      href={`${base}/fonts/OverusedGrotesk-VF.woff2`}
+      rel="preload"
+      type="font/woff2"
+    >
+    <meta content="website" property="og:type">
+    <meta content={title} property="og:title">
+    <meta content={description} property="og:description">
+    <meta content={ogImageUrl} property="og:image">
+    <meta content="1200" property="og:image:width">
+    <meta content="630" property="og:image:height">
+    <meta
+      content="Pelta CBR — An open-source comic reader built for speed"
+      property="og:image:alt"
+    >
+    <meta content={canonicalUrl} property="og:url">
+    <meta content="summary_large_image" name="twitter:card">
+    <meta content={title} name="twitter:title">
+    <meta content={description} name="twitter:description">
+    <meta content={ogImageUrl} name="twitter:image">
+    <script is:inline>
+      (() => {
+        const setTheme = (theme) => {
+          document.documentElement.dataset.theme = theme;
+          const meta = document.querySelector('meta[name="color-scheme"]');
+          if (meta) {
+            meta.setAttribute("content", theme);
+          }
+        };
+        try {
+          const saved = localStorage.getItem("pelta-site-theme");
+          if (saved === "dark" || saved === "light") {
+            setTheme(saved);
+          } else {
+            setTheme("light");
+          }
+        } catch {
+          setTheme("light");
+        }
+      })();
+    </script>
+  </head>
+  <body
+    class="min-h-screen antialiased selection:bg-blue-600/15 selection:text-blue-700"
+  >
+    <slot />
+  </body>
+</html>

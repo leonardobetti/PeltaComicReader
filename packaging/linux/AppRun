@@ -1,0 +1,28 @@
+#!/bin/sh
+# Launch the bundled pelta-desktop binary and forward every CLI argument.
+set -eu
+
+if [ -z "${APPDIR:-}" ]; then
+    APPDIR=$(dirname -- "$(readlink -f -- "$0")")
+fi
+
+# Register the desktop entry and icons in the user's XDG data dir so Wayland
+# docks/taskbars can resolve app_id=com.pelta.ComicReader when launched directly
+# as an AppImage.
+if [ -n "${HOME:-}" ]; then
+    XDG_DATA="${XDG_DATA_HOME:-$HOME/.local/share}"
+    ICON_SVG_DIR="$XDG_DATA/icons/hicolor/scalable/apps"
+    ICON_PNG_DIR="$XDG_DATA/icons/hicolor/256x256/apps"
+    APPS_DIR="$XDG_DATA/applications"
+    (
+        mkdir -p "$ICON_SVG_DIR" "$ICON_PNG_DIR" "$APPS_DIR"
+        cp -f "$APPDIR/com.pelta.ComicReader.svg" "$ICON_SVG_DIR/com.pelta.ComicReader.svg"
+        cp -f "$APPDIR/com.pelta.ComicReader.png" "$ICON_PNG_DIR/com.pelta.ComicReader.png"
+        EXEC_TARGET="${APPIMAGE:-$APPDIR/usr/bin/pelta-desktop}"
+        sed "s|^Exec=.*|Exec=\"$EXEC_TARGET\" %f|" "$APPDIR/com.pelta.ComicReader.desktop" > "$APPS_DIR/com.pelta.ComicReader.desktop"
+    ) 2>/dev/null || true
+fi
+
+export XDG_DATA_DIRS="$APPDIR/usr/share:${XDG_DATA_DIRS:-/usr/local/share:/usr/share}"
+
+exec "$APPDIR/usr/bin/pelta-desktop" "$@"

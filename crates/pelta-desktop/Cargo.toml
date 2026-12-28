@@ -1,0 +1,53 @@
+[package]
+name = "pelta-desktop"
+version = "0.2.0-alpha.1"
+edition.workspace = true
+rust-version.workspace = true
+description = "GPUI desktop shell for Pelta Comic Reader"
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[[bin]]
+name = "pelta-desktop"
+path = "src/main.rs"
+
+[dependencies]
+pelta-core = { path = "../pelta-core" }
+# Clean upstream gpui-kit 1.1.0. Defaults enable x11; gpui_platform still
+# enables wayland on Linux so Wayland sessions keep working.
+gpui-kit = "1.1.0"
+gpui = { version = "=0.3.0", default-features = false, features = [
+    "font-kit",
+] }
+gpui_platform = { version = "=0.3.0", default-features = false, features = [
+    "font-kit",
+] }
+serde.workspace = true
+serde_json.workspace = true
+directories.workspace = true
+image.workspace = true
+# Blocking HTTPS with rustls so AppImage builds stay free of host OpenSSL.
+ureq = { version = "3", default-features = false, features = ["rustls"] }
+
+[target.'cfg(target_os = "linux")'.dependencies]
+gpui = { version = "=0.3.0", default-features = false, features = [
+    "font-kit",
+    "wayland",
+] }
+gpui_platform = { version = "=0.3.0", default-features = false, features = [
+    "wayland",
+    "font-kit",
+] }
+
+[target.'cfg(target_os = "windows")'.dependencies]
+gpui = { version = "=0.3.0", default-features = false, features = [
+    "font-kit",
+    "windows-manifest",
+] }
+
+[target.'cfg(target_os = "windows")'.build-dependencies]
+embed-resource = "3"
+
+[lints]
+workspace = true
