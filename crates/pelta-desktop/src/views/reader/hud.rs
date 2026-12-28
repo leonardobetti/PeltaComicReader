@@ -2,7 +2,7 @@
 
 use gpui::{
     canvas, div, px, rgb, Bounds, Context, InteractiveElement, IntoElement, ParentElement, Pixels,
-    StatefulInteractiveElement, Styled, Window,
+    ScrollEvent, ScrollSource, StatefulInteractiveElement, Styled, TouchPhase, Window,
 };
 use gpui_kit::assets::IconName;
 
@@ -111,6 +111,7 @@ fn scrubber(
     let fill_pct = (ratio * 100.0).clamp(0.0, 100.0);
     let thumb_left = fill_pct;
     let capture = bounds_cell;
+    let touch_x = std::rc::Rc::new(std::cell::Cell::new(None::<f32>));
     div()
         .id("reader-scrubber")
         .relative()
@@ -132,6 +133,29 @@ fn scrubber(
                 }
             }),
         )
+        .on_scroll(cx.listener(move |this, event: &ScrollEvent, _, cx| {
+            if event.source != ScrollSource::Touch {
+                return;
+            }
+            let dx = f32::from(event.delta.pixel_delta(px(16.0)).x);
+            match event.touch_phase {
+                TouchPhase::Started => {
+                    let x = f32::from(event.position.x) + dx;
+                    touch_x.set(Some(x));
+                    jump_from_scrubber_pos(this, x, count, cx);
+                }
+                TouchPhase::Moved => {
+                    if let Some(prev_x) = touch_x.get() {
+                        let x = prev_x + dx;
+                        touch_x.set(Some(x));
+                        jump_from_scrubber_pos(this, x, count, cx);
+                    }
+                }
+                TouchPhase::Ended | TouchPhase::Cancelled => {
+                    touch_x.set(None);
+                }
+            }
+        }))
         .child(
             canvas(
                 move |bounds, _, _| {

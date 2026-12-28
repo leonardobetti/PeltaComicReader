@@ -2,6 +2,9 @@
 members = ["crates/pelta-core", "crates/pelta-desktop", "crates/pelta-mobile-ffi"]
 resolver = "2"
 
+[patch.crates-io]
+gpui_platform_linux = { path = "patches/gpui_platform_linux" }
+
 [workspace.package]
 edition = "2021"
 rust-version = "1.92"

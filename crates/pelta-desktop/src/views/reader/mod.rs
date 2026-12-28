@@ -14,12 +14,12 @@ use std::cell::Cell;
 use std::collections::HashMap;
 use std::rc::Rc;
 use std::sync::Arc;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use gpui::{
     div, px, rgb, rgba, Bounds, Context, InteractiveElement, IntoElement, KeyDownEvent,
     MouseButton, MouseDownEvent, MouseMoveEvent, MouseUpEvent, ParentElement, Pixels, RenderImage,
-    ScrollDelta, ScrollEvent, StatefulInteractiveElement, Styled, Window,
+    ScrollDelta, ScrollEvent, ScrollSource, StatefulInteractiveElement, Styled, TouchPhase, Window,
 };
 use gpui_kit::assets::IconName;
 use image::{Frame, RgbaImage};
@@ -47,6 +47,10 @@ pub(crate) const ZOOM_MAX: f32 = 4.0;
 pub(crate) const ZOOM_DEFAULT: f32 = 1.0;
 /// Keyboard zoom step.
 pub(crate) const ZOOM_STEP: f32 = 0.1;
+/// Horizontal touch drag ratio of viewport width required to commit a page turn.
+pub(crate) const TOUCH_TURN_DISTANCE_RATIO: f32 = 0.30;
+/// Horizontal touch flick velocity (logical px/s) required to commit a page turn.
+pub(crate) const TOUCH_TURN_VELOCITY_THRESHOLD: f32 = 500.0;
 /// Idle delay before the HUD hides itself.
 const HUD_HIDE_AFTER: Duration = Duration::from_millis(500);
 /// Top edge hot-zone height in logical pixels that reveals the reader HUD on hover.
@@ -266,6 +270,19 @@ pub(crate) struct PanDrag {
     pub(crate) last: (f32, f32),
 }
 
+/// Active single-finger horizontal touch swipe gesture in unzoomed reader mode.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub(crate) struct TouchSwipe {
+    /// Accumulated raw horizontal drag distance in logical pixels.
+    pub(crate) accumulated_dx: f32,
+    /// Timestamp of the previous touch move sample.
+    pub(crate) last_at: Instant,
+    /// Smoothed horizontal velocity in logical pixels per second.
+    pub(crate) velocity_x: f32,
+    /// Visual horizontal translation applied to the page container.
+    pub(crate) visual_offset_x: f32,
+}
+
 /// Live reader session owned by [`PeltaApp`].
 pub(crate) struct ReaderSession {
     /// How the comic was opened.
@@ -300,6 +317,8 @@ pub(crate) struct ReaderSession {
     pub(crate) scale_factor: f32,
     /// Active pan drag, if any.
     pub(crate) drag: Option<PanDrag>,
+    /// Active single-finger horizontal touch swipe, if any.
+    pub(crate) touch_swipe: Option<TouchSwipe>,
     /// Generation token so stale background jobs are ignored.
     pub(crate) generation: u64,
     /// Token so a slower earlier page reload cannot overwrite a later turn.
@@ -344,6 +363,7 @@ impl ReaderSession {
             viewport: (1100.0, 720.0),
             scale_factor: 1.0,
             drag: None,
+            touch_swipe: None,
             generation,
             reload_generation: 0,
             prefetch_generation: 0,
@@ -442,6 +462,12 @@ impl ReaderSession {
     #[must_use]
     pub(crate) fn content_size(&self, fit: FitMode, mode: ReadingMode) -> (f32, f32) {
         fitted_content_size(&self.pages, self.viewport, fit, mode)
+    }
+
+    /// Current horizontal visual drag offset from an active touch swipe.
+    #[must_use]
+    pub(crate) fn touch_swipe_offset_x(&self) -> f32 {
+        self.touch_swipe.map_or(0.0, |swipe| swipe.visual_offset_x)
     }
 }
 
@@ -1460,13 +1486,120 @@ pub(crate) fn handle_key(
     }
 }
 
-/// Apply a scroll event: Ctrl+wheel zooms, otherwise pan or turn the page.
+/// Decide whether a horizontal touch drag/flick should commit a page turn.
+///
+/// Matches mobile `gestureMath.ts`: commits when `|vx| > 500 px/s` or
+/// `|dx| > viewport_width * 0.30`, honoring LTR and RTL reading direction.
+/// Returns `+1` for next page, `-1` for previous page, or `0` to snap back.
+#[must_use]
+pub(crate) fn should_commit_touch_turn(
+    translation_x: f32,
+    velocity_x: f32,
+    viewport_width: f32,
+    direction: ReadingDirection,
+) -> i8 {
+    let visual_dir: i8 = if velocity_x.abs() > TOUCH_TURN_VELOCITY_THRESHOLD {
+        if velocity_x > 0.0 {
+            1
+        } else {
+            -1
+        }
+    } else if viewport_width > 0.0
+        && translation_x.abs() > viewport_width * TOUCH_TURN_DISTANCE_RATIO
+    {
+        if translation_x > 0.0 {
+            1
+        } else {
+            -1
+        }
+    } else {
+        0
+    };
+
+    if visual_dir == 0 {
+        return 0;
+    }
+
+    match direction {
+        ReadingDirection::RightToLeft => {
+            if visual_dir > 0 {
+                1
+            } else {
+                -1
+            }
+        }
+        ReadingDirection::LeftToRight => {
+            if visual_dir < 0 {
+                1
+            } else {
+                -1
+            }
+        }
+    }
+}
+
+/// Rubber-band resistance when dragging past the first or last page boundary.
+#[must_use]
+pub(crate) fn rubber_band(distance: f32, dimension: f32) -> f32 {
+    if dimension <= 0.0 || distance == 0.0 {
+        return 0.0;
+    }
+    let factor = 0.55;
+    let abs = distance.abs();
+    let damped = (abs * dimension * factor) / (dimension + abs * factor);
+    if distance < 0.0 {
+        -damped
+    } else {
+        damped
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum SwipeBoundary {
+    Free,
+    Blocked,
+}
+
+fn swipe_boundary(
+    raw_dx: f32,
+    direction: ReadingDirection,
+    has_prev: Option<usize>,
+    has_next: Option<usize>,
+) -> SwipeBoundary {
+    let wants_next = match direction {
+        ReadingDirection::LeftToRight => raw_dx < 0.0,
+        ReadingDirection::RightToLeft => raw_dx > 0.0,
+    };
+    let wants_prev = match direction {
+        ReadingDirection::LeftToRight => raw_dx > 0.0,
+        ReadingDirection::RightToLeft => raw_dx < 0.0,
+    };
+    if (wants_next && has_next.is_none()) || (wants_prev && has_prev.is_none()) {
+        SwipeBoundary::Blocked
+    } else {
+        SwipeBoundary::Free
+    }
+}
+
+fn touch_swipe_visual_offset(raw_dx: f32, viewport_w: f32, boundary: SwipeBoundary) -> f32 {
+    match boundary {
+        SwipeBoundary::Blocked => rubber_band(raw_dx, viewport_w),
+        SwipeBoundary::Free => raw_dx.clamp(-viewport_w, viewport_w),
+    }
+}
+
+/// Apply a scroll event: touchscreen swipes/pans, or pointer Ctrl+wheel zoom / pan / page turn.
 pub(crate) fn handle_scroll(
     app: &mut PeltaApp,
     event: &ScrollEvent,
     viewport: (f32, f32),
     cx: &mut Context<'_, PeltaApp>,
 ) {
+    if event.source == ScrollSource::Touch {
+        handle_touch_scroll(app, event, viewport, cx);
+        return;
+    }
+
     let delta = event.delta.pixel_delta(px(16.0));
     let dy = f32::from(delta.y);
     if event.modifiers.control {
@@ -1488,6 +1621,106 @@ pub(crate) fn handle_scroll(
                 app.reader_next(cx);
             } else if dy > 0.0 {
                 app.reader_prev(cx);
+            }
+        }
+    }
+}
+
+fn handle_touch_scroll(
+    app: &mut PeltaApp,
+    event: &ScrollEvent,
+    viewport: (f32, f32),
+    cx: &mut Context<'_, PeltaApp>,
+) {
+    let delta = event.delta.pixel_delta(px(16.0));
+    let dx = f32::from(delta.x);
+    let dy = f32::from(delta.y);
+
+    let zoomed = app
+        .reader
+        .as_ref()
+        .is_some_and(|session| session.state.zoom > ZOOM_DEFAULT);
+    if zoomed {
+        if let Some(session) = app.reader.as_mut() {
+            session.touch_swipe = None;
+        }
+        if matches!(event.touch_phase, TouchPhase::Started | TouchPhase::Moved) {
+            app.reader_pan_by(dx, dy, viewport, cx);
+        }
+        return;
+    }
+
+    let mode = app.settings.reading.mode;
+    let direction = app.settings.reading.direction;
+    let now = Instant::now();
+
+    match event.touch_phase {
+        TouchPhase::Started => {
+            if let Some(session) = app.reader.as_mut() {
+                let boundary = swipe_boundary(
+                    dx,
+                    direction,
+                    session.prev_page(mode),
+                    session.next_page(mode),
+                );
+                let visual_offset_x = touch_swipe_visual_offset(dx, viewport.0, boundary);
+                session.touch_swipe = Some(TouchSwipe {
+                    accumulated_dx: dx,
+                    last_at: now,
+                    velocity_x: 0.0,
+                    visual_offset_x,
+                });
+                cx.notify();
+            }
+        }
+        TouchPhase::Moved => {
+            if let Some(session) = app.reader.as_mut() {
+                let prev = session.prev_page(mode);
+                let next = session.next_page(mode);
+                let Some(swipe) = session.touch_swipe.as_mut() else {
+                    // Ignore post-release momentum ticks after TouchPhase::Ended.
+                    return;
+                };
+                let dt = now.duration_since(swipe.last_at).as_secs_f32();
+                if dt > 0.0005 {
+                    let instant_vx = dx / dt;
+                    swipe.velocity_x = if swipe.velocity_x == 0.0 {
+                        instant_vx
+                    } else {
+                        swipe.velocity_x * 0.4 + instant_vx * 0.6
+                    };
+                }
+                swipe.last_at = now;
+                swipe.accumulated_dx += dx;
+                let boundary = swipe_boundary(swipe.accumulated_dx, direction, prev, next);
+                swipe.visual_offset_x =
+                    touch_swipe_visual_offset(swipe.accumulated_dx, viewport.0, boundary);
+                cx.notify();
+            }
+        }
+        TouchPhase::Ended => {
+            let committed = app.reader.as_mut().and_then(|session| {
+                let mut swipe = session.touch_swipe.take()?;
+                swipe.accumulated_dx += dx;
+                Some(should_commit_touch_turn(
+                    swipe.accumulated_dx,
+                    swipe.velocity_x,
+                    viewport.0,
+                    direction,
+                ))
+            });
+            match committed {
+                Some(1) => app.reader_next(cx),
+                Some(-1) => app.reader_prev(cx),
+                Some(_) => cx.notify(),
+                None => {}
+            }
+        }
+        TouchPhase::Cancelled => {
+            if let Some(session) = app.reader.as_mut() {
+                if session.touch_swipe.take().is_some() {
+                    cx.notify();
+                }
             }
         }
     }
@@ -1676,6 +1909,45 @@ mod tests {
         assert_eq!(hotspot_at(10.0, 100.0), Hotspot::Left);
         assert_eq!(hotspot_at(50.0, 100.0), Hotspot::Center);
         assert_eq!(hotspot_at(90.0, 100.0), Hotspot::Right);
+    }
+
+    #[test]
+    fn touch_turn_commits_by_distance_or_velocity_and_honors_direction() {
+        // LTR: swipe left (-dx) advances (+1), swipe right (+dx) goes back (-1).
+        assert_eq!(should_commit_touch_turn(-350.0, 0.0, 1000.0, LTR), 1);
+        assert_eq!(should_commit_touch_turn(350.0, 0.0, 1000.0, LTR), -1);
+        // Below 30% threshold and slow -> snap back (0).
+        assert_eq!(should_commit_touch_turn(-200.0, -100.0, 1000.0, LTR), 0);
+        // Fast flick commits even with small distance.
+        assert_eq!(should_commit_touch_turn(-40.0, -650.0, 1000.0, LTR), 1);
+        assert_eq!(should_commit_touch_turn(40.0, 650.0, 1000.0, LTR), -1);
+        // RTL: swipe right (+dx) advances (+1), swipe left (-dx) goes back (-1).
+        assert_eq!(should_commit_touch_turn(350.0, 0.0, 1000.0, RTL), 1);
+        assert_eq!(should_commit_touch_turn(-350.0, 0.0, 1000.0, RTL), -1);
+    }
+
+    #[test]
+    fn rubber_band_damps_boundary_drag() {
+        let damped = rubber_band(200.0, 1000.0);
+        assert!(damped > 0.0 && damped < 200.0, "expected damped positive value, got {damped}");
+        let damped_neg = rubber_band(-200.0, 1000.0);
+        assert!(
+            (damped_neg + damped).abs() < 0.001,
+            "rubber_band should be symmetric"
+        );
+        // Boundary drag on first page in LTR (dragging right) is damped; dragging left is 1:1.
+        let at_start_back = touch_swipe_visual_offset(
+            200.0,
+            1000.0,
+            swipe_boundary(200.0, LTR, None, Some(1)),
+        );
+        assert!(at_start_back < 200.0, "first-page backward drag should be damped");
+        let at_start_next = touch_swipe_visual_offset(
+            -200.0,
+            1000.0,
+            swipe_boundary(-200.0, LTR, None, Some(1)),
+        );
+        assert!((at_start_next + 200.0).abs() < f32::EPSILON);
     }
 
     #[test]

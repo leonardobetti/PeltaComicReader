@@ -34,7 +34,8 @@ pub(crate) fn render(
     let snap = |v: f32| (v * scale_factor).round() / scale_factor;
     let content = session.content_size(fit, mode);
     let scaled = (content.0 * zoom, content.1 * zoom);
-    let left = snap((viewport.0 - scaled.0) * 0.5 + pan.0);
+    let swipe_x = session.touch_swipe_offset_x();
+    let left = snap((viewport.0 - scaled.0) * 0.5 + pan.0 + swipe_x);
     let top = snap((viewport.1 - scaled.1) * 0.5 + pan.1);
 
     let pages_in_view = session.pages.len();
