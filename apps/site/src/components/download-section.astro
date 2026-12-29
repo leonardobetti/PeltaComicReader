@@ -533,8 +533,37 @@ const { downloads, releasePage } = await fetchLatestDownloads();
           <span
             class="border-hairline bg-pill text-body rounded-full border px-2.5 py-0.5 text-[11px] font-medium"
           >
-            Unsigned open-source build — allow it on first launch
+            Not notarized with Apple yet — approve once on first launch
           </span>
+        </div>
+
+        <div
+          class="border-hairline bg-bg-subtle mt-3 flex items-start gap-2.5 rounded-xl border px-4 py-3 text-xs leading-relaxed"
+        >
+          <svg
+            aria-hidden="true"
+            class="text-accent-text mt-0.5 h-4 w-4 shrink-0"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2"
+            viewBox="0 0 24 24"
+          >
+            <circle cx="12" cy="12" r="10" />
+            <path d="M12 16v-4M12 8h.01" />
+          </svg>
+          <p class="text-body">
+            <strong class="text-title font-semibold"
+              >Why macOS warns you:</strong
+            >
+            Pelta CBR is ad-hoc signed without a paid Apple Developer ID
+            certificate yet. Because downloaded files carry macOS's quarantine
+            flag, Gatekeeper may warn that the developer cannot be verified — or
+            even say the app
+            <em class="text-title">"is damaged and can't be opened"</em>.
+            Nothing is damaged; you can verify the download against
+            <code class="text-title font-mono">SHA256SUMS.txt</code> on the
+            release page.
+          </p>
         </div>
 
         <ol class="mt-3 grid gap-4 md:grid-cols-3">
@@ -546,23 +575,22 @@ const { downloads, releasePage } = await fetchLatestDownloads();
                 1
               </span>
               <p class="text-title text-sm font-semibold">
-                Drag to Applications
+                Install &amp; try opening once
               </p>
             </div>
             <p class="text-body mt-2.5 text-xs leading-relaxed">
               Open the downloaded
-              <code class="text-title font-mono">.dmg</code>
-              and drag
+              <code class="text-title font-mono">.dmg</code>, drag
               <span
                 class="border-hairline bg-bg-subtle text-title rounded border px-1.5 py-0.5 font-medium"
                 >Pelta CBR.app</span
               >
-              into your
+              into
               <span
                 class="border-hairline bg-bg-subtle text-title rounded border px-1.5 py-0.5 font-medium"
                 >Applications</span
-              >
-              folder.
+              >, and try to open it once. Dismiss the warning without moving it
+              to the Bin.
             </p>
           </li>
 
@@ -574,25 +602,24 @@ const { downloads, releasePage } = await fetchLatestDownloads();
                 2
               </span>
               <p class="text-title text-sm font-semibold">
-                Allow in Gatekeeper
+                Allow in System Settings
               </p>
             </div>
             <p class="text-body mt-2.5 text-xs leading-relaxed">
-              Pelta CBR does not use a paid Apple Developer certificate yet.
+              Open
               <span
                 class="border-hairline bg-bg-subtle text-title rounded border px-1.5 py-0.5 font-medium"
-                >Right-click</span
-              >
-              the app →
-              <span
-                class="border-hairline bg-bg-subtle text-title rounded border px-1.5 py-0.5 font-medium"
-                >Open</span
+                >System Settings</span
               >
               →
               <span
                 class="border-hairline bg-bg-subtle text-title rounded border px-1.5 py-0.5 font-medium"
-                >Open</span
-              >.
+                >Privacy &amp; Security</span
+              >, scroll to the blocked notice for Pelta CBR, click
+              <span
+                class="border-accent/30 bg-accent/10 text-accent-text rounded border px-1.5 py-0.5 font-medium"
+                >Open Anyway</span
+              >, and authenticate.
             </p>
           </li>
 
@@ -604,22 +631,24 @@ const { downloads, releasePage } = await fetchLatestDownloads();
                 3
               </span>
               <p class="text-title text-sm font-semibold">
-                Or clear quarantine once
+                If macOS says "is damaged"
               </p>
             </div>
             <p class="text-body mt-2.5 text-xs leading-relaxed">
-              If macOS Sequoia still blocks it, run this once in Terminal:
+              If <span class="text-title font-medium">Open Anyway</span> does
+              not appear, remove only the download quarantine flag once in
+              Terminal:
             </p>
             <div
               class="border-hairline bg-bg-subtle mt-2.5 flex items-center justify-between gap-2 rounded-lg border px-2.5 py-2"
             >
               <code class="text-title overflow-x-auto font-mono text-[11px]">
-                xattr -cr "/Applications/Pelta CBR.app"
+                xattr -dr com.apple.quarantine "/Applications/Pelta CBR.app"
               </code>
               <button
                 aria-label="Copy xattr command"
                 class="border-hairline bg-surface-elevated text-title shrink-0 cursor-pointer rounded border px-2 py-0.5 text-[11px] font-medium transition-opacity hover:opacity-80"
-                data-copy-cmd='xattr -cr "/Applications/Pelta CBR.app"'
+                data-copy-cmd='xattr -dr com.apple.quarantine "/Applications/Pelta CBR.app"'
                 type="button"
               >
                 Copy
