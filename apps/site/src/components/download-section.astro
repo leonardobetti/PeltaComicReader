@@ -9,11 +9,7 @@ import { DOWNLOADS, RELEASES_PAGE } from "../data/site";
   <div class="mx-auto max-w-6xl px-5 sm:px-8">
     <div class="max-w-2xl">
       <p class="section-kicker">06 · Downloads</p>
-      <h2 class="fluid-h2 mt-1">Pick your screen</h2>
-      <p class="text-body mt-2">
-        Every version is built for the screen it runs on, powered by the same
-        Rust core. Choose yours and the download is right there.
-      </p>
+      <h2 class="fluid-h2 mt-1">Download for your platform</h2>
     </div>
 
     <!-- Nuvio-style segmented pill switcher -->
@@ -139,8 +135,7 @@ import { DOWNLOADS, RELEASES_PAGE } from "../data/site";
           <p
             class="mt-3 max-w-lg text-sm leading-relaxed text-zinc-400 sm:text-base"
           >
-            Portable x86_64 AppImage built with GPUI for Wayland and X11. Mark
-            as executable and open your comics immediately. Nothing else to
+            Portable x86_64 AppImage for Wayland and X11. Nothing else to
             install.
           </p>
           <a
@@ -149,7 +144,7 @@ import { DOWNLOADS, RELEASES_PAGE } from "../data/site";
             rel="noopener noreferrer"
             target="_blank"
           >
-            All releases and SHA-256 checksums
+            Latest release and SHA-256 checksums
           </a>
         </div>
         <div
@@ -204,9 +199,7 @@ import { DOWNLOADS, RELEASES_PAGE } from "../data/site";
           <p
             class="mt-3 max-w-lg text-sm leading-relaxed text-zinc-400 sm:text-base"
           >
-            Native Metal-rendered desktop app packaged as a DMG for both Apple
-            Silicon (M1 and newer) and Intel Macs. Drag into Applications and
-            read.
+            Available for Apple Silicon (M1 and newer) and Intel Macs.
           </p>
           <a
             class="mt-4 inline-block text-xs font-medium text-zinc-400 underline decoration-zinc-600 underline-offset-4 transition-colors hover:text-white"
@@ -214,7 +207,7 @@ import { DOWNLOADS, RELEASES_PAGE } from "../data/site";
             rel="noopener noreferrer"
             target="_blank"
           >
-            All releases and SHA-256 checksums
+            Latest release and SHA-256 checksums
           </a>
         </div>
         <div
@@ -245,13 +238,13 @@ import { DOWNLOADS, RELEASES_PAGE } from "../data/site";
               >
                 <path d="M12 3v12m0 0-4-4m4 4 4-4M4 19h16" />
               </svg>
-              Apple Silicon (.dmg)
+              Download for Apple Silicon (.dmg)
             </a>
             <a
               class="inline-flex h-11 items-center rounded-[5px] border border-white/20 px-4 text-sm font-medium text-zinc-200 transition-colors hover:bg-white/10"
               href={DOWNLOADS.macIntel}
             >
-              Intel x86_64 (.dmg)
+              Download for Intel x86_64 (.dmg)
             </a>
           </div>
         </div>
@@ -274,9 +267,7 @@ import { DOWNLOADS, RELEASES_PAGE } from "../data/site";
           <p
             class="mt-3 max-w-lg text-sm leading-relaxed text-zinc-400 sm:text-base"
           >
-            Native x86_64 Windows app delivered as a standard MSI installer for
-            Windows 10 and Windows 11. Hardware-accelerated rendering with local
-            SQLite progress.
+            Installer for Windows 10 and Windows 11 (x86_64).
           </p>
           <a
             class="mt-4 inline-block text-xs font-medium text-zinc-400 underline decoration-zinc-600 underline-offset-4 transition-colors hover:text-white"
@@ -284,7 +275,7 @@ import { DOWNLOADS, RELEASES_PAGE } from "../data/site";
             rel="noopener noreferrer"
             target="_blank"
           >
-            All releases and SHA-256 checksums
+            Latest release and SHA-256 checksums
           </a>
         </div>
         <div
@@ -338,8 +329,7 @@ import { DOWNLOADS, RELEASES_PAGE } from "../data/site";
           <p
             class="mt-3 max-w-lg text-sm leading-relaxed text-zinc-400 sm:text-base"
           >
-            Browse your library and read .cbr, .cbz, and .pdf files on Android
-            phones and tablets with smooth page turns and Lanczos3 scaling.
+            Direct APK for 64-bit ARM (arm64) Android phones and tablets.
           </p>
           <a
             class="mt-4 inline-block text-xs font-medium text-zinc-400 underline decoration-zinc-600 underline-offset-4 transition-colors hover:text-white"
@@ -347,7 +337,7 @@ import { DOWNLOADS, RELEASES_PAGE } from "../data/site";
             rel="noopener noreferrer"
             target="_blank"
           >
-            All releases and SHA-256 checksums
+            Latest release and SHA-256 checksums
           </a>
         </div>
         <div
@@ -364,14 +354,14 @@ import { DOWNLOADS, RELEASES_PAGE } from "../data/site";
             />
           </svg>
           <div class="flex flex-col items-start gap-2.5 md:items-center">
-            <div class="flex flex-wrap items-center gap-3">
+            <div class="flex flex-wrap items-center gap-3 sm:flex-nowrap">
               <a
-                class="btn-primary inline-flex h-11 items-center gap-2 rounded-[5px] px-5 text-sm font-medium"
+                class="btn-primary inline-flex h-11 shrink-0 items-center gap-2 rounded-[5px] px-4 text-sm font-medium whitespace-nowrap"
                 href={DOWNLOADS.android}
               >
                 <svg
                   aria-hidden="true"
-                  class="h-4 w-4"
+                  class="h-4 w-4 shrink-0"
                   fill="none"
                   stroke="currentColor"
                   stroke-width="2"
@@ -379,11 +369,11 @@ import { DOWNLOADS, RELEASES_PAGE } from "../data/site";
                 >
                   <path d="M12 3v12m0 0-4-4m4 4 4-4M4 19h16" />
                 </svg>
-                Android APK
+                Download Android .apk
               </a>
               <div
                 aria-label="Google Play — coming soon"
-                class="relative inline-flex select-none"
+                class="relative inline-flex shrink-0 select-none"
                 role="img"
               >
                 <div
@@ -532,7 +522,7 @@ import { DOWNLOADS, RELEASES_PAGE } from "../data/site";
           <span
             class="border-hairline bg-pill text-body rounded-full border px-2.5 py-0.5 text-[11px] font-medium"
           >
-            Unsigned open-source build — first launch only
+            Unsigned open-source build — allow it on first launch
           </span>
         </div>
 
@@ -577,8 +567,7 @@ import { DOWNLOADS, RELEASES_PAGE } from "../data/site";
               </p>
             </div>
             <p class="text-body mt-2.5 text-xs leading-relaxed">
-              Because Pelta CBR does not use a paid Apple Developer certificate
-              yet,
+              Pelta CBR does not use a paid Apple Developer certificate yet.
               <span
                 class="border-hairline bg-bg-subtle text-title rounded border px-1.5 py-0.5 font-medium"
                 >Right-click</span
@@ -655,7 +644,7 @@ import { DOWNLOADS, RELEASES_PAGE } from "../data/site";
             <p class="text-body mt-2.5 text-xs leading-relaxed">
               Double-click the downloaded
               <code class="text-title font-mono">.msi</code>
-              installer from your Downloads folder to start setup.
+              installer.
             </p>
           </li>
 
@@ -732,12 +721,8 @@ import { DOWNLOADS, RELEASES_PAGE } from "../data/site";
               <p class="text-title text-sm font-semibold">Download the APK</p>
             </div>
             <p class="text-body mt-2.5 text-xs leading-relaxed">
-              Tap
-              <span
-                class="border-hairline bg-bg-subtle text-title rounded border px-1.5 py-0.5 font-medium"
-                >Android APK</span
-              >
-              above on your phone or tablet and open the finished download.
+              Tap the APK download button above on your phone or tablet and open
+              the finished download.
             </p>
           </li>
 

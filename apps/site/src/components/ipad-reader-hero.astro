@@ -150,49 +150,6 @@ const libraryThumbs = [
             </svg>
           </span>
         </button>
-
-        <!-- Floating minimal page pill at bottom-right -->
-        <div
-          class="absolute right-3 bottom-3 flex items-center gap-1 rounded-full bg-black/72 px-2 py-1 text-[11px] font-medium text-white backdrop-blur-md"
-        >
-          <button
-            aria-label="Previous page"
-            class="flex h-5 w-5 cursor-pointer items-center justify-center rounded-full transition-colors hover:bg-white/15 disabled:opacity-35"
-            id="reader-bar-prev"
-            type="button"
-          >
-            <svg
-              aria-hidden="true"
-              class="h-3 w-3"
-              fill="none"
-              stroke="currentColor"
-              stroke-width="2.4"
-              viewBox="0 0 24 24"
-            >
-              <path d="M15 18l-6-6 6-6" />
-            </svg>
-          </button>
-          <span class="px-1.5 tabular-nums" id="reader-page-counter"
-            >1 / 10</span
-          >
-          <button
-            aria-label="Next page"
-            class="flex h-5 w-5 cursor-pointer items-center justify-center rounded-full transition-colors hover:bg-white/15 disabled:opacity-35"
-            id="reader-bar-next"
-            type="button"
-          >
-            <svg
-              aria-hidden="true"
-              class="h-3 w-3"
-              fill="none"
-              stroke="currentColor"
-              stroke-width="2.4"
-              viewBox="0 0 24 24"
-            >
-              <path d="M9 18l6-6-6-6" />
-            </svg>
-          </button>
-        </div>
       </section>
     </div>
 
@@ -351,18 +308,11 @@ const libraryThumbs = [
   const img = document.querySelector(
     "#reader-page-img"
   ) as HTMLImageElement | null;
-  const counter = document.querySelector("#reader-page-counter");
   const prevBtn = document.querySelector(
     "#reader-prev-btn"
   ) as HTMLButtonElement | null;
   const nextBtn = document.querySelector(
     "#reader-next-btn"
-  ) as HTMLButtonElement | null;
-  const barPrev = document.querySelector(
-    "#reader-bar-prev"
-  ) as HTMLButtonElement | null;
-  const barNext = document.querySelector(
-    "#reader-bar-next"
   ) as HTMLButtonElement | null;
 
   interface DemoPage {
@@ -398,15 +348,6 @@ const libraryThumbs = [
     img.src = page.src;
     img.alt = `Stand Still. Stay Silent page ${page.num} displayed in Pelta CBR`;
     container.style.backgroundColor = page.matte;
-    if (counter) {
-      counter.textContent = `${index + 1} / ${pages.length}`;
-    }
-    if (barPrev) {
-      barPrev.disabled = index === 0;
-    }
-    if (barNext) {
-      barNext.disabled = index === pages.length - 1;
-    }
     preload(index + 1);
     preload(index + 2);
     preload(index - 1);
@@ -414,8 +355,6 @@ const libraryThumbs = [
 
   prevBtn?.addEventListener("click", () => goTo(index - 1));
   nextBtn?.addEventListener("click", () => goTo(index + 1));
-  barPrev?.addEventListener("click", () => goTo(index - 1));
-  barNext?.addEventListener("click", () => goTo(index + 1));
 
   container?.addEventListener("keydown", (event) => {
     if (event.key === "ArrowRight") {

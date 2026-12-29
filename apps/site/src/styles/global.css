@@ -17,8 +17,8 @@
   --surface-elevated: #ffffff;
   --border: #e4e2dc;
   --border-subtle: #eeece7;
-  --title: #0a0a0a;
-  --body: #3f3f46;
+  --title: #000000;
+  --body: #3c4149;
   --muted: #68655e;
   --accent: #1d4ed8;
   --accent-hover: #172554;
@@ -193,7 +193,11 @@
 
 .btn-secondary:hover,
 .btn-secondary:focus-visible {
-  background-color: color-mix(in srgb, var(--title) 5%, var(--surface-elevated));
+  background-color: color-mix(
+    in srgb,
+    var(--title) 5%,
+    var(--surface-elevated)
+  );
   border-color: color-mix(in srgb, var(--title) 24%, var(--border));
   box-shadow: 0 4px 12px -4px color-mix(in srgb, var(--title) 16%, transparent);
   transform: translateY(-1px);

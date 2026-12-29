@@ -21,7 +21,7 @@ const ogImageUrl = new URL(`${base}/og-image.png`, Astro.site).toString();
   <head>
     <meta charset="utf-8">
     <meta content="width=device-width, initial-scale=1" name="viewport">
-    <meta content="light dark" name="color-scheme">
+    <meta content="light" name="color-scheme">
     <title>{title}</title>
     <meta content={description} name="description">
     <link href={canonicalUrl} rel="canonical">
@@ -49,27 +49,6 @@ const ogImageUrl = new URL(`${base}/og-image.png`, Astro.site).toString();
     <meta content={title} name="twitter:title">
     <meta content={description} name="twitter:description">
     <meta content={ogImageUrl} name="twitter:image">
-    <script is:inline>
-      (() => {
-        const setTheme = (theme) => {
-          document.documentElement.dataset.theme = theme;
-          const meta = document.querySelector('meta[name="color-scheme"]');
-          if (meta) {
-            meta.setAttribute("content", theme);
-          }
-        };
-        try {
-          const saved = localStorage.getItem("pelta-site-theme");
-          if (saved === "dark" || saved === "light") {
-            setTheme(saved);
-          } else {
-            setTheme("light");
-          }
-        } catch {
-          setTheme("light");
-        }
-      })();
-    </script>
   </head>
   <body
     class="min-h-screen antialiased selection:bg-blue-600/15 selection:text-blue-700"

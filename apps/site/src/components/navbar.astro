@@ -2,7 +2,7 @@
 ---
 
 <header
-  class="border-hairline-subtle sticky top-0 z-40 border-b backdrop-blur-md transition-colors"
+  class="border-hairline-subtle sticky top-0 z-40 border-b backdrop-blur-md transition-colors lg:hidden"
   style="background-color: color-mix(in srgb, var(--bg) 88%, transparent);"
 >
   <div
@@ -45,39 +45,6 @@
     </nav>
 
     <div class="flex items-center gap-2.5">
-      <button
-        aria-label="Toggle Light Paper and Dark OLED theme"
-        class="border-hairline bg-surface text-title flex h-8.5 w-8.5 cursor-pointer items-center justify-center rounded-[5px] border transition-opacity hover:opacity-80"
-        id="theme-toggle"
-        type="button"
-      >
-        <svg
-          aria-hidden="true"
-          class="h-4 w-4"
-          fill="none"
-          id="icon-moon"
-          stroke="currentColor"
-          stroke-width="1.8"
-          viewBox="0 0 24 24"
-        >
-          <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z" />
-        </svg>
-        <svg
-          aria-hidden="true"
-          class="hidden h-4 w-4"
-          fill="none"
-          id="icon-sun"
-          stroke="currentColor"
-          stroke-width="1.8"
-          viewBox="0 0 24 24"
-        >
-          <circle cx="12" cy="12" r="4" />
-          <path
-            d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"
-          />
-        </svg>
-      </button>
-
       <a
         class="btn-primary inline-flex h-8.5 items-center rounded-[5px] px-3.5 text-sm font-medium"
         href="#download"
@@ -87,31 +54,3 @@
     </div>
   </div>
 </header>
-
-<script>
-  const toggle = document.querySelector("#theme-toggle");
-  const iconMoon = document.querySelector("#icon-moon");
-  const iconSun = document.querySelector("#icon-sun");
-
-  function syncIcons() {
-    const isDark = document.documentElement.dataset.theme === "dark";
-    iconMoon?.classList.toggle("hidden", isDark);
-    iconSun?.classList.toggle("hidden", !isDark);
-  }
-
-  syncIcons();
-
-  toggle?.addEventListener("click", () => {
-    const next =
-      document.documentElement.dataset.theme === "dark" ? "light" : "dark";
-    document.documentElement.dataset.theme = next;
-    const schemeMeta = document.querySelector('meta[name="color-scheme"]');
-    schemeMeta?.setAttribute("content", next);
-    try {
-      localStorage.setItem("pelta-site-theme", next);
-    } catch {
-      // Ignore storage errors in restricted browsing modes.
-    }
-    syncIcons();
-  });
-</script>

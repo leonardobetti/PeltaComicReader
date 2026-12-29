@@ -24,14 +24,38 @@ const base = import.meta.env.BASE_URL.replace(/\/$/u, "");
         </div>
 
         <div class="order-1 max-w-lg text-left lg:order-2 lg:col-span-6">
+          <div class="mb-4 hidden items-center gap-2.5 lg:flex">
+            <span
+              aria-hidden="true"
+              class="flex h-8 w-8 items-center justify-center rounded-[7px] bg-[#0a0a0a] text-white"
+            >
+              <svg
+                aria-hidden="true"
+                class="h-4.5 w-4.5"
+                fill="none"
+                viewBox="0 0 551 551"
+              >
+                <path
+                  d="M0 258.592C0 401.41 115.774 517.183 258.592 517.183C303.892 517.183 346.471 505.535 383.498 485.07C387.063 483.101 391.223 482.453 395.19 483.375L551 551L483.377 395.188C482.452 391.221 483.102 387.06 485.072 383.495C505.536 346.469 517.184 303.891 517.184 258.592C517.184 115.775 401.408 0 258.592 0C115.774 0 0 115.775 0 258.592Z"
+                  fill="currentColor"
+                />
+              </svg>
+            </span>
+            <span
+              class="font-display text-title text-lg font-semibold tracking-tight"
+            >
+              Pelta CBR
+            </span>
+          </div>
+
           <h1 class="fluid-hero">
             An open-source comic reader built for speed
           </h1>
 
-          <p class="text-body mt-2.5 text-balance">
-            Pelta CBR is a comic reader made with Rust, with image processing
-            built in. Drag a .cbr or .cbz into the window and it opens.
-            Lettering stays sharp and pages are scaled to your screen.
+          <p class="text-body mt-3 max-w-[44ch]">
+            Pelta CBR is made with Rust and has built-in image processing. Drag
+            a .cbr, .cbz, or .pdf into the window and it opens. Pages are scaled
+            to your screen, keeping lettering sharp.
           </p>
 
           <div class="mt-8 flex flex-wrap items-center gap-3">
@@ -378,7 +402,7 @@ const base = import.meta.env.BASE_URL.replace(/\/$/u, "");
                 </svg>
               </span>
               <span class="text-title text-sm font-medium">
-                No sync on a paid cloud server
+                No cloud sync
               </span>
             </li>
           </ul>
@@ -449,7 +473,7 @@ const base = import.meta.env.BASE_URL.replace(/\/$/u, "");
           class="border-hairline-subtle mt-14 grid gap-10 border-t pt-10 md:grid-cols-3"
         >
           <div>
-            <h3 class="fluid-h3">Instant startup</h3>
+            <h3 class="fluid-h3">Smooth page turning</h3>
             <p class="text-body mt-1.5">
               Pages decode and prefetch off the UI thread so turning pages stays
               smooth on high-refresh displays.
@@ -486,10 +510,9 @@ const base = import.meta.env.BASE_URL.replace(/\/$/u, "");
           <p class="section-kicker">05 · Community-driven</p>
           <h2 class="fluid-h2 mt-1">Free and open source, forever</h2>
           <p class="text-body mt-2">
-            Pelta CBR is a community-driven project released under the MIT
-            licence and built in the open. Contributors and feature suggestions
-            are always welcome. Read the source, report issues, open a pull
-            request, contribute translations, or support development on Ko-fi.
+            Released under the MIT licence. Contributors and feature suggestions
+            are welcome: read the source, report issues, open a pull request,
+            contribute translations, or support development on Ko-fi.
           </p>
           <div class="mt-6 flex flex-wrap gap-3">
             <a
@@ -581,10 +604,10 @@ const base = import.meta.env.BASE_URL.replace(/\/$/u, "");
   if (cta && label) {
     const ua = navigator.userAgent.toLowerCase();
     if (ua.includes("android") && cta.dataset.android) {
-      label.textContent = "Download for Android";
+      label.textContent = "Download for Android (arm64)";
       cta.href = cta.dataset.android;
     } else if (ua.includes("mac") && cta.dataset.mac) {
-      label.textContent = "Download for macOS";
+      label.textContent = "Download for Apple Silicon Macs";
       cta.href = cta.dataset.mac;
     } else if (ua.includes("win") && cta.dataset.windows) {
       label.textContent = "Download for Windows";
