@@ -2,10 +2,16 @@
 import DownloadSection from "../components/download-section.astro";
 import IpadReaderHero from "../components/ipad-reader-hero.astro";
 import Navbar from "../components/navbar.astro";
-import { DOWNLOADS, KOFI_URL, LANGUAGES, REPO_URL } from "../data/site";
+import {
+  fetchLatestDownloads,
+  KOFI_URL,
+  LANGUAGES,
+  REPO_URL,
+} from "../data/site";
 import BaseLayout from "../layouts/base-layout.astro";
 
 const base = import.meta.env.BASE_URL.replace(/\/$/u, "");
+const { downloads } = await fetchLatestDownloads();
 ---
 
 <BaseLayout>
@@ -61,10 +67,10 @@ const base = import.meta.env.BASE_URL.replace(/\/$/u, "");
           <div class="mt-8 flex flex-wrap items-center gap-3">
             <a
               class="btn-primary inline-flex h-11 items-center gap-2 rounded-[5px] px-5 text-sm font-medium"
-              data-android={DOWNLOADS.android}
-              data-linux={DOWNLOADS.linux}
-              data-mac={DOWNLOADS.macArm}
-              data-windows={DOWNLOADS.windows}
+              data-android={downloads.android}
+              data-linux={downloads.linux}
+              data-mac={downloads.macArm}
+              data-windows={downloads.windows}
               href="#download"
               id="hero-primary-cta"
             >
@@ -597,11 +603,18 @@ const base = import.meta.env.BASE_URL.replace(/\/$/u, "");
 </BaseLayout>
 
 <script>
+  import type { DownloadKey } from "../data/site";
+  import { fetchLatestDownloads } from "../data/site";
+
   const cta = document.querySelector(
     "#hero-primary-cta"
   ) as HTMLAnchorElement | null;
   const label = document.querySelector("#hero-cta-label");
-  if (cta && label) {
+
+  function syncHeroCta() {
+    if (!(cta && label)) {
+      return;
+    }
     const ua = navigator.userAgent.toLowerCase();
     if (ua.includes("android") && cta.dataset.android) {
       label.textContent = "Download for Android (arm64)";
@@ -617,6 +630,35 @@ const base = import.meta.env.BASE_URL.replace(/\/$/u, "");
       cta.href = cta.dataset.linux;
     }
   }
+
+  syncHeroCta();
+
+  fetchLatestDownloads()
+    .then(({ downloads, releasePage }) => {
+      if (cta) {
+        cta.dataset.android = downloads.android;
+        cta.dataset.linux = downloads.linux;
+        cta.dataset.mac = downloads.macArm;
+        cta.dataset.windows = downloads.windows;
+        syncHeroCta();
+      }
+      for (const link of document.querySelectorAll<HTMLAnchorElement>(
+        "[data-download-key]"
+      )) {
+        const key = link.dataset.downloadKey as DownloadKey | undefined;
+        if (key && downloads[key]) {
+          link.href = downloads[key];
+        }
+      }
+      for (const link of document.querySelectorAll<HTMLAnchorElement>(
+        "[data-releases-link]"
+      )) {
+        link.href = releasePage;
+      }
+    })
+    .catch(() => {
+      // Build-time resolved links remain in place if the browser API call fails.
+    });
 
   const compareRange =
     document.querySelector<HTMLInputElement>("#compare-range");

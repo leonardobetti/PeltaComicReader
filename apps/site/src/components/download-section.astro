@@ -1,5 +1,7 @@
 ---
-import { DOWNLOADS, RELEASES_PAGE } from "../data/site";
+import { fetchLatestDownloads } from "../data/site";
+
+const { downloads, releasePage } = await fetchLatestDownloads();
 ---
 
 <section
@@ -140,7 +142,8 @@ import { DOWNLOADS, RELEASES_PAGE } from "../data/site";
           </p>
           <a
             class="mt-4 inline-block text-xs font-medium text-zinc-400 underline decoration-zinc-600 underline-offset-4 transition-colors hover:text-white"
-            href={RELEASES_PAGE}
+            data-releases-link
+            href={releasePage}
             rel="noopener noreferrer"
             target="_blank"
           >
@@ -164,7 +167,8 @@ import { DOWNLOADS, RELEASES_PAGE } from "../data/site";
           <div class="flex flex-wrap items-center gap-3">
             <a
               class="btn-primary inline-flex h-11 items-center gap-2 rounded-[5px] px-5 text-sm font-medium"
-              href={DOWNLOADS.linux}
+              data-download-key="linux"
+              href={downloads.linux}
             >
               <svg
                 aria-hidden="true"
@@ -203,7 +207,8 @@ import { DOWNLOADS, RELEASES_PAGE } from "../data/site";
           </p>
           <a
             class="mt-4 inline-block text-xs font-medium text-zinc-400 underline decoration-zinc-600 underline-offset-4 transition-colors hover:text-white"
-            href={RELEASES_PAGE}
+            data-releases-link
+            href={releasePage}
             rel="noopener noreferrer"
             target="_blank"
           >
@@ -226,7 +231,8 @@ import { DOWNLOADS, RELEASES_PAGE } from "../data/site";
           <div class="flex flex-wrap items-center justify-center gap-3">
             <a
               class="btn-primary inline-flex h-11 items-center gap-2 rounded-[5px] px-5 text-sm font-medium"
-              href={DOWNLOADS.macArm}
+              data-download-key="macArm"
+              href={downloads.macArm}
             >
               <svg
                 aria-hidden="true"
@@ -242,7 +248,8 @@ import { DOWNLOADS, RELEASES_PAGE } from "../data/site";
             </a>
             <a
               class="inline-flex h-11 items-center rounded-[5px] border border-white/20 px-4 text-sm font-medium text-zinc-200 transition-colors hover:bg-white/10"
-              href={DOWNLOADS.macIntel}
+              data-download-key="macIntel"
+              href={downloads.macIntel}
             >
               Download for Intel x86_64 (.dmg)
             </a>
@@ -271,7 +278,8 @@ import { DOWNLOADS, RELEASES_PAGE } from "../data/site";
           </p>
           <a
             class="mt-4 inline-block text-xs font-medium text-zinc-400 underline decoration-zinc-600 underline-offset-4 transition-colors hover:text-white"
-            href={RELEASES_PAGE}
+            data-releases-link
+            href={releasePage}
             rel="noopener noreferrer"
             target="_blank"
           >
@@ -294,7 +302,8 @@ import { DOWNLOADS, RELEASES_PAGE } from "../data/site";
           <div class="flex flex-wrap items-center gap-3">
             <a
               class="btn-primary inline-flex h-11 items-center gap-2 rounded-[5px] px-5 text-sm font-medium"
-              href={DOWNLOADS.windows}
+              data-download-key="windows"
+              href={downloads.windows}
             >
               <svg
                 aria-hidden="true"
@@ -333,7 +342,8 @@ import { DOWNLOADS, RELEASES_PAGE } from "../data/site";
           </p>
           <a
             class="mt-4 inline-block text-xs font-medium text-zinc-400 underline decoration-zinc-600 underline-offset-4 transition-colors hover:text-white"
-            href={RELEASES_PAGE}
+            data-releases-link
+            href={releasePage}
             rel="noopener noreferrer"
             target="_blank"
           >
@@ -357,7 +367,8 @@ import { DOWNLOADS, RELEASES_PAGE } from "../data/site";
             <div class="flex flex-wrap items-center gap-3 sm:flex-nowrap">
               <a
                 class="btn-primary inline-flex h-11 shrink-0 items-center gap-2 rounded-[5px] px-4 text-sm font-medium whitespace-nowrap"
-                href={DOWNLOADS.android}
+                data-download-key="android"
+                href={downloads.android}
               >
                 <svg
                   aria-hidden="true"

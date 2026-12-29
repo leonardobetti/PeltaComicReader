@@ -7,6 +7,8 @@ on:
     paths:
       - "apps/site/**"
       - ".github/workflows/pages.yml"
+  release:
+    types: [published]
   workflow_dispatch:
 
 permissions:
@@ -36,6 +38,8 @@ jobs:
 
       - name: Build Astro site
         working-directory: apps/site
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: bun run build
 
       - name: Upload Pages artifact
