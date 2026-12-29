@@ -232,18 +232,20 @@ jobs:
           mkdir -p "$OUT"
           RUSTFLAGS="-L ${STUB_DIR}" \
           CXXFLAGS_aarch64_linux_android="${INCLUDE}" \
-          CXXFLAGS_aarch64-linux-android="${INCLUDE}" \
-          cargo ndk -t arm64-v8a -o "$OUT" build --release -p pelta-mobile-ffi
+          env "CXXFLAGS_aarch64-linux-android=${INCLUDE}" \
+            cargo ndk -t arm64-v8a -o "$OUT" build --release -p pelta-mobile-ffi
 
       - name: Install mobile dependencies & prebuild Android
-        working-directory: apps/mobile
         run: |
           bun install --frozen-lockfile
-          CI=1 npx expo prebuild --platform android --non-interactive
+          cd apps/mobile
+          CI=1 bunx expo prebuild --platform android
 
       - name: Assemble release APK (arm64-v8a)
         working-directory: apps/mobile/android
-        run: ./gradlew assembleRelease -PreactNativeArchitectures=arm64-v8a --no-daemon
+        run: |
+          printf 'sdk.dir=%s\n' "$ANDROID_HOME" > local.properties
+          ./gradlew assembleRelease -PreactNativeArchitectures=arm64-v8a --no-daemon
 
       - name: Sign & stage APK
         env:
@@ -258,9 +260,14 @@ jobs:
           if [[ ! -f "$RAW_APK" ]]; then
             RAW_APK="apps/mobile/android/app/build/outputs/apk/release/app-release-unsigned.apk"
           fi
-          APKSIGNER="$(find "$ANDROID_HOME/build-tools" -maxdepth 2 -name apksigner | sort -V | tail -n 1)"
-          ZIPALIGN="$(find "$ANDROID_HOME/build-tools" -maxdepth 2 -name zipalign | sort -V | tail -n 1)"
+          if [[ ! -f "$RAW_APK" ]]; then
+            echo "No release APK found under apps/mobile/android/app/build/outputs/apk/release" >&2
+            ls -la apps/mobile/android/app/build/outputs/apk/release >&2 || true
+            exit 1
+          fi
           if [[ -n "${ANDROID_KEYSTORE_BASE64:-}" ]]; then
+            APKSIGNER="$(find "$ANDROID_HOME/build-tools" -maxdepth 2 -name apksigner | sort -V | tail -n 1)"
+            ZIPALIGN="$(find "$ANDROID_HOME/build-tools" -maxdepth 2 -name zipalign | sort -V | tail -n 1)"
             echo "$ANDROID_KEYSTORE_BASE64" | base64 --decode > /tmp/pelta-release.keystore
             "$ZIPALIGN" -f -p 4 "$RAW_APK" /tmp/aligned.apk
             "$APKSIGNER" sign \
@@ -273,6 +280,7 @@ jobs:
           else
             cp "$RAW_APK" dist/PeltaComicReader-android-arm64.apk
           fi
+          ls -lh dist/PeltaComicReader-android-arm64.apk
 
       - name: Upload Android APK
         uses: actions/upload-artifact@v4
