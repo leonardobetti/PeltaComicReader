@@ -604,7 +604,7 @@ const { downloads } = await fetchLatestDownloads();
 
 <script>
   import type { DownloadKey } from "../data/site";
-  import { fetchLatestDownloads } from "../data/site";
+  import { fetchLatestDownloads, RELEASES_PAGE } from "../data/site";
 
   const cta = document.querySelector(
     "#hero-primary-cta"
@@ -635,18 +635,29 @@ const { downloads } = await fetchLatestDownloads();
 
   fetchLatestDownloads()
     .then(({ downloads, releasePage }) => {
+      if (releasePage === RELEASES_PAGE) {
+        return;
+      }
       if (cta) {
-        cta.dataset.android = downloads.android;
-        cta.dataset.linux = downloads.linux;
-        cta.dataset.mac = downloads.macArm;
-        cta.dataset.windows = downloads.windows;
+        if (downloads.android !== RELEASES_PAGE) {
+          cta.dataset.android = downloads.android;
+        }
+        if (downloads.linux !== RELEASES_PAGE) {
+          cta.dataset.linux = downloads.linux;
+        }
+        if (downloads.macArm !== RELEASES_PAGE) {
+          cta.dataset.mac = downloads.macArm;
+        }
+        if (downloads.windows !== RELEASES_PAGE) {
+          cta.dataset.windows = downloads.windows;
+        }
         syncHeroCta();
       }
       for (const link of document.querySelectorAll<HTMLAnchorElement>(
         "[data-download-key]"
       )) {
         const key = link.dataset.downloadKey as DownloadKey | undefined;
-        if (key && downloads[key]) {
+        if (key && downloads[key] && downloads[key] !== RELEASES_PAGE) {
           link.href = downloads[key];
         }
       }
