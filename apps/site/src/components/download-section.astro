@@ -383,7 +383,7 @@ const { downloads, releasePage } = await fetchLatestDownloads();
                 Download Android .apk
               </a>
               <div
-                aria-label="Google Play — coming soon"
+                aria-label="Google Play (coming soon)"
                 class="relative inline-flex shrink-0 select-none"
                 role="img"
               >
@@ -448,7 +448,7 @@ const { downloads, releasePage } = await fetchLatestDownloads();
           <span
             class="border-hairline bg-pill text-muted rounded-full border px-2.5 py-0.5 text-[11px] font-medium"
           >
-            Portable binary — no root required
+            Portable binary, no root required
           </span>
         </div>
 
@@ -533,7 +533,7 @@ const { downloads, releasePage } = await fetchLatestDownloads();
           <span
             class="border-hairline bg-pill text-body rounded-full border px-2.5 py-0.5 text-[11px] font-medium"
           >
-            Not notarized with Apple yet — approve once on first launch
+            Not notarized with Apple yet
           </span>
         </div>
 
@@ -556,11 +556,11 @@ const { downloads, releasePage } = await fetchLatestDownloads();
               >Why macOS warns you:</strong
             >
             Pelta CBR is ad-hoc signed without a paid Apple Developer ID
-            certificate yet. Because downloaded files carry macOS's quarantine
-            flag, Gatekeeper may warn that the developer cannot be verified — or
-            even say the app
-            <em class="text-title">"is damaged and can't be opened"</em>.
-            Nothing is damaged; you can verify the download against
+            certificate. Downloaded builds carry macOS's quarantine flag, so
+            Gatekeeper may say the developer cannot be verified, or claim the
+            app
+            <em class="text-title">"is damaged and can't be opened"</em>. The
+            file is fine. You can check it against
             <code class="text-title font-mono">SHA256SUMS.txt</code> on the
             release page.
           </p>
@@ -575,7 +575,7 @@ const { downloads, releasePage } = await fetchLatestDownloads();
                 1
               </span>
               <p class="text-title text-sm font-semibold">
-                Install &amp; try opening once
+                Install and try opening once
               </p>
             </div>
             <p class="text-body mt-2.5 text-xs leading-relaxed">
@@ -636,8 +636,7 @@ const { downloads, releasePage } = await fetchLatestDownloads();
             </div>
             <p class="text-body mt-2.5 text-xs leading-relaxed">
               If <span class="text-title font-medium">Open Anyway</span> does
-              not appear, remove only the download quarantine flag once in
-              Terminal:
+              not appear, clear the quarantine flag once in Terminal:
             </p>
             <div
               class="border-hairline bg-bg-subtle mt-2.5 flex items-center justify-between gap-2 rounded-lg border px-2.5 py-2"
@@ -671,6 +670,37 @@ const { downloads, releasePage } = await fetchLatestDownloads();
           </span>
         </div>
 
+        <div
+          class="border-hairline bg-bg-subtle mt-3 flex items-start gap-2.5 rounded-xl border px-4 py-3 text-xs leading-relaxed"
+        >
+          <svg
+            aria-hidden="true"
+            class="text-accent-text mt-0.5 h-4 w-4 shrink-0"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2"
+            viewBox="0 0 24 24"
+          >
+            <circle cx="12" cy="12" r="10" />
+            <path d="M12 16v-4M12 8h.01" />
+          </svg>
+          <p class="text-body">
+            <strong class="text-title font-semibold"
+              >Why Windows warns you:</strong
+            >
+            The <code class="text-title font-mono">.msi</code> installer is not
+            signed with a paid Windows code-signing certificate yet, so
+            Microsoft Defender SmartScreen may show
+            <em class="text-title">"Windows protected your PC"</em>
+            (<span class="text-title font-medium">Unknown publisher</span>). On
+            Windows 11,
+            <span class="text-title font-medium">Smart App Control</span> (if
+            enabled) can block unsigned installers. You can check the download
+            against <code class="text-title font-mono">SHA256SUMS.txt</code> on
+            the release page.
+          </p>
+        </div>
+
         <ol class="mt-3 grid gap-4 md:grid-cols-3">
           <li class="border-hairline bg-surface rounded-xl border p-5">
             <div class="flex items-center gap-2.5">
@@ -679,12 +709,20 @@ const { downloads, releasePage } = await fetchLatestDownloads();
               >
                 1
               </span>
-              <p class="text-title text-sm font-semibold">Open the MSI file</p>
+              <p class="text-title text-sm font-semibold">
+                Run the MSI installer
+              </p>
             </div>
             <p class="text-body mt-2.5 text-xs leading-relaxed">
               Double-click the downloaded
               <code class="text-title font-mono">.msi</code>
-              installer.
+              file. If Edge or Chrome warns that it is not commonly downloaded,
+              choose
+              <span
+                class="border-hairline bg-bg-subtle text-title rounded border px-1.5 py-0.5 font-medium"
+                >Keep</span
+              >
+              first.
             </p>
           </li>
 
@@ -700,7 +738,7 @@ const { downloads, releasePage } = await fetchLatestDownloads();
               </p>
             </div>
             <p class="text-body mt-2.5 text-xs leading-relaxed">
-              If Windows shows
+              When Windows shows
               <em class="text-title">"Windows protected your PC"</em>, click:
             </p>
             <div class="mt-2.5 flex flex-wrap items-center gap-1.5 text-xs">
@@ -723,15 +761,13 @@ const { downloads, releasePage } = await fetchLatestDownloads();
               >
                 3
               </span>
-              <p class="text-title text-sm font-semibold">
-                Finish & verify any time
-              </p>
+              <p class="text-title text-sm font-semibold">Finish and verify</p>
             </div>
             <p class="text-body mt-2.5 text-xs leading-relaxed">
               Complete the installer and launch Pelta CBR from the Start menu.
               Every GitHub Release includes
               <code class="text-title font-mono">SHA256SUMS.txt</code>
-              to verify the binary.
+              to check the installer hash.
             </p>
           </li>
         </ol>
