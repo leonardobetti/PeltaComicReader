@@ -13,6 +13,7 @@ const pages = [
   { num: 307, src: `${base}/demo/page-307.webp`, matte: "#e8e5dd" },
 ];
 
+/*
 // 9 covers (3x3 grid) to authentically fill a tall 9:19.5 Google Pixel screen
 const libraryThumbs = [
   {
@@ -70,13 +71,12 @@ const libraryThumbs = [
     progress: 0,
   },
 ];
+*/
 ---
 
 <div class="relative w-full">
-  <!-- Composition Stage: Portrait 3:4 iPad Pro + Tall 9:19.5 Google Pixel overlapping front-left -->
-  <div
-    class="relative mx-auto w-full max-w-[490px] pb-3 pl-12 sm:pl-20 lg:mr-0 lg:ml-auto"
-  >
+  <!-- Composition Stage: Portrait 3:4 iPad Pro -->
+  <div class="relative mx-auto w-full max-w-[440px] lg:mr-0 lg:ml-auto">
     <!-- iPad Pro (Portrait 3:4) -->
     <div
       class="relative rounded-[24px] border border-[#3a3a40] bg-[#111113] p-[11px] sm:rounded-[28px] sm:p-[13px]"
@@ -153,13 +153,12 @@ const libraryThumbs = [
       </section>
     </div>
 
-    <!-- Google Pixel 9 (Tall 9:19.5 Portrait overlapping front-left) -->
+    {/* Google Pixel 9 (Tall 9:19.5 Portrait overlapping front-left) - temporarily disabled
     <div
       aria-hidden="true"
       class="absolute bottom-0 left-0 z-10 w-[35%] max-w-[178px] min-w-[136px] rounded-[24px] border border-[#3e4047] bg-[#141518] p-[5px] sm:rounded-[28px] sm:p-[6px]"
       style="box-shadow: 0 28px 60px -14px rgba(0, 0, 0, 0.48), 0 8px 20px -6px rgba(0, 0, 0, 0.24);"
     >
-      <!-- Pixel right-edge buttons (power above volume rocker) -->
       <span
         class="pointer-events-none absolute top-[21%] -right-[2.5px] h-5 w-[2px] rounded-r bg-[#3e4047]"
       ></span>
@@ -167,11 +166,9 @@ const libraryThumbs = [
         class="pointer-events-none absolute top-[32%] -right-[2.5px] h-9 w-[2px] rounded-r bg-[#3e4047]"
       ></span>
 
-      <!-- Strict 9:19.5 tall Pixel screen -->
       <div
         class="relative flex aspect-[9/19.5] w-full flex-col overflow-hidden rounded-[19px] bg-[#fbfaf8] text-[#161614] sm:rounded-[22px]"
       >
-        <!-- Android status bar + centered Pixel punch-hole camera -->
         <div
           class="relative flex shrink-0 items-center justify-between px-2.5 pt-1.5 pb-1 text-[7.5px] font-medium text-[#161614]"
         >
@@ -200,7 +197,6 @@ const libraryThumbs = [
           </span>
         </div>
 
-        <!-- Pelta CBR Android Header -->
         <div
           class="flex shrink-0 items-center justify-between border-b border-[#e8e5de] px-2.5 pt-0.5 pb-1.5"
         >
@@ -232,7 +228,6 @@ const libraryThumbs = [
           </span>
         </div>
 
-        <!-- 3x3 Cover Grid filling the tall Pixel screen -->
         <div
           class="grid flex-1 grid-cols-3 content-start gap-x-1.5 gap-y-2 overflow-hidden px-2 pt-2"
         >
@@ -267,16 +262,18 @@ const libraryThumbs = [
           ))}
         </div>
 
-        <!-- Android Gesture Bar -->
         <div class="flex shrink-0 justify-center pt-1 pb-1.5">
           <span class="h-[2.5px] w-12 rounded-full bg-black/25"></span>
         </div>
       </div>
     </div>
+    */}
   </div>
 
   <!-- CC BY-NC 4.0 attribution -->
-  <div class="text-muted mt-3 pl-12 text-[11px] leading-relaxed sm:pl-22">
+  <div
+    class="text-muted mx-auto mt-3 w-full max-w-[440px] text-[11px] leading-relaxed lg:mr-0 lg:ml-auto"
+  >
     <span>
       Sample comic:
       <a
@@ -287,9 +284,7 @@ const libraryThumbs = [
       >
         Stand Still. Stay Silent
       </a>
-      by Minna Sundberg
-      <br>
-      Licensed under
+      · Licensed under
       <a
         class="text-title underline decoration-current/35 underline-offset-2 hover:opacity-80"
         href="https://creativecommons.org/licenses/by-nc/4.0/"

@@ -18,12 +18,14 @@ const { downloads } = await fetchLatestDownloads();
   <Navbar />
 
   <main id="top">
-    <!-- Hero: iPad + Google Pixel on left, bold Overused Grotesk headline + CTAs on right -->
+    <!-- Hero: iPad on left (45/55 split with drafting grid), bold Overused Grotesk headline + CTAs on right -->
     <section
-      class="border-hairline-subtle bg-bg-subtle border-b pt-10 pb-16 sm:pt-16 sm:pb-24"
+      class="bg-bg relative overflow-hidden pt-10 pb-16 sm:pt-16 sm:pb-24"
     >
+      <div aria-hidden="true" class="hero-split-stage"></div>
+
       <div
-        class="mx-auto grid max-w-6xl items-center gap-10 px-5 sm:px-8 lg:grid-cols-12 lg:gap-10"
+        class="relative z-10 mx-auto grid max-w-6xl items-center gap-10 px-5 sm:px-8 lg:grid-cols-12 lg:gap-10"
       >
         <div class="order-2 lg:order-1 lg:col-span-6">
           <IpadReaderHero />
